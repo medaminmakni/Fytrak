@@ -4250,8 +4250,9 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   const { programStrings: programOnly } = require(path.join(src, "i18n", "programStrings.ts"));
   const { workoutStrings } = require(path.join(src, "i18n", "workoutStrings.ts"));
   const { nutritionStrings } = require(path.join(src, "i18n", "nutritionStrings.ts"));
+  const { progressStrings } = require(path.join(src, "i18n", "progressStrings.ts"));
   // The tables share one namespace at runtime, so they must never collide.
-  const tables = [programOnly, workoutStrings, nutritionStrings];
+  const tables = [programOnly, workoutStrings, nutritionStrings, progressStrings];
   const seenKeys = new Set();
   tables.forEach((table) => Object.keys(table.en).forEach((key) => {
     assert.equal(seenKeys.has(key), false, `duplicate top-level i18n key: ${key}`);
@@ -4282,6 +4283,22 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     "features/nutrition/components/LogMealModal.tsx",
     "features/nutrition/components/MealDetailsForm.tsx",
     "features/nutrition/components/NutritionIntakeForm.tsx",
+    "screens/trainee/ProgressScreen.tsx",
+    "screens/trainee/progress/DailyTab.tsx",
+    "screens/trainee/progress/InsightsTab.tsx",
+    "screens/trainee/progress/MetricsTab.tsx",
+    "screens/trainee/progress/PhotosTab.tsx",
+    "features/progress/components/DailyNutritionReport.tsx",
+    "features/progress/components/DailyTrainingReport.tsx",
+    "features/progress/components/DailyBiomarkersReport.tsx",
+    "features/progress/components/DailyVisualReport.tsx",
+    "components/ConsistencyCalendar.tsx",
+    "components/TrendChart.tsx",
+    "components/BFRow.tsx",
+    "components/CompareSlider.tsx",
+    "components/PhotoGridItem.tsx",
+    "components/ProgressCamera.tsx",
+    "hooks/useProgressPhotos.ts",
   ];
   // TypeScript types the string tables, but not the key passed to t(). A typo
   // there renders the raw key on screen, in every language, with no error.

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Text, Dimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { colors } from '../theme/colors';
 import { toLocalDateKey } from '../utils/dateKeys';
 
@@ -12,6 +13,7 @@ const BOX_SIZE = 12;
 const GAP = 3;
 
 export function ConsistencyCalendar({ workouts }: Props) {
+  const { t } = useTranslation();
   const data = useMemo(() => {
     const activity: Record<string, number> = {};
     
@@ -67,11 +69,11 @@ export function ConsistencyCalendar({ workouts }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>CONSISTENCY</Text>
+        <Text style={styles.title}>{t("insights.consistency")}</Text>
         <View style={styles.legend}>
           <View style={[styles.box, { backgroundColor: colors.surfaceInset }]} />
           <View style={[styles.box, { backgroundColor: '#39d353' }]} />
-          <Text style={styles.legendText}>LEVELS</Text>
+          <Text style={styles.legendText}>{t("insights.levels")}</Text>
         </View>
       </View>
       <View style={styles.calendar}>

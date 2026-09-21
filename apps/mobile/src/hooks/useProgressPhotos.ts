@@ -3,6 +3,7 @@
  * Extracts photo management logic from ProgressScreen.
  */
 import { ToastService } from "../components/Toast";
+import i18n from "../i18n";
 import { useCallback, useState, useEffect } from "react";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -78,7 +79,7 @@ export function useProgressPhotos() {
   const handleCapture = useCallback(async (uri: string) => {
     if (!uid) return;
     if (!uri) {
-      ToastService.error("No photo selected", "Nothing was captured, so nothing was saved.");
+      ToastService.error(i18n.t("photos.toast.noPhotoTitle"), i18n.t("photos.toast.noPhotoMessage"));
       return;
     }
 
@@ -91,7 +92,7 @@ export function useProgressPhotos() {
         uploadedUrl = result.secureUrl;
       } catch (error) {
         console.error("[ProgressPhotos] Upload failed:", error);
-        ToastService.error("Upload failed", "The photo could not be uploaded. Nothing was saved — please try again.");
+        ToastService.error(i18n.t("photos.toast.uploadFailedTitle"), i18n.t("photos.toast.uploadFailedMessage"));
         return;
       }
 
@@ -105,13 +106,13 @@ export function useProgressPhotos() {
         });
       } catch (error) {
         console.error("[ProgressPhotos] Metadata write failed:", error);
-        ToastService.error("Photo not saved", "The image uploaded but we could not record it, so it will not appear in your progress. Please try again.");
+        ToastService.error(i18n.t("photos.toast.notSavedTitle"), i18n.t("photos.toast.notSavedMessage"));
         return;
       }
 
       // Says explicitly that saving is not sharing. Someone photographing
       // their body deserves to know the coach cannot see it yet.
-      ToastService.success("Saved", "Only you can see it. Tap it to share with your coach.");
+      ToastService.success(i18n.t("photos.toast.savedTitle"), i18n.t("photos.toast.savedMessage"));
     } finally {
       setIsSaving(false);
     }
@@ -121,9 +122,9 @@ export function useProgressPhotos() {
     const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       // Previously a silent return, which looked like the app had frozen.
-      ToastService.error("Photo access needed", canAskAgain
-          ? "Fytrak needs access to your photos to add a progress photo. You can also use the camera instead."
-          : "Photo access is turned off. Enable it in Settings, or use the camera instead.");
+      ToastService.error(i18n.t("photos.toast.accessTitle"), canAskAgain
+          ? i18n.t("photos.toast.accessAsk")
+          : i18n.t("photos.toast.accessOff"));
       return;
     }
 
@@ -138,7 +139,7 @@ export function useProgressPhotos() {
     if (result.canceled) return;
     const pickedUri = result.assets?.[0]?.uri;
     if (!pickedUri) {
-      ToastService.error("No photo selected", "Nothing was captured, so nothing was saved.");
+      ToastService.error(i18n.t("photos.toast.noPhotoTitle"), i18n.t("photos.toast.noPhotoMessage"));
       return;
     }
     handleCapture(pickedUri);
@@ -146,13 +147,13 @@ export function useProgressPhotos() {
 
   const handlePickPhoto = useCallback((openCamera: () => void) => {
     ToastService.choose({
-      title: "Add a progress photo",
-      message: "Take a new one, or pick an existing photo.",
+      title: i18n.t("photos.toast.addTitle"),
+      message: i18n.t("photos.toast.addMessage"),
       options: [
         // "Ghost Overlay" named an implementation detail the user had never
         // seen. The alignment guide is now an opt-in control inside the camera.
-        { label: "Take a photo", onPress: openCamera },
-        { label: "Choose from gallery", onPress: handlePickFromLibrary },
+        { label: i18n.t("photos.toast.takePhoto"), onPress: openCamera },
+        { label: i18n.t("photos.toast.fromGallery"), onPress: handlePickFromLibrary },
       ],
     });
   }, [handlePickFromLibrary]);
@@ -164,9 +165,11 @@ export function useProgressPhotos() {
     if (!uid || selectedIds.length === 0) return;
 
     ToastService.confirm({
-      title: selectedIds.length === 1 ? "Delete this photo?" : `Delete ${selectedIds.length} photos?`,
-      message: "This removes them from your progress. It cannot be undone.",
-      confirmLabel: "Delete",
+      title: selectedIds.length === 1
+        ? i18n.t("photos.toast.deleteOne")
+        : i18n.t("photos.toast.deleteMany", { count: selectedIds.length }),
+      message: i18n.t("photos.toast.deleteMessage"),
+      confirmLabel: i18n.t("photos.toast.delete"),
       destructive: true,
       onConfirm: async () => {
           // Deletion failures used to be swallowed, so a photo that was still
@@ -193,12 +196,15 @@ export function useProgressPhotos() {
           onComplete?.({ removedIds: removed, failedIds: failed });
 
           if (failed.length === 0) {
-            ToastService.success("Removed", selectedIds.length === 1
-                ? "The photo was removed from your progress."
-                : `${selectedIds.length} photos were removed from your progress.`);
+            ToastService.success(i18n.t("photos.toast.removedTitle"), selectedIds.length === 1
+                ? i18n.t("photos.toast.removedOne")
+                : i18n.t("photos.toast.removedMany", { count: selectedIds.length }));
             return;
           }
-          ToastService.error("Some photos were not removed", `${failed.length} of ${selectedIds.length} could not be removed. Please try again.`);
+          ToastService.error(
+            i18n.t("photos.toast.partialTitle"),
+            i18n.t("photos.toast.partialMessage", { failed: failed.length, total: selectedIds.length }),
+          );
       },
     });
   }, [uid]);
@@ -215,7 +221,7 @@ export function useProgressPhotos() {
     if (!uid) return;
     const dateKey = photo.clientDateKey || photo.date;
     if (!dateKey) {
-      ToastService.error("Can't share this photo", "It has no date recorded, so there is no day to attach it to.");
+      ToastService.error(i18n.t("photos.toast.noDateTitle"), i18n.t("photos.toast.noDateMessage"));
       return;
     }
 
@@ -225,10 +231,10 @@ export function useProgressPhotos() {
         await setDailyReportPhoto(uid, dateKey, null);
         // Careful wording. The coach's app stops showing it; the uploaded
         // bytes are not recalled, and claiming otherwise would be a lie.
-        ToastService.success("Removed from your report", "Your coach will no longer see it in that day.");
+        ToastService.success(i18n.t("photos.toast.unsharedTitle"), i18n.t("photos.toast.unsharedMessage"));
       } catch (error) {
         console.error("[ProgressPhotos] Unshare failed:", error);
-        ToastService.error("Not removed", "The photo is still shared. Please try again.");
+        ToastService.error(i18n.t("photos.toast.unshareFailedTitle"), i18n.t("photos.toast.unshareFailedMessage"));
       } finally {
         setIsSaving(false);
       }
@@ -236,17 +242,17 @@ export function useProgressPhotos() {
     }
 
     ToastService.confirm({
-      title: "Share with your coach?",
-      message: "Your coach will see this photo in that day's report. You can remove it later, though they may already have seen it.",
-      confirmLabel: "Share",
+      title: i18n.t("photos.toast.shareTitle"),
+      message: i18n.t("photos.toast.shareMessage"),
+      confirmLabel: i18n.t("photos.toast.share"),
       onConfirm: async () => {
         try {
           setIsSaving(true);
           await setDailyReportPhoto(uid, dateKey, { id: photo.id, url: photo.url });
-          ToastService.success("Shared", "Your coach can see this photo in that day's report.");
+          ToastService.success(i18n.t("photos.toast.sharedTitle"), i18n.t("photos.toast.sharedMessage"));
         } catch (error) {
           console.error("[ProgressPhotos] Share failed:", error);
-          ToastService.error("Not shared", "The photo was not shared. Please try again.");
+          ToastService.error(i18n.t("photos.toast.shareFailedTitle"), i18n.t("photos.toast.shareFailedMessage"));
         } finally {
           setIsSaving(false);
         }

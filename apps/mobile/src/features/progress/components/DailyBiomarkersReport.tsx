@@ -1,6 +1,7 @@
 import React from "react";
 import { View, StyleSheet, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { radius, spacing } from "../../../theme/tokens";
 import type { BodyMetric, WorkoutLog } from "../../../types/domain";
 import { colors } from "../../../theme/colors";
@@ -11,21 +12,22 @@ type DailyBiomarkersReportProps = {
 };
 
 export function DailyBiomarkersReport({ todayMetric, todayWorkout }: DailyBiomarkersReportProps) {
+  const { t } = useTranslation();
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Ionicons name="body" size={18} color="#60a5fa" />
-        <Text style={[styles.sectionTitle, { color: "#60a5fa" }]}>BIO-MARKERS</Text>
+        <Text style={[styles.sectionTitle, { color: "#60a5fa" }]}>{t("dailyReport.bioMarkers")}</Text>
       </View>
       <View style={styles.metricsGrid}>
         <MetricBox
-          label="Weight"
-          value={todayMetric?.weight ? `${todayMetric.weight} kg` : "--"}
+          label={t("dailyReport.weight")}
+          value={todayMetric?.weight ? t("dailyReport.kgValue", { value: todayMetric.weight }) : "--"}
           icon="speedometer-outline"
           color="#60a5fa"
         />
         <MetricBox
-          label="Body Fat"
+          label={t("dailyReport.bodyFat")}
           value={todayMetric?.bodyFat ? `${todayMetric.bodyFat}%` : "--"}
           icon="analytics-outline"
           color="#a855f7"
@@ -33,14 +35,14 @@ export function DailyBiomarkersReport({ todayMetric, todayWorkout }: DailyBiomar
       </View>
       <View style={[styles.metricsGrid, { marginTop: 12 }]}>
         <MetricBox
-          label="Energy"
-          value={todayWorkout?.checkIn?.energy ? `${todayWorkout.checkIn.energy}/5` : "--"}
+          label={t("dailyReport.energy")}
+          value={todayWorkout?.checkIn?.energy ? t("dailyReport.outOfFive", { value: todayWorkout.checkIn.energy }) : "--"}
           icon="flashlight-outline"
           color="#fbbf24"
         />
         <MetricBox
-          label="Mood"
-          value={todayWorkout?.checkIn?.mood ? `${todayWorkout.checkIn.mood}/5` : "--"}
+          label={t("dailyReport.mood")}
+          value={todayWorkout?.checkIn?.mood ? t("dailyReport.outOfFive", { value: todayWorkout.checkIn.mood }) : "--"}
           icon="happy-outline"
           color="#f472b6"
         />

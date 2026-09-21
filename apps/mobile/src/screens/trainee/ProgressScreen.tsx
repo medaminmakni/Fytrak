@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View, Pressable, Text } from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
 import type { TraineeTabsParamList } from "../../navigation/types";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
@@ -25,6 +26,7 @@ export function ProgressScreen() {
   const route = useRoute<RouteProp<TraineeTabsParamList, "Progress">>();
   const requestedTab = route.params?.tab;
 
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabType>(requestedTab ?? "Daily");
 
   /*
@@ -45,28 +47,28 @@ export function ProgressScreen() {
 
   return (
     <ScreenShell 
-      title="Progress" 
-      subtitle="Transformation tracking"
+      title={t("progress.title")} 
+      subtitle={t("progress.subtitle")}
       contentStyle={styles.shellContent}
     >
       <View style={styles.tabBar}>
         <TabButton 
-          label="DAILY" 
+          label={t("progress.tab.Daily")} 
           active={activeTab === "Daily"} 
           onPress={() => setActiveTab("Daily")} 
         />
         <TabButton 
-          label="INSIGHTS" 
+          label={t("progress.tab.Insights")} 
           active={activeTab === "Insights"} 
           onPress={() => setActiveTab("Insights")} 
         />
         <TabButton 
-          label="METRICS" 
+          label={t("progress.tab.Metrics")} 
           active={activeTab === "Metrics"} 
           onPress={() => setActiveTab("Metrics")} 
         />
         <TabButton 
-          label="PHOTOS" 
+          label={t("progress.tab.Photos")} 
           active={activeTab === "Photos"} 
           onPress={() => setActiveTab("Photos")} 
         />

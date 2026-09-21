@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View, Text, Image, Modal, Pressable } from "react-native";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { colors } from "../../../theme/colors";
 import { spacing, radius } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
@@ -25,6 +26,23 @@ export function DailyTab() {
 
   // One client-timezone date source for every section on the screen.
   const todayKey = useClientDateKey(userProfile?.timezone);
+  const { t, locale } = useLocaleFormat();
+  /*
+   * The CLIENT's today, named in the app language. This used the device's
+   * `new Date()` in the device locale, so the heading could name a different
+   * day from the data under it whenever the two calendars disagreed.
+   */
+  const todayLabel = useMemo(() => {
+    if (!todayKey) return "";
+    const date = new Date(`${todayKey}T00:00:00.000Z`);
+    try {
+      return new Intl.DateTimeFormat(locale, {
+        weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
+      }).format(date);
+    } catch {
+      return todayKey;
+    }
+  }, [todayKey, locale]);
 
   const todayWorkout = useMemo(() => {
     return workouts.find(w => w.date === todayKey);
@@ -74,11 +92,11 @@ export function DailyTab() {
         <View style={styles.eyebrowRow}>
           <View style={styles.dot} />
           <Typography variant="label" color={colors.primary} style={styles.eyebrow}>
-            DAILY TRACKER
+            {t("progress.dailyTracker")}
           </Typography>
         </View>
         <Typography variant="h2" style={styles.mainTitle}>
-          Today, {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+          {t("progress.todayTitle", { date: todayLabel })}
         </Typography>
       </View>
 

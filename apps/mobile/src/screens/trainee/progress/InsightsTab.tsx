@@ -8,7 +8,8 @@ import { MetricCard } from "../../../components/MetricCard";
 import { TrendChart } from "../../../components/TrendChart";
 import { ChartFilterBar } from "../../../components/ChartFilterBar";
 import { BarChart } from "react-native-gifted-charts";
-import { EXERCISE_LIBRARY } from "../../../constants/exercises";
+import { EXERCISE_LIBRARY, t as tEx } from "../../../constants/exercises";
+import { useTranslation } from "react-i18next";
 import { useWorkouts } from "../../../hooks/useWorkouts";
 import { useBodyMetrics } from "../../../hooks/useBodyMetrics";
 import { useUserProfile } from "../../../hooks/useUserProfile";
@@ -22,6 +23,7 @@ export function InsightsTab() {
   const { profile: userProfile } = useUserProfile();
   const meals = useDailyNutrition(userProfile?.timezone);
 
+  const { t } = useTranslation();
   const [chartFilter, setChartFilter] = useState<ChartFilter>("1M");
   const [selectedPrId, setSelectedPrId] = useState<string>("e1");
 
@@ -41,9 +43,9 @@ export function InsightsTab() {
       {/* OVERVIEW METRICS (SAME AS PROFILE) */}
       <View style={styles.metricsHeader}>
         <View style={styles.metricsGrid}>
-            <MetricBox label="FLOW" value={weeklyConsistency} unit="Days" />
-            <MetricBox label="FUEL" value={macroAdherence ?? "--"} unit={macroAdherence === null ? "" : "%"} />
-            <MetricBox label="BMI" value={calculateBMI} unit="" />
+            <MetricBox label={t("insights.flow")} value={weeklyConsistency} unit={t("insights.days")} />
+            <MetricBox label={t("insights.fuel")} value={macroAdherence ?? "--"} unit={macroAdherence === null ? "" : "%"} />
+            <MetricBox label={t("insights.bmi")} value={calculateBMI} unit="" />
         </View>
       </View>
 
@@ -53,10 +55,10 @@ export function InsightsTab() {
 
       {/* WEIGHT TREND - CARDLESS PROFILE STYLE */}
       <View style={styles.chartSection}>
-        <Text style={styles.eyebrow}>Weight Trend</Text>
+        <Text style={styles.eyebrow}>{t("insights.weightTrend")}</Text>
         <View style={styles.valueRow}>
           <Text style={styles.valueText}>{metrics[0]?.weight || '--'}</Text>
-          <Text style={styles.unitText}>kg</Text>
+          <Text style={styles.unitText}>{t("insights.kg")}</Text>
         </View>
         <View style={styles.chartFrame}>
           <TrendChart
@@ -73,12 +75,12 @@ export function InsightsTab() {
 
       {/* VOLUME TREND - CARDLESS PROFILE STYLE */}
       <View style={styles.chartSection}>
-        <Text style={styles.eyebrow}>Volume Progression</Text>
+        <Text style={styles.eyebrow}>{t("insights.volumeProgression")}</Text>
         <View style={styles.valueRow}>
           <Text style={styles.valueText}>
             {totalVolumeLifted >= 1000 ? (totalVolumeLifted / 1000).toFixed(1) : totalVolumeLifted}
           </Text>
-          <Text style={styles.unitText}>{totalVolumeLifted >= 1000 ? "k kg" : "kg"}</Text>
+          <Text style={styles.unitText}>{totalVolumeLifted >= 1000 ? t("insights.kKg") : t("insights.kg")}</Text>
         </View>
         <View style={styles.chartFrame}>
           <TrendChart
@@ -91,7 +93,7 @@ export function InsightsTab() {
 
       {/* STRENGTH PRs - CARDLESS PROFILE STYLE */}
       <View style={styles.chartSection}>
-        <Text style={styles.eyebrow}>Strength Records</Text>
+        <Text style={styles.eyebrow}>{t("insights.strengthRecords")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.prFilterRow}>
           {EXERCISE_LIBRARY.filter(ex => ex.muscleGroup === "Chest" || ex.muscleGroup === "Back" || ex.muscleGroup === "Legs").map(ex => (
             <Pressable
@@ -100,7 +102,7 @@ export function InsightsTab() {
               onPress={() => setSelectedPrId(ex.id)}
             >
               <Text style={[styles.prFilterText, selectedPrId === ex.id && styles.prFilterTextActive]}>
-                {ex.name.en.toUpperCase()}
+                {tEx(ex.name).toUpperCase()}
               </Text>
             </Pressable>
           ))}
@@ -117,7 +119,7 @@ export function InsightsTab() {
 
       {/* MUSCLE FOCUS - CARDLESS PROFILE STYLE */}
       <View style={styles.chartSection}>
-        <Text style={styles.eyebrow}>Muscle Focus</Text>
+        <Text style={styles.eyebrow}>{t("insights.muscleFocus")}</Text>
         <View style={styles.distChartBox}>
           <BarChart
             data={muscleDistributionData}

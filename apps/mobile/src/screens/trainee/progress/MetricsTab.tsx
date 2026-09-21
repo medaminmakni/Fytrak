@@ -5,6 +5,7 @@ import { colors } from "../../../theme/colors";
 import { spacing } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
 import { Ionicons } from "@expo/vector-icons";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useBodyMetrics } from "../../../hooks/useBodyMetrics";
 import { useUserProfile } from "../../../hooks/useUserProfile";
@@ -20,6 +21,7 @@ export function MetricsTab() {
   const [newBodyFat, setNewBodyFat] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isBFModalVisible, setIsBFModalVisible] = useState(false);
+  const { t, formatDate } = useLocaleFormat();
 
   const calculateBMI = () => {
     if (!metrics[0]?.weight || !userProfile?.height) return "--";
@@ -29,7 +31,7 @@ export function MetricsTab() {
 
   const handleLogMetric = async () => {
     if (!newWeight || isNaN(Number(newWeight))) {
-      ToastService.error("Invalid", "Please enter weight.");
+      ToastService.error(t("metrics.toast.invalidTitle"), t("metrics.toast.needWeight"));
       return;
     }
     if (!uid) return;
@@ -41,26 +43,29 @@ export function MetricsTab() {
         userProfile?.timezone
       );
       setNewWeight(""); setNewBodyFat("");
-    } catch (error) { console.error(error); } finally { setIsSaving(false); }
+    } catch (error) {
+      console.error(error);
+      ToastService.error(t("metrics.toast.saveFailedTitle"), t("metrics.toast.saveFailed"));
+    } finally { setIsSaving(false); }
   };
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
-        <Typography variant="h2">Metrics</Typography>
-        <Typography variant="bodySmall" color={colors.textMuted}>Body composition logs</Typography>
+        <Typography variant="h2">{t("metrics.title")}</Typography>
+        <Typography variant="bodySmall" color={colors.textMuted}>{t("metrics.subtitle")}</Typography>
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <Typography variant="h2">Log Today's Entry</Typography>
+          <Typography variant="h2">{t("metrics.logToday")}</Typography>
           <Pressable onPress={() => setIsBFModalVisible(true)} hitSlop={10}>
-            <Typography variant="label" color={colors.primary} style={styles.helpLink}>Estimate BF%</Typography>
+            <Typography variant="label" color={colors.primary} style={styles.helpLink}>{t("metrics.estimateBf")}</Typography>
           </Pressable>
         </View>
         <View style={styles.metricInputRow}>
           <View style={styles.stepperContainer}>
-            <Typography variant="label" color={colors.textMuted} style={styles.inputLabel}>Weight (kg)</Typography>
+            <Typography variant="label" color={colors.textMuted} style={styles.inputLabel}>{t("metrics.weightKg")}</Typography>
             <View style={styles.stepper}>
               <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => (Math.max(0, (Number(prev) || Number(metrics[0]?.weight) || 70) - 0.5)).toString())}>
                 <Ionicons name="remove" size={18} color="#fff" />
@@ -84,7 +89,7 @@ export function MetricsTab() {
         </View>
 
         <View style={styles.secondaryInputRow}>
-          <Typography variant="label" color={colors.textDim}>BODY FAT UPDATE (OPTIONAL)</Typography>
+          <Typography variant="label" color={colors.textDim}>{t("metrics.bodyFatOptional")}</Typography>
           <View style={styles.smallStepper}>
             <Pressable onPress={() => setNewBodyFat(prev => (Math.max(0, (Number(prev) || 15) - 0.5)).toString())}>
               <Ionicons name="remove-circle-outline" size={20} color={colors.iconFaint} />
@@ -106,28 +111,28 @@ export function MetricsTab() {
 
       <View style={styles.summaryCard}>
         <View style={styles.summaryItem}>
-          <Typography variant="label" color={colors.textMuted}>BMI Index</Typography>
+          <Typography variant="label" color={colors.textMuted}>{t("metrics.bmiIndex")}</Typography>
           <Typography variant="metric">{calculateBMI()}</Typography>
         </View>
         <View style={styles.divider} />
         <View style={styles.summaryItem}>
-          <Typography variant="label" color={colors.textMuted}>Body Fat</Typography>
+          <Typography variant="label" color={colors.textMuted}>{t("metrics.bodyFat")}</Typography>
           <Typography variant="metric">{metrics[0]?.bodyFat ? `${metrics[0].bodyFat}%` : '--'}</Typography>
         </View>
       </View>
 
       <View style={styles.historyCard}>
-        <Typography variant="h2" style={{ marginBottom: 16 }}>History</Typography>
+        <Typography variant="h2" style={{ marginBottom: 16 }}>{t("metrics.history")}</Typography>
         {isLoading ? <ActivityIndicator color={colors.primary} /> : (
           metrics.map((item, idx) => (
             <View key={item.id || idx} style={styles.historyRow}>
               <View>
-                <Typography variant="body" style={{ fontWeight: "700" }}>{item.weight} kg</Typography>
-                <Typography variant="label" color={colors.textMuted}>{new Date(item.date).toLocaleDateString()}</Typography>
+                <Typography variant="body" style={{ fontWeight: "700" }}>{t("metrics.kgValue", { value: item.weight })}</Typography>
+                <Typography variant="label" color={colors.textMuted}>{formatDate(item.date) ?? item.date}</Typography>
               </View>
               {item.bodyFat && (
                 <View style={styles.historyBf}>
-                  <Typography variant="label" color={colors.primary}>{item.bodyFat}% BF</Typography>
+                  <Typography variant="label" color={colors.primary}>{t("metrics.bfValue", { value: item.bodyFat })}</Typography>
                 </View>
               )}
             </View>
@@ -139,17 +144,17 @@ export function MetricsTab() {
         <View style={styles.modalOverlay}>
           <View style={styles.estimateBox}>
             <View style={styles.modalHeader}>
-              <Typography variant="h2">Estimate Body Fat</Typography>
+              <Typography variant="h2">{t("metrics.estimateTitle")}</Typography>
               <Pressable onPress={() => setIsBFModalVisible(false)}><Ionicons name="close" size={24} color={colors.textMuted} /></Pressable>
             </View>
             <Typography variant="bodySmall" color={colors.textMuted} style={{ marginBottom: 20 }}>
-              Select the category that best describes your look:
+              {t("metrics.estimateHint")}
             </Typography>
             <ScrollView style={{ maxHeight: 400 }} keyboardShouldPersistTaps="handled">
-              <BFRow label="Athletic" male="6-13%" female="14-20%" desc="Abs are very visible, muscle definition is sharp." onSelect={() => { setNewBodyFat("10"); setIsBFModalVisible(false); }} />
-              <BFRow label="Fit" male="14-17%" female="21-24%" desc="Abs are faint or visible in right light." onSelect={() => { setNewBodyFat("15"); setIsBFModalVisible(false); }} />
-              <BFRow label="Acceptable" male="18-24%" female="25-31%" desc="Flat stomach but no abs. Healthy look." onSelect={() => { setNewBodyFat("20"); setIsBFModalVisible(false); }} />
-              <BFRow label="High" male="25%+" female="32%+" desc="Soft look, no muscle definition visible." onSelect={() => { setNewBodyFat("30"); setIsBFModalVisible(false); }} />
+              <BFRow label={t("metrics.bf.athletic.label")} male="6-13%" female="14-20%" desc={t("metrics.bf.athletic.desc")} onSelect={() => { setNewBodyFat("10"); setIsBFModalVisible(false); }} />
+              <BFRow label={t("metrics.bf.fit.label")} male="14-17%" female="21-24%" desc={t("metrics.bf.fit.desc")} onSelect={() => { setNewBodyFat("15"); setIsBFModalVisible(false); }} />
+              <BFRow label={t("metrics.bf.acceptable.label")} male="18-24%" female="25-31%" desc={t("metrics.bf.acceptable.desc")} onSelect={() => { setNewBodyFat("20"); setIsBFModalVisible(false); }} />
+              <BFRow label={t("metrics.bf.high.label")} male="25%+" female="32%+" desc={t("metrics.bf.high.desc")} onSelect={() => { setNewBodyFat("30"); setIsBFModalVisible(false); }} />
             </ScrollView>
           </View>
         </View>

@@ -1,6 +1,7 @@
 import React from "react";
 import { View, StyleSheet, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
@@ -11,11 +12,12 @@ type DailyTrainingReportProps = {
 };
 
 export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
+  const { t, tCount } = useLocaleFormat();
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Ionicons name="barbell" size={18} color={colors.primary} />
-        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Training</Text>
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t("dailyReport.training")}</Text>
       </View>
       {workout ? (
         <View style={styles.card}>
@@ -23,7 +25,7 @@ export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
             <View>
               <Typography variant="h2" style={{ fontSize: 18 }}>{workout.name}</Typography>
               <Typography variant="label" color={colors.textMuted}>
-                {workout.duration || 0} min • {workout.totalVolume || 0}kg volume
+                {t("dailyReport.workoutMeta", { minutes: workout.duration || 0, volume: workout.totalVolume || 0 })}
               </Typography>
             </View>
             <View style={styles.checkBadge}>
@@ -34,14 +36,14 @@ export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
             {workout.exercises.map((ex, idx) => (
               <View key={idx} style={styles.exItem}>
                 <Text style={styles.exName}>{ex.name}</Text>
-                <Text style={styles.exSets}>{ex.sets.length} sets</Text>
+                <Text style={styles.exSets}>{tCount("dailyReport.exerciseSets", ex.sets.length)}</Text>
               </View>
             ))}
           </View>
         </View>
       ) : (
         <View style={styles.emptyCard}>
-          <Typography variant="label" color={colors.textDim}>Rest Day - No workout logged</Typography>
+          <Typography variant="label" color={colors.textDim}>{t("dailyReport.noWorkout")}</Typography>
         </View>
       )}
     </View>

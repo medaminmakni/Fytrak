@@ -57,7 +57,7 @@ export function useProgressCharts(
       yAxisOffset: Math.floor(minW - 2),
       data: filtered.map((m) => ({
         value: m.weight,
-        label: new Date(m.date).toLocaleDateString([], { month: "numeric", day: "numeric" }),
+        label: new Date(`${m.date}T12:00:00`).toLocaleDateString([], { month: "numeric", day: "numeric" }),
         dataPointText: m.weight.toFixed(1),
         dataPointColor: colors.primary,
         dataPointRadius: 5,

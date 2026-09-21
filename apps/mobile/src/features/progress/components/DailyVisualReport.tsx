@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, StyleSheet, Text, Image, Modal, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { radius, spacing } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
 import { toSafeDate } from "../../../utils/chartFilters";
@@ -38,6 +39,7 @@ export function DailyVisualReport({
   onShare,
   isBusy = false,
 }: DailyVisualReportProps) {
+  const { t } = useTranslation();
   const [viewerPhoto, setViewerPhoto] = useState<string | null>(null);
 
   /*
@@ -53,7 +55,7 @@ export function DailyVisualReport({
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Ionicons name="camera" size={18} color="#10b981" />
-        <Text style={[styles.sectionTitle, { color: "#10b981" }]}>VISUAL CHECK-IN</Text>
+        <Text style={[styles.sectionTitle, { color: "#10b981" }]}>{t("dailyReport.visualCheckIn")}</Text>
       </View>
       {todayPhoto ? (
         <View style={styles.card}>
@@ -62,7 +64,9 @@ export function DailyVisualReport({
           </Pressable>
           <View style={styles.photoMeta}>
             <Typography variant="label" color={colors.textMuted}>
-              Snapshot logged at {toSafeDate(todayPhoto.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {t("dailyReport.snapshotAt", {
+                time: toSafeDate(todayPhoto.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              })}
             </Typography>
           </View>
 
@@ -77,7 +81,7 @@ export function DailyVisualReport({
               color={sharedPhoto ? colors.primary : colors.textMuted}
             />
             <Typography variant="label" color={sharedPhoto ? colors.primary : colors.textMuted} style={styles.grow}>
-              {sharedPhoto ? "Your coach can see this photo" : "Only you can see today's photos"}
+              {sharedPhoto ? t("dailyReport.coachCanSee") : t("dailyReport.onlyYou")}
             </Typography>
           </View>
 
@@ -90,7 +94,7 @@ export function DailyVisualReport({
               accessibilityState={{ checked: Boolean(sharedPhoto), disabled: isBusy }}
             >
               <Typography variant="label" color={sharedPhoto ? "#000" : colors.primary}>
-                {sharedPhoto ? "STOP SHARING" : "SHARE THIS WITH MY COACH"}
+                {sharedPhoto ? t("dailyReport.stopSharing") : t("dailyReport.shareWithCoach")}
               </Typography>
             </Pressable>
           )}
@@ -102,7 +106,7 @@ export function DailyVisualReport({
           {todayPhotos.length > 1 && (
             <View style={styles.pickerRow}>
               <Typography variant="label" color={colors.textDim} style={styles.pickerLabel}>
-                {sharedPhoto ? "Show a different one" : "Choose which to share"}
+                {sharedPhoto ? t("dailyReport.showDifferent") : t("dailyReport.chooseToShare")}
               </Typography>
               <View style={styles.pickerThumbs}>
                 {todayPhotos.map((photo) => {
@@ -114,7 +118,7 @@ export function DailyVisualReport({
                       onPress={() => onShare?.(photo, !active)}
                       style={[styles.thumb, active && styles.thumbActive]}
                       accessibilityRole="button"
-                      accessibilityLabel={active ? "Stop sharing this photo" : "Share this photo with my coach"}
+                      accessibilityLabel={active ? t("dailyReport.stopSharingA11y") : t("dailyReport.shareA11y")}
                     >
                       <Image source={{ uri: photo.url }} style={styles.thumbImage} resizeMode="cover" />
                       {active && (
@@ -131,7 +135,7 @@ export function DailyVisualReport({
         </View>
       ) : (
         <View style={styles.emptyCard}>
-          <Typography variant="label" color={colors.textDim}>No progress photo logged today</Typography>
+          <Typography variant="label" color={colors.textDim}>{t("dailyReport.noPhoto")}</Typography>
         </View>
       )}
 

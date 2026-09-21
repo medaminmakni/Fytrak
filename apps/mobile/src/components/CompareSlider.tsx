@@ -2,6 +2,7 @@ import { ViewerBackButton } from "./ViewerBackButton";
 import React, { useState, useRef } from 'react';
 import { StyleSheet, View, Image, PanResponder, Animated, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { colors } from '../theme/colors';
 
 interface CompareSliderProps {
@@ -13,6 +14,7 @@ interface CompareSliderProps {
 }
 
 export function CompareSlider({ beforeUri, afterUri, onClose, beforeDate, afterDate }: CompareSliderProps) {
+  const { t } = useTranslation();
   const screenWidth = Dimensions.get('window').width;
   const [sliderPosition] = useState(new Animated.Value(screenWidth / 2));
 
@@ -30,7 +32,7 @@ export function CompareSlider({ beforeUri, afterUri, onClose, beforeDate, afterD
 
   return (
     <View style={styles.container}>
-      <ViewerBackButton onPress={onClose} accessibilityLabel="Close comparison" />
+      <ViewerBackButton onPress={onClose} accessibilityLabel={t("photos.closeCompareA11y")} />
 
       <View style={styles.sliderContainer}>
         {/* AFTER IMAGE (Background) */}

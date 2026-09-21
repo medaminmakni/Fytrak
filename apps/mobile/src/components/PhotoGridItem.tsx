@@ -1,6 +1,8 @@
 import React, { memo } from "react";
 import { View, StyleSheet, Pressable, Image, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
+import { intlLocaleFor } from "../i18n/useLocaleFormat";
 import { colors } from "../theme/colors";
 import { type ProgressPhoto } from "../services/userSession";
 
@@ -55,6 +57,7 @@ export const PhotoGridItem = memo(({
   width,
   isShared = false,
 }: PhotoGridItemProps) => {
+  const { t, i18n } = useTranslation();
   return (
     <Pressable
       style={[styles.gridPhotoBox, { width, height: width }]}
@@ -94,7 +97,7 @@ export const PhotoGridItem = memo(({
       {isShared && !isSelectionMode && !isCompareMode && (
         <View style={styles.sharedBadge}>
           <Ionicons name="eye" size={12} color="#000" />
-          <Text style={styles.sharedBadgeText}>COACH</Text>
+          <Text style={styles.sharedBadgeText}>{t("photos.coachBadge")}</Text>
         </View>
       )}
 
@@ -102,8 +105,8 @@ export const PhotoGridItem = memo(({
         <View style={styles.gridDateTag}>
           <Text style={styles.gridDateText}>
             {/^\d{4}-\d{2}-\d{2}$/.test(photo.date)
-              ? new Date(`${photo.date}T12:00:00`).toLocaleDateString([], { month: "short", day: "numeric" })
-              : "Unknown date"}
+              ? new Date(`${photo.date}T12:00:00`).toLocaleDateString(intlLocaleFor(i18n.language), { month: "short", day: "numeric" })
+              : t("photos.unknownDate")}
           </Text>
         </View>
       )}
