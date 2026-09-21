@@ -37,7 +37,15 @@ export const PROGRAM_LEVELS: { value: ProgramLevel; label: string }[] = [
 export const programLevelLabel = (level: string | null | undefined): string =>
   PROGRAM_LEVELS.find((entry) => entry.value === level)?.label ?? "Level not set";
 
-export const MAX_PROGRAM_WEEKS = 16;
+/**
+ * V0 product limit.
+ *
+ * Programs are stored as one Firestore document containing the full session
+ * tree. Twelve weeks is enough for the first coaching workflow while leaving
+ * substantially more headroom below Firestore's document-size limit than the
+ * previous sixteen-week ceiling.
+ */
+export const MAX_PROGRAM_WEEKS = 12;
 export const MAX_SESSIONS_PER_WEEK = 7;
 
 /** The client-local date a session falls on, or null when unplaceable. */
@@ -48,27 +56,6 @@ export const sessionDateKey = (
   if (!isValidDateKey(startDateKey)) return null;
   if (typeof dayOffset !== "number" || !Number.isInteger(dayOffset) || dayOffset < 0) return null;
   return addDaysToDateKey(startDateKey as string, dayOffset);
-};
-
-/**
- * "Sunday, 16 August" for a session, or null.
- *
- * Built from the date key with an explicit UTC parse so the weekday cannot
- * shift with the reader's timezone — the whole point of storing an offset.
- */
-export const sessionDateLabel = (
-  startDateKey: string | null | undefined,
-  dayOffset: number | null | undefined,
-): string | null => {
-  const dateKey = sessionDateKey(startDateKey, dayOffset);
-  if (!dateKey) return null;
-  const date = new Date(`${dateKey}T00:00:00.000Z`);
-  const weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][date.getUTCDay()];
-  const month = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-  ][date.getUTCMonth()];
-  return `${weekday}, ${date.getUTCDate()} ${month}`;
 };
 
 /** Total days a program of `durationWeeks` covers. Offsets must fall inside. */
@@ -138,18 +125,6 @@ export const generateScaffold = (weeks: number, sessionsPerWeek: number): Scaffo
   return out;
 };
 
-/** True when any session in the scaffold has been given content or renamed. */
-export const scaffoldHasEdits = (
-  weeks: { sessions: { title: string; sessionNumber: number; exercises: unknown[] }[] }[],
-): boolean =>
-  weeks.some((week) =>
-    week.sessions.some(
-      (session) =>
-        (session.exercises?.length ?? 0) > 0 ||
-        session.title.trim() !== `Session ${session.sessionNumber}`,
-    ),
-  );
-
 /**
  * Copies a week forward, with fresh ids and shifted offsets.
  *
@@ -193,10 +168,55 @@ export const firstFreeOffset = (
 // Validation
 // ---------------------------------------------------------------------------
 
+/**
+ * Where an issue lives, structurally.
+ *
+ * `where` is prose written for a coach to read. It is NOT a navigation key:
+ * it contains the coach's own week and session titles, so parsing it back into
+ * coordinates would break the moment someone named a session "Week 3" or used a
+ * "·" in a title. Navigation reads these indexes instead.
+ *
+ * Indexes are array positions in the program that was validated, so they stay
+ * correct for exactly as long as that array does — which is the lifetime of one
+ * validation pass, and all navigation needs.
+ */
+export type ProgramIssueTarget =
+  | { kind: "program"; field?: "title" | "startDate" | "duration" | "scaffold" }
+  | { kind: "week"; weekIndex: number; weekNumber: number }
+  | {
+      kind: "session";
+      weekIndex: number;
+      weekNumber: number;
+      sessionIndex: number;
+      /** Which part of the session is at fault, when it is not the exercises. */
+      field?: "date" | "duration" | "exercises";
+    }
+  | {
+      kind: "exercise";
+      weekIndex: number;
+      weekNumber: number;
+      sessionIndex: number;
+      exerciseIndex: number;
+    }
+  | {
+      kind: "set";
+      weekIndex: number;
+      weekNumber: number;
+      sessionIndex: number;
+      exerciseIndex: number;
+      setIndex: number;
+    };
+
 export type ProgramValidationIssue = {
   /** Human location, e.g. "Week 2 · Session 1 · Bench press". */
   where: string;
   message: string;
+  /**
+   * Optional so every existing consumer keeps working untouched. Present on
+   * every issue this validator raises; absent only if a future caller
+   * constructs an issue by hand.
+   */
+  target?: ProgramIssueTarget;
 };
 
 export type ValidatableSet = {
@@ -262,22 +282,21 @@ export const validateProgram = (program: ValidatableProgram): ProgramValidationI
   const issues: ProgramValidationIssue[] = [];
 
   if (!program.title?.trim()) {
-    issues.push({ where: "Program", message: "Give the program a name." });
+    issues.push({ where: "Program", message: "Give the program a name.", target: { kind: "program", field: "title" } });
   }
   if (!isValidDateKey(program.startDateKey)) {
-    issues.push({ where: "Program", message: "Choose a valid start date." });
+    issues.push({ where: "Program", message: "Choose a valid start date.", target: { kind: "program", field: "startDate" } });
   }
   if (!Number.isInteger(program.durationWeeks) || program.durationWeeks < 1 || program.durationWeeks > MAX_PROGRAM_WEEKS) {
-    issues.push({ where: "Program", message: `Duration must be 1–${MAX_PROGRAM_WEEKS} weeks.` });
+    issues.push({ where: "Program", message: `Duration must be 1–${MAX_PROGRAM_WEEKS} weeks.`, target: { kind: "program", field: "duration" } });
   }
   if (!Array.isArray(program.weeks) || program.weeks.length === 0) {
-    issues.push({ where: "Program", message: "Add at least one week." });
+    issues.push({ where: "Program", message: "Add at least one week.", target: { kind: "program", field: "scaffold" } });
     return issues;
   }
-
   const totalSessions = program.weeks.reduce((sum, week) => sum + (week.sessions?.length ?? 0), 0);
   if (totalSessions === 0) {
-    issues.push({ where: "Program", message: "Add at least one session." });
+    issues.push({ where: "Program", message: "Add at least one session.", target: { kind: "program", field: "scaffold" } });
   }
 
   /*
@@ -287,59 +306,82 @@ export const validateProgram = (program: ValidatableProgram): ProgramValidationI
    */
   const offsetOwner = new Map<number, string>();
 
-  program.weeks.forEach((week) => {
+  program.weeks.forEach((week, weekIndex) => {
     if ((week.sessions?.length ?? 0) > MAX_SESSIONS_PER_WEEK) {
       issues.push({
         where: `Week ${week.weekNumber}`,
         message: `A week can hold at most ${MAX_SESSIONS_PER_WEEK} sessions.`,
+        target: { kind: "week", weekIndex, weekNumber: week.weekNumber },
       });
     }
 
-    (week.sessions ?? []).forEach((session) => {
+    (week.sessions ?? []).forEach((session, sessionIndex) => {
       const at = `Week ${week.weekNumber} · ${session.title?.trim() || `Session ${session.sessionNumber}`}`;
+      const sessionAt = { weekIndex, weekNumber: week.weekNumber, sessionIndex } as const;
 
       const offset = session.dayOffset;
       if (typeof offset !== "number" || !Number.isInteger(offset)) {
-        issues.push({ where: at, message: "Needs a day." });
+        issues.push({ where: at, message: "Needs a day.", target: { kind: "session", ...sessionAt, field: "date" } });
       } else if (!isOffsetInProgram(offset, program.durationWeeks)) {
+        /*
+         * The offset is deliberately NOT quoted back. It is an internal
+         * placement integer, and a coach who never types one should not have to
+         * decode "Day 31" — they picked a date, so the fix is stated in weeks.
+         */
         issues.push({
           where: at,
-          message: `Day ${offset} falls outside a ${program.durationWeeks}-week program.`,
+          message: `This date falls outside the ${program.durationWeeks}-week program.`,
+          target: { kind: "session", ...sessionAt, field: "date" },
         });
       } else {
         const owner = offsetOwner.get(offset);
         if (owner) {
-          issues.push({ where: at, message: `Same day as ${owner}. One session per day.` });
+          issues.push({ where: at, message: `Same day as ${owner}. One session per day.`, target: { kind: "session", ...sessionAt, field: "date" } });
         } else {
           offsetOwner.set(offset, at);
         }
       }
 
       if (session.estimatedMinutes !== undefined && !isPositive(session.estimatedMinutes)) {
-        issues.push({ where: at, message: "Estimated duration must be a positive number." });
+        issues.push({ where: at, message: "Estimated duration must be a positive number.", target: { kind: "session", ...sessionAt, field: "duration" } });
       }
 
       if (!Array.isArray(session.exercises) || session.exercises.length === 0) {
-        issues.push({ where: at, message: "Add at least one exercise." });
+        issues.push({ where: at, message: "Add at least one exercise.", target: { kind: "session", ...sessionAt, field: "exercises" } });
         return;
       }
 
-      session.exercises.forEach((exercise) => {
+      session.exercises.forEach((exercise, exerciseIndex) => {
         const exerciseAt = `${at} · ${exercise.name?.trim() || "Unnamed exercise"}`;
         if (!exercise.name?.trim()) {
-          issues.push({ where: exerciseAt, message: "Needs a name." });
+          issues.push({ where: exerciseAt, message: "Needs a name.", target: { kind: "exercise", ...sessionAt, exerciseIndex } });
         }
         if (!Array.isArray(exercise.suggestedSets) || exercise.suggestedSets.length === 0) {
-          issues.push({ where: exerciseAt, message: "Add at least one set." });
+          issues.push({ where: exerciseAt, message: "Add at least one set.", target: { kind: "exercise", ...sessionAt, exerciseIndex } });
           return;
         }
         exercise.suggestedSets.forEach((set, index) => {
           const problem = validateSuggestedSet(set);
-          if (problem) issues.push({ where: `${exerciseAt} · Set ${index + 1}`, message: `Set ${problem}.` });
+          if (problem) issues.push({ where: `${exerciseAt} · Set ${index + 1}`, message: `Set ${problem}.`, target: { kind: "set", ...sessionAt, exerciseIndex, setIndex: index } });
         });
       });
     });
   });
+
+  // Keep this structural issue after the actionable session issues. Existing
+  // consumers focus the first issue, and a broken exercise/date is a more
+  // precise destination than the program-level regenerate action.
+  if (
+    Number.isInteger(program.durationWeeks)
+    && program.durationWeeks > 0
+    && program.weeks.length !== program.durationWeeks
+  ) {
+    issues.push({
+      where: "Program",
+      message: `The scaffold has ${program.weeks.length} week${program.weeks.length === 1 ? "" : "s"}, but the duration is ${program.durationWeeks}. Regenerate the scaffold.`,
+      target: { kind: "program", field: "scaffold" },
+    });
+  }
 
   return issues;
 };

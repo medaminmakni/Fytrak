@@ -62,9 +62,16 @@ export function duplicateSetForNextEntry(set: WorkoutSet, type: WorkoutSet["type
     reps: set.reps,
     weight: set.weight,
     durationSec: set.durationSec,
-    // RPE describes effort actually experienced in this set. A new set has
-    // not happened yet, so carrying a prior rating would fabricate data.
-    rpe: undefined,
+    /*
+     * Copied, like the load and the reps.
+     *
+     * The previous rule kept RPE blank because "a new set has not happened
+     * yet" — but neither has the weight, and that was always carried. Duplicate
+     * means duplicate: this is a starting value the trainee edits, not a
+     * recorded fact, and the set is created incomplete so nothing counts until
+     * they tick it.
+     */
+    rpe: set.rpe,
     isCompleted: false,
   };
 }

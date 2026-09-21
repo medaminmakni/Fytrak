@@ -5,6 +5,7 @@
 // if that's no longer true, delete this file along with this comment.
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,6 +19,10 @@ type CompleteProfileScreenProps = {
 };
 
 export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps) {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
   const [goal, setGoal] = useState("");
   // Basic Stats
   const [weight, setWeight] = useState(75);
@@ -67,15 +72,22 @@ export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps
 
   return (
     <ScreenShell
+            keyboardAvoiding={false}
       title="Personalize"
       subtitle="Just a few basics to get started"
       contentStyle={styles.shellContent}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // Android resizes the window itself (softwareKeyboardLayoutMode), so
+        // "height" here shrank the layout twice. Matches the other form screens.
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ScrollView
+            ref={scrollRef}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
 
           {/* Section: Basic Info */}
           <SectionTitle title="General stats" icon="person" />

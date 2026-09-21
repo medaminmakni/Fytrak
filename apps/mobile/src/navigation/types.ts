@@ -47,11 +47,40 @@ export type RootStackParamList = {
     initialDateKey?: string;
     revision?: PlanRevisionContext;
   };
-  CreateProgram: {
+  /**
+   * Read-only program management. The Program button lands here, not in the
+   * builder — a coach returning to a client they have already programmed needs
+   * to see what is running before being offered a blank form.
+   */
+  TraineePrograms: {
     traineeId: string;
     traineeName: string;
+    /** Required to place programs on the client's calendar rather than the coach's. */
+    traineeTimezone?: string | null;
+  };
+  /** The trainee's read-only view of their own program. */
+  MyProgram: undefined;
+  /**
+   * The program builder, in one of two modes.
+   *
+   * ASSIGNING — `traineeId` present. Unchanged: a start date is required, the
+   * overlap check runs, and saving writes a program onto that client.
+   *
+   * TEMPLATE — `templateMode: true` and no trainee. There is no start date to
+   * pick and nobody to overlap with, so both are absent rather than disabled;
+   * saving writes to the coach's library. `template` carries an existing one
+   * when editing.
+   *
+   * `traineeId` is optional because template mode genuinely has no client. The
+   * screen asserts the pairing rather than trusting it.
+   */
+  CreateProgram: {
+    traineeId?: string;
+    traineeName?: string;
     /** Client-local day selected in the report that opened this flow. */
     initialDateKey?: string;
+    templateMode?: boolean;
+    template?: unknown;
   };
   PrescribeMeal: {
     traineeId: string;
@@ -61,7 +90,7 @@ export type RootStackParamList = {
     revision?: PlanRevisionContext;
   };
   CreateTemplate: { type: "workout" | "meal"; template?: unknown };
-  TemplateDetail: { templateId: string; type: "workout" | "meal" };
+  TemplateDetail: { templateId: string; type: "workout" | "meal" | "program" };
   AdjustPlan: { traineeId: string; traineeName: string; traineeTimezone?: string | null };
   EditCoachProfile: undefined;
 };
@@ -104,7 +133,15 @@ export type TraineeTabsParamList = {
   } | undefined;
   Nutrition: undefined;
   Home: undefined;
-  Progress: undefined;
+  /**
+   * `tab` opens a specific pane.
+   *
+   * Optional, so arriving via the tab bar still lands wherever the reader
+   * left off. Typed as the union rather than `string` so a caller cannot
+   * navigate to a pane that does not exist — the failure would otherwise be
+   * silent, showing Daily and looking like nothing happened.
+   */
+  Progress: { tab?: "Daily" | "Insights" | "Metrics" | "Photos" } | undefined;
   Chat: undefined;
 };
 

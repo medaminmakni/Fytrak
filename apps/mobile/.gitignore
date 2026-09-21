@@ -38,6 +38,17 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# USDA lookup cache written by scripts/seedFoodLibrary.cjs. Regenerable, and
+# committing it would freeze which USDA entry each ingredient resolved to.
+scripts/.fdc-cache.json
+
+# Firebase admin service account keys, used by the seed scripts.
+# These grant FULL admin access to Firestore, bypassing every security rule.
+# Nothing else in this file protects them: *.key does not match .json.
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+firebase-service-account*.json
+
 # generated native folders
 /ios
 /android

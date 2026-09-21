@@ -10,6 +10,7 @@ import {
     toCoachClientSignals,
     fetchActiveAssignmentThreadId,
     subscribeToCoachTrainees,
+    publishCoachClientCount,
     type CoachTrainee
 } from "../../services/userSession";
 import { useNavigation, type CompositeNavigationProp } from "@react-navigation/native";
@@ -62,6 +63,16 @@ export function CoachClientsScreen() {
         const unsubscribe = subscribeToCoachTrainees(uid, (data) => {
             const assigned = data.filter((t) => t.assignmentStatus === "assigned");
             setTrainees(assigned);
+            /*
+             * Publish the count for coach discovery.
+             *
+             * A trainee browsing coaches cannot count this themselves — the
+             * roster query is `selectedCoachId == me` and only the coach can
+             * run it. Published from here because this screen already holds
+             * the authoritative list; `publishCoachClientCount` no-ops when
+             * the number is unchanged.
+             */
+            void publishCoachClientCount(uid, assigned.length);
             setIsLoading(false);
         });
 

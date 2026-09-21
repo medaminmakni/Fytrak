@@ -45,7 +45,7 @@ export function MetricsTab() {
   };
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
         <Typography variant="h2">Metrics</Typography>
         <Typography variant="bodySmall" color={colors.textMuted}>Body composition logs</Typography>
@@ -145,7 +145,7 @@ export function MetricsTab() {
             <Typography variant="bodySmall" color={colors.textMuted} style={{ marginBottom: 20 }}>
               Select the category that best describes your look:
             </Typography>
-            <ScrollView style={{ maxHeight: 400 }}>
+            <ScrollView style={{ maxHeight: 400 }} keyboardShouldPersistTaps="handled">
               <BFRow label="Athletic" male="6-13%" female="14-20%" desc="Abs are very visible, muscle definition is sharp." onSelect={() => { setNewBodyFat("10"); setIsBFModalVisible(false); }} />
               <BFRow label="Fit" male="14-17%" female="21-24%" desc="Abs are faint or visible in right light." onSelect={() => { setNewBodyFat("15"); setIsBFModalVisible(false); }} />
               <BFRow label="Acceptable" male="18-24%" female="25-31%" desc="Flat stomach but no abs. Healthy look." onSelect={() => { setNewBodyFat("20"); setIsBFModalVisible(false); }} />

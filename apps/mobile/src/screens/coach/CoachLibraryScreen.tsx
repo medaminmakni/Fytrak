@@ -7,11 +7,12 @@ import { iconSize } from "../../theme/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import { auth } from "../../config/firebase";
 import { subscribeToCoachTemplates, CoachTemplate } from "../../services/userSession";
+import { templateSummary } from "../../features/plans/templateSummary";
 
 export function CoachLibraryScreen() {
     const [templates, setTemplates] = useState<CoachTemplate[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<"workout" | "meal">("workout");
+    const [activeTab, setActiveTab] = useState<"workout" | "meal" | "program">("workout");
     const [searchQuery, setSearchQuery] = useState("");
 
     const navigation = useNavigation<any>();
@@ -31,6 +32,21 @@ export function CoachLibraryScreen() {
     const filteredTemplates = templates.filter(t =>
         t.title.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    /*
+     * Programs are built in the PROGRAM builder, not the template editor.
+     *
+     * A program is weeks of sessions of exercises; CreateTemplate edits a flat
+     * exercise list. Sending programs there would have meant a fourth builder.
+     * `templateMode` opens the real one with no client and no start date.
+     */
+    const openCreate = () => {
+        if (activeTab === "program") {
+            navigation.navigate("CreateProgram", { templateMode: true });
+            return;
+        }
+        navigation.navigate("CreateTemplate", { type: activeTab });
+    };
 
     return (
         <ScreenShell
@@ -52,11 +68,17 @@ export function CoachLibraryScreen() {
                     >
                         <Text style={[styles.tabText, activeTab === "meal" && styles.tabTextActive]}>Meals</Text>
                     </Pressable>
+                    <Pressable
+                        style={[styles.tab, activeTab === "program" && styles.tabActive]}
+                        onPress={() => { setIsLoading(true); setActiveTab("program"); }}
+                    >
+                        <Text style={[styles.tabText, activeTab === "program" && styles.tabTextActive]}>Programs</Text>
+                    </Pressable>
                 </View>
 
                 <Pressable
                     style={styles.addIconBtn}
-                    onPress={() => navigation.navigate("CreateTemplate", { type: activeTab })}
+                    onPress={openCreate}
                 >
                     <Ionicons name="add" size={26} color={colors.primary} />
                 </Pressable>
@@ -76,17 +98,23 @@ export function CoachLibraryScreen() {
             {isLoading ? (
                 <View style={styles.loader}><ActivityIndicator color={colors.primary} /></View>
             ) : (
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     {filteredTemplates.length === 0 ? (
                         <View style={styles.emptyBox}>
                             <View style={styles.iconCircle}>
-                                <Ionicons name={activeTab === "workout" ? "barbell-outline" : "nutrition-outline"} size={40} color="#333" />
+                                <Ionicons
+                                    name={activeTab === "workout" ? "barbell-outline" : activeTab === "program" ? "calendar-outline" : "nutrition-outline"}
+                                    size={40}
+                                    color="#333"
+                                />
                             </View>
                             <Text style={styles.emptyTitle}>Nothing found</Text>
                             <Text style={styles.emptyText}>
                                 {searchQuery
                                     ? "No templates match your search."
-                                    : `Save a ${activeTab} while prescribing it, or create a standalone template.`}
+                                    : activeTab === "program"
+                                        ? "Build a reusable multi-week plan, then start any client's program from it."
+                                        : `Save a ${activeTab} while prescribing it, or create a standalone template.`}
                             </Text>
                         </View>
                     ) : (
@@ -107,7 +135,7 @@ export function CoachLibraryScreen() {
                                     */}
                                     <View style={styles.cardIconBox}>
                                         <Ionicons
-                                            name={t.type === "workout" ? "barbell" : "restaurant"}
+                                            name={t.type === "workout" ? "barbell" : t.type === "program" ? "calendar" : "restaurant"}
                                             size={iconSize.md}
                                             color={colors.textSecondary}
                                         />
@@ -115,9 +143,9 @@ export function CoachLibraryScreen() {
                                     <View style={styles.cardContent}>
                                         <Text style={styles.templateTitle} numberOfLines={1}>{t.title}</Text>
                                         <Text style={styles.templateMeta}>
-                                            {t.type === "workout"
-                                                ? `${t.data.exercises?.length || 0} Exercises`
-                                                : `${t.data.macros?.calories || 0} kcal • ${t.data.macros?.protein || 0}g Pro`}
+                                            {/* One summariser for every kind — the
+                                                picker and this list cannot disagree. */}
+                                            {templateSummary(t)}
                                         </Text>
                                     </View>
                                     <Ionicons name="chevron-forward" size={16} color={colors.iconFaint} style={styles.cardArrow} />
@@ -125,7 +153,7 @@ export function CoachLibraryScreen() {
                             ))}
                             <Pressable
                                 style={styles.addFullCard}
-                                onPress={() => navigation.navigate("CreateTemplate", { type: activeTab })}
+                                onPress={openCreate}
                             >
                                 <View style={styles.addCircle}>
                                     <Ionicons name="add" size={24} color={colors.primary} />
@@ -153,13 +181,25 @@ const styles = StyleSheet.create({
         marginTop: 10,
         marginBottom: 10,
     },
+    /*
+     * Shrinks so the add button always fits.
+     *
+     * Two tabs and a 44pt button fitted; three did not, and the button was
+     * pushed against the screen edge. The tab row now gives up width before
+     * the control does — a segment that is a few points narrower still reads,
+     * a half-clipped button does not.
+     */
     tabs: {
         flexDirection: "row",
-        gap: 12,
+        gap: 8,
+        flexShrink: 1,
     },
     addIconBtn: {
         width: 44,
         height: 44,
+        /* Never squeezed: it is the only way to create anything here. */
+        flexShrink: 0,
+        marginStart: 8,
         borderRadius: 12,
         backgroundColor: colors.surfaceInset,
         alignItems: "center",
@@ -168,8 +208,10 @@ const styles = StyleSheet.create({
         borderColor: colors.surfaceInset,
     },
     tab: {
-        paddingHorizontal: 20,
+        /* 20 -> 14: buys back the width the third segment needs. */
+        paddingHorizontal: 14,
         paddingVertical: 10,
+        flexShrink: 1,
         borderRadius: 12,
         backgroundColor: colors.surface,
         borderWidth: 1,

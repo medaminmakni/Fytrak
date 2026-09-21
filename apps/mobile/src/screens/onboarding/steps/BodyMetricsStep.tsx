@@ -32,6 +32,9 @@ interface BodyMetricsStepProps {
    * body being picked for them.
    */
   gender?: 'male' | 'female' | null;
+  /** Restored on back. Defaults live in the FLOW, not scattered per screen. */
+  initialHeight?: number;
+  initialWeight?: number;
 }
 
 /** Which metric the ruler is currently driving. */
@@ -40,9 +43,16 @@ type ActiveMetric = 'height' | 'weight';
 /** Points of drag per unit. Tuned so a full swipe covers most of the range. */
 const DRAG_SENSITIVITY = 2.2;
 
-export function BodyMetricsStep({ onNext, onBack, gender = null }: BodyMetricsStepProps) {
-  const [userHeight, setUserHeight] = useState(178);
-  const [userWeight, setUserWeight] = useState(76);
+export function BodyMetricsStep({
+  onNext, onBack, gender = null, initialHeight, initialWeight,
+}: BodyMetricsStepProps) {
+  /*
+   * Seeded from the flow. These were hardcoded 178/76 while the flow's own
+   * defaults were 160/60 — two different answers to the same question, and
+   * stepping back replaced whatever the user had actually set.
+   */
+  const [userHeight, setUserHeight] = useState(clampHeightCm(initialHeight ?? 170));
+  const [userWeight, setUserWeight] = useState(clampWeightKg(initialWeight ?? 70));
   const [system, setSystem] = useState<UnitSystem>('metric');
   const [active, setActive] = useState<ActiveMetric>('height');
 

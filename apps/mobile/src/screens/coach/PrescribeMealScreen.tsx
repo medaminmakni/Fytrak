@@ -12,6 +12,7 @@ import {
     KeyboardAvoidingView,
     Platform
 } from "react-native";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,10 +22,15 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import { parseScheduleDateInput } from "../../features/plans/scheduleInput";
 import { saveAdjustment } from "../../services/planRevisionService";
 import { Typography } from "../../components/Typography";
+import { DateField } from "../../components/DateField";
 import { useFoodSearch } from "../../hooks/useFoodSearch";
 import type { FoodItem } from "../../services/nutritionSearchService";
 
 export function PrescribeMealScreen() {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
     const route = useRoute<any>();
     const navigation = useNavigation<any>();
     const { traineeId = "", traineeName = "", initialDateKey = "" } = route.params ?? {};
@@ -176,6 +182,7 @@ export function PrescribeMealScreen() {
 
     return (
         <ScreenShell
+            keyboardAvoiding={false}
             title="Prescribe a meal"
             subtitle={`NUTRITION PLAN FOR ${traineeName?.toUpperCase()}`}
             contentStyle={styles.shellContent}
@@ -185,7 +192,11 @@ export function PrescribeMealScreen() {
                 style={{ flex: 1 }}
                 keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
             >
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+                <ScrollView
+                    ref={scrollRef}
+                    onScroll={onScroll}
+                    scrollEventThrottle={16}
+                    showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     
                     {/* SEARCH & LIBRARY ROW */}
                     <View style={styles.topActionRow}>
@@ -253,16 +264,12 @@ export function PrescribeMealScreen() {
                             <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>
                                 {isAdjustment ? "REPLACING THE PLAN FOR" : "SCHEDULE FOR (OPTIONAL)"}
                             </Typography>
-                            <TextInput
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.textDim}
-                                style={styles.textInput}
+                            <DateField
                                 value={scheduledDate}
-                                editable={!isAdjustment}
-                                onChangeText={setScheduledDate}
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                keyboardType="numbers-and-punctuation"
+                                onChange={setScheduledDate}
+                                disabled={isAdjustment}
+                                clearable={!isAdjustment}
+                                placeholder="No date · standing plan"
                             />
                             <Typography variant="label" color={colors.textDim} style={{ fontSize: 11 }}>
                                 {isAdjustment
@@ -353,7 +360,7 @@ export function PrescribeMealScreen() {
                             <Ionicons name="search" size={18} color={colors.iconFaint} />
                             <TextInput style={styles.modalSearchInput} placeholder="Search plans..." placeholderTextColor={colors.textMuted} value={libSearchQuery} onChangeText={setLibSearchQuery} />
                         </View>
-                        <ScrollView showsVerticalScrollIndicator={false}>
+                        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                             {filteredTemplates.map(t => (
                                 <Pressable key={t.id} style={styles.modalItem} onPress={() => applyTemplate(t)}>
                                     <View style={{ flex: 1 }}>

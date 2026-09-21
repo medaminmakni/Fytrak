@@ -5,6 +5,7 @@ import {
   FlatList,
   Image,
   Pressable,
+  Modal,
   StyleSheet,
   Text,
   TextInput,
@@ -83,6 +84,8 @@ export function CoachChatScreen({
   const [draft, setDraft] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  /** URL of the image opened full screen, or null. */
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const isKeyboardVisible = keyboardHeight > 0;
   const insets = useSafeAreaInsets();
@@ -293,6 +296,7 @@ export function CoachChatScreen({
 
   return (
     <ScreenShell
+            keyboardAvoiding={false}
       /*
        * Plain string title and subtitle, so this header is rendered by exactly
        * the same styles as every other screen. It used to pass a custom node
@@ -384,7 +388,18 @@ export function CoachChatScreen({
                   ) : null}
 
                   {item.type === "image" && item.image ? (
-                    <Image source={{ uri: item.image.url }} style={styles.imagePreview} resizeMode="cover" />
+                    /*
+                      The bubble crops to a square, so a tall photo or a flyer
+                      loses its edges — which for a message is often where the
+                      point is. Tapping opens it uncropped.
+                    */
+                    <Pressable
+                      onPress={() => setViewerUrl(item.image!.url)}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel="Open image full screen"
+                    >
+                      <Image source={{ uri: item.image.url }} style={styles.imagePreview} resizeMode="cover" />
+                    </Pressable>
                   ) : null}
 
                   <Text style={[styles.metaText, mine ? styles.metaMine : styles.metaCoach]}>
@@ -442,6 +457,38 @@ export function CoachChatScreen({
             keyboard is closed. */}
         {!isKeyboardVisible && <View style={{ height: 80 }} />}
       </View>
+
+      {/*
+        Full-screen image viewer.
+
+        `resizeMode="contain"` where the bubble uses "cover": the bubble is a
+        thumbnail and may crop, but the point of opening it is to see the whole
+        thing. A flyer or a screenshot is mostly unreadable otherwise.
+
+        Tapping the backdrop closes it, as well as the explicit button —
+        dismissing a photo should not require aiming.
+      */}
+      <Modal
+        visible={!!viewerUrl}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setViewerUrl(null)}
+      >
+        <Pressable style={styles.viewerOverlay} onPress={() => setViewerUrl(null)}>
+          <Pressable
+            style={styles.viewerClose}
+            onPress={() => setViewerUrl(null)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Close image"
+          >
+            <Ionicons name="close" size={28} color="#fff" />
+          </Pressable>
+          {viewerUrl ? (
+            <Image source={{ uri: viewerUrl }} style={styles.viewerImage} resizeMode="contain" />
+          ) : null}
+        </Pressable>
+      </Modal>
     </ScreenShell>
   );
 }
@@ -558,6 +605,27 @@ const styles = StyleSheet.create({
     height: 240,
     borderRadius: radius.nested,
     backgroundColor: colors.surfaceInset,
+  },
+  viewerOverlay: {
+    flex: 1,
+    // Near-opaque rather than a light scrim: this is a viewer, and the chat
+    // showing through behind a photo makes both harder to read.
+    backgroundColor: "rgba(0,0,0,0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  viewerImage: { width: "100%", height: "85%" },
+  viewerClose: {
+    position: "absolute",
+    top: 48,
+    end: spacing.xl,
+    zIndex: 2,
+    width: touchTarget.min,
+    height: touchTarget.min,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: touchTarget.min / 2,
+    backgroundColor: "rgba(255,255,255,0.12)",
   },
   errorText: {
     ...typography.label,

@@ -21,7 +21,7 @@ export function DailyTab() {
   const { profile: userProfile } = useUserProfile();
   const meals = useDailyNutrition(userProfile?.timezone);
   const waterMl = useDailyWater(userProfile?.timezone);
-  const { photos } = useProgressPhotos();
+  const { photos, isShared, handleShareWithCoach, isSaving } = useProgressPhotos();
 
   // One client-timezone date source for every section on the screen.
   const todayKey = useClientDateKey(userProfile?.timezone);
@@ -30,9 +30,21 @@ export function DailyTab() {
     return workouts.find(w => w.date === todayKey);
   }, [workouts, todayKey]);
 
-  const todayPhoto = useMemo(() => {
-    return photos.find(p => p.date === todayKey);
-  }, [photos, todayKey]);
+  /*
+   * All of today's photos, not one.
+   *
+   * `.find` was exact while a day could hold a single photo. Now that several
+   * can exist it returns whichever happens to be first, which is not
+   * necessarily the one the coach sees — so the client would be shown
+   * something other than their own report.
+   *
+   * Matched on the client-local key with a fallback to `date`, since older
+   * documents pre-date `clientDateKey`.
+   */
+  const todayPhotos = useMemo(
+    () => photos.filter(p => (p.clientDateKey || p.date) === todayKey),
+    [photos, todayKey]
+  );
 
   const todayMetric = useMemo(() => {
     return metrics.find(m => m.date === todayKey);
@@ -92,7 +104,12 @@ export function DailyTab() {
       </View>
 
       <View style={styles.section}>
-        <DailyVisualReport todayPhoto={todayPhoto} />
+        <DailyVisualReport
+          todayPhotos={todayPhotos}
+          isShared={isShared}
+          onShare={handleShareWithCoach}
+          isBusy={isSaving}
+        />
       </View>
     </ScrollView>
   );

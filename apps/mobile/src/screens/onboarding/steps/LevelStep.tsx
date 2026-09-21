@@ -11,10 +11,12 @@ import { LevelOption } from '../../../types/onboarding';
 interface LevelStepProps {
   onNext: (level: string) => void;
   onBack: () => void;
+  /** Restored when the user steps back. */
+  initialLevel?: string | null;
 }
 
-export function LevelStep({ onNext, onBack }: LevelStepProps) {
-  const [selected, setSelected] = useState<string | null>(null);
+export function LevelStep({ onNext, onBack, initialLevel = null }: LevelStepProps) {
+  const [selected, setSelected] = useState<string | null>(initialLevel);
 
   const levels: LevelOption[] = [
     { id: 'beginner', title: 'Beginner', subtitle: 'Starting fresh', description: 'New to consistent training. Focusing on form and basic movements.', icon: 'leaf', intensity: 1 },

@@ -64,10 +64,50 @@ const {
   HEIGHT_RANGE_CM, WEIGHT_RANGE_KG,
 } = require(path.join(src, "features", "onboarding", "units.ts"));
 const {
-  PROGRAM_LEVELS, programLevelLabel, sessionDateKey, sessionDateLabel,
-  isOffsetInProgram, generateScaffold, scaffoldHasEdits, duplicateWeek,
+  MAX_PROGRAM_WEEKS, MAX_SESSIONS_PER_WEEK, PROGRAM_LEVELS, programLevelLabel, sessionDateKey,
+  isOffsetInProgram, generateScaffold, duplicateWeek,
   firstFreeOffset, validateSuggestedSet, validateProgram, selectActiveProgram,
 } = require(path.join(src, "features", "programs", "programSchedule.ts"));
+const {
+  classifyProgramsForDate,
+  programEndDateKey,
+} = require(path.join(src, "features", "programs", "programManagement.ts"));
+const {
+  buildProgramEntryModel,
+  programWeekNumber,
+  countLoggedSessions,
+  nextScheduledSession,
+  scheduledSessionsOf,
+  unscheduledSessionCount,
+} = require(path.join(src, "features", "programs", "programEntry.ts"));
+const {
+  formatClientProgramDate,
+  programDateRangeLabel,
+  parseSessionProgramDate,
+  programWeekDateRange,
+  resolveSessionProgramDate,
+} = require(path.join(src, "features", "programs", "programDateInput.ts"));
+const {
+  makeBuilderId,
+  builderStructureSignature,
+  scaffoldParametersAreStale,
+  occupiedOffsets,
+  canAddSession,
+  nextSessionNumber,
+  nextSessionOffset,
+  addSessionToWeek,
+  copyWeekTargets,
+  copyWeekInto,
+  programIssueScrollOffset,
+  scheduleSummary,
+  sessionRow,
+  weekRangeLabel,
+} = require(path.join(src, "features", "programs", "programBuilder.ts"));
+const {
+  PROGRAM_BUILDER_DRAFT_VERSION,
+  parseProgramBuilderDraft,
+  programBuilderDraftKey,
+} = require(path.join(src, "features", "programs", "programBuilderDraft.ts"));
 const {
   ACTIVE_WORKOUT_DRAFT_VERSION,
   migrateWorkoutDraft,
@@ -1676,14 +1716,16 @@ assert.deepEqual(parseRpeInput("   "), { ok: true, rpe: undefined });
 // A refusal never yields a value, so the row can safely ignore the keystroke.
 assert.equal("rpe" in parseRpeInput("11"), false);
 
-// Duplicating a set resets subjective effort; the new set has not happened yet.
+// Duplicate means duplicate: the RPE carries across with the load and reps, as
+// a starting value the trainee edits.
 const dupWithRpe = duplicateSetForNextEntry(
   { type: "weighted", reps: 8, weight: 60, rpe: "7", isCompleted: true },
   "weighted"
 );
-assert.equal(dupWithRpe.rpe, undefined);
+assert.equal(dupWithRpe.rpe, "7");
+// The copy is never pre-completed, so nothing counts until the trainee ticks it.
 assert.equal(dupWithRpe.isCompleted, false);
-// An unrated set duplicates to an unrated set.
+// An unrated set still duplicates to an unrated set — nothing is invented.
 assert.equal(
   duplicateSetForNextEntry({ type: "weighted", reps: 8, weight: 60, isCompleted: true }, "weighted").rpe,
   undefined
@@ -1949,21 +1991,18 @@ assert.equal(sessionDateKey("2026-08-16", null), null);
 assert.equal(sessionDateKey("2026-08-16", -1), null, "a negative offset is not a day");
 assert.equal(sessionDateKey("2026-08-16", 1.5), null);
 
-// The human label a coach reads instead of a bare integer.
-assert.equal(sessionDateLabel("2026-08-16", 0), "Sunday, 16 August");
-assert.equal(sessionDateLabel("2026-08-16", 2), "Tuesday, 18 August");
-assert.equal(sessionDateLabel("2026-08-16", 4), "Thursday, 20 August");
-assert.equal(sessionDateLabel(null, 0), null);
-
 // CLIENT TIMEZONE INDEPENDENCE: the reader's device must not shift the weekday.
 const programTz = process.env.TZ;
 try {
   const results = [];
   for (const zone of ["Africa/Tunis", "Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
     process.env.TZ = zone;
-    results.push([sessionDateKey("2026-08-16", 2), sessionDateLabel("2026-08-16", 2)]);
+    results.push([
+      sessionDateKey("2026-08-16", 2),
+      formatClientProgramDate("2026-08-18"),
+    ]);
   }
-  results.forEach((r) => assert.deepEqual(r, ["2026-08-18", "Tuesday, 18 August"]));
+  results.forEach((r) => assert.deepEqual(r, ["2026-08-18", "Tue, 18 Aug"]));
 } finally {
   if (programTz === undefined) delete process.env.TZ; else process.env.TZ = programTz;
 }
@@ -1977,6 +2016,7 @@ assert.equal(isOffsetInProgram(1.5, 4), false);
 
 // ---- Scaffold -------------------------------------------------------------
 const scaffold = generateScaffold(3, 3);
+assert.equal(MAX_PROGRAM_WEEKS, 12, "V0 programs are capped at twelve weeks");
 assert.equal(scaffold.length, 3);
 assert.equal(scaffold[0].sessions.length, 3);
 assert.deepEqual(scaffold[0].sessions.map((s) => s.dayOffset), [0, 2, 4]);
@@ -1992,18 +2032,9 @@ scaffold.flatMap((w) => w.sessions).forEach((s) => {
 });
 // Out-of-range requests produce nothing rather than a broken program.
 assert.deepEqual(generateScaffold(0, 3), []);
-assert.deepEqual(generateScaffold(17, 3), []);
+assert.deepEqual(generateScaffold(13, 3), []);
 assert.deepEqual(generateScaffold(4, 0), []);
 assert.deepEqual(generateScaffold(4, 8), []);
-
-// Regeneration must not silently destroy edits.
-assert.equal(scaffoldHasEdits(scaffold), false, "a fresh scaffold has no edits");
-const editedScaffold = generateScaffold(2, 2);
-editedScaffold[0].sessions[0].exercises = [{ name: "Bench" }];
-assert.equal(scaffoldHasEdits(editedScaffold), true, "an added exercise counts as an edit");
-const renamed = generateScaffold(2, 2);
-renamed[1].sessions[1].title = "Lower body";
-assert.equal(scaffoldHasEdits(renamed), true, "a renamed session counts as an edit");
 
 // ---- Week duplication -----------------------------------------------------
 const sourceWeek = { id: "w1", weekNumber: 1, title: "Week 1", sessions: scaffold[0].sessions };
@@ -2056,8 +2087,8 @@ assert.deepEqual(validateProgram(validProgram), []);
 assert.equal(validateProgram({ ...validProgram, title: "  " }).some((i) => /name/.test(i.message)), true);
 assert.equal(validateProgram({ ...validProgram, startDateKey: null }).some((i) => /start date/.test(i.message)), true);
 assert.equal(validateProgram({ ...validProgram, startDateKey: "2026-02-30" }).some((i) => /start date/.test(i.message)), true);
-assert.equal(validateProgram({ ...validProgram, durationWeeks: 0 }).some((i) => /1–16/.test(i.message)), true);
-assert.equal(validateProgram({ ...validProgram, durationWeeks: 17 }).some((i) => /1–16/.test(i.message)), true);
+assert.equal(validateProgram({ ...validProgram, durationWeeks: 0 }).some((i) => /1.*12/.test(i.message)), true);
+assert.equal(validateProgram({ ...validProgram, durationWeeks: 13 }).some((i) => /1.*12/.test(i.message)), true);
 assert.equal(validateProgram({ ...validProgram, weeks: [] }).some((i) => /at least one week/.test(i.message)), true);
 
 // TWO SESSIONS ON ONE DAY, across different weeks — the collision a per-week
@@ -2079,7 +2110,9 @@ const outOfRange = validateProgram({
   durationWeeks: 1,
   weeks: [{ weekNumber: 1, sessions: [{ title: "Push", sessionNumber: 1, dayOffset: 9, exercises: [goodExercise] }] }],
 });
-assert.match(outOfRange[0].message, /outside a 1-week program/);
+// The internal offset is not quoted back — the coach picked a date, not a day number.
+assert.match(outOfRange[0].message, /This date falls outside the 1-week program\./);
+assert.equal(/Day \d/.test(outOfRange[0].message), false, "raw offset leaked into copy");
 
 // Empty session, empty exercise, invalid set — each names its location.
 const emptySession = validateProgram({
@@ -2129,6 +2162,111 @@ const progTieZ = { id: "zzz", startDateKey: "2026-08-01", durationWeeks: 4, assi
 assert.equal(selectActiveProgram([progTieA, progTieZ], "2026-08-02").id, "zzz");
 assert.equal(selectActiveProgram([progTieZ, progTieA], "2026-08-02").id, "zzz");
 
+// ---- Program management lifecycle ---------------------------------------
+assert.equal(programEndDateKey("2026-08-01", 4), "2026-08-28");
+assert.equal(programEndDateKey("2026-02-30", 4), null);
+assert.equal(programEndDateKey("2026-08-01", 0), null);
+
+const managedPrograms = classifyProgramsForDate([
+  progA,
+  progB,
+  { id: "future", startDateKey: "2026-09-01", durationWeeks: 2, status: "published" },
+  { id: "past", startDateKey: "2026-06-01", durationWeeks: 2, status: "published" },
+  { id: "legacy", durationWeeks: 2, status: "published" },
+  { id: "hidden", startDateKey: "2026-08-01", durationWeeks: 2, status: "draft" },
+], "2026-08-12");
+const lifecycleById = Object.fromEntries(managedPrograms.map((program) => [program.id, program.lifecycle]));
+assert.equal(lifecycleById.b, "active");
+assert.equal(lifecycleById.a, "superseded");
+assert.equal(lifecycleById.future, "upcoming");
+assert.equal(lifecycleById.past, "completed");
+assert.equal(lifecycleById.legacy, "unscheduled");
+assert.equal(lifecycleById.hidden, undefined, "draft programs stay out of client management states");
+assert.deepEqual(classifyProgramsForDate([progA], "not-a-date"), []);
+
+// ---- Versioned program-builder draft ------------------------------------
+const builderDraft = {
+  version: PROGRAM_BUILDER_DRAFT_VERSION,
+  coachId: "coach-1",
+  traineeId: "client-1",
+  title: "Hypertrophy block",
+  description: "Upper/lower progression",
+  level: "INTERMEDIATE",
+  startDateKey: "2026-08-17",
+  durationWeeks: 2,
+  sessionsPerWeek: 1,
+  weeks: [{
+    id: "week-1",
+    weekNumber: 1,
+    title: "Week 1",
+    sessions: [{
+      id: "session-1",
+      sessionNumber: 1,
+      dayOffset: 0,
+      title: "Lower",
+      estimatedMinutes: 55,
+      exercises: [{ name: "Back squat", suggestedSets: [goodSet] }],
+      isCompleted: false,
+    }],
+  }],
+  updatedAtMillis: 1000,
+};
+assert.equal(programBuilderDraftKey("coach-1", "client-1"), "programBuilderDraft:v1:coach-1:client-1");
+assert.deepEqual(
+  parseProgramBuilderDraft(JSON.stringify(builderDraft), "coach-1", "client-1"),
+  builderDraft,
+);
+assert.equal(parseProgramBuilderDraft(JSON.stringify(builderDraft), "another-coach", "client-1"), null);
+assert.equal(parseProgramBuilderDraft(JSON.stringify({ ...builderDraft, version: 2 }), "coach-1", "client-1"), null);
+assert.equal(parseProgramBuilderDraft(JSON.stringify({ ...builderDraft, level: "EXPERT" }), "coach-1", "client-1"), null);
+assert.equal(parseProgramBuilderDraft(JSON.stringify({ ...builderDraft, description: undefined }), "coach-1", "client-1"), null);
+assert.equal(parseProgramBuilderDraft(JSON.stringify({ ...builderDraft, durationWeeks: 13 }), "coach-1", "client-1"), null);
+assert.equal(parseProgramBuilderDraft("{broken", "coach-1", "client-1"), null);
+
+// ---- Client-calendar session date input ---------------------------------
+assert.deepEqual(resolveSessionProgramDate("2026-08-17", 9), {
+  dateKey: "2026-08-26",
+  label: "Wed, 26 Aug",
+});
+assert.equal(resolveSessionProgramDate("2026-02-30", 0), null);
+assert.equal(formatClientProgramDate("2028-02-29"), "Tue, 29 Feb");
+assert.equal(formatClientProgramDate("2026-13-01"), null);
+assert.deepEqual(programWeekDateRange("2026-12-28", 1, 2), {
+  firstDateKey: "2026-12-28",
+  lastDateKey: "2027-01-03",
+});
+assert.deepEqual(programWeekDateRange("2026-12-28", 2, 2), {
+  firstDateKey: "2027-01-04",
+  lastDateKey: "2027-01-10",
+});
+assert.equal(programWeekDateRange("2026-12-28", 3, 2), null);
+
+const parseProgramDate = (selectedDateKey, over = {}) => parseSessionProgramDate({
+  startDateKey: "2026-08-17",
+  selectedDateKey,
+  weekNumber: 1,
+  durationWeeks: 2,
+  occupiedOffsets: [],
+  ...over,
+});
+assert.deepEqual(parseProgramDate("2026-08-17"), { ok: true, dayOffset: 0 });
+assert.deepEqual(parseProgramDate("2026-08-23"), { ok: true, dayOffset: 6 });
+assert.deepEqual(parseProgramDate(""), { ok: true, dayOffset: null });
+assert.equal(parseProgramDate("2026-08-24").ok, false, "week 2 cannot be placed inside week 1");
+assert.equal(parseProgramDate("2026-08-16").ok, false, "a date before the program is rejected");
+assert.equal(parseProgramDate("2026-08-31").ok, false, "a date after the program is rejected");
+assert.equal(parseProgramDate("2026-02-30").ok, false, "impossible calendar dates are rejected");
+assert.equal(parseProgramDate("2026-08-19", { occupiedOffsets: [2] }).ok, false, "duplicate dates are rejected");
+assert.deepEqual(
+  parseProgramDate("2026-08-24", { weekNumber: 2 }),
+  { ok: true, dayOffset: 7 },
+);
+assert.equal(
+  parseProgramDate("2026-08-17", { startDateKey: "" }).ok,
+  false,
+  "a missing start date cannot borrow the device calendar",
+);
+
 // ---- Session -> prefilled workout ----------------------------------------
 const prescribed = {
   id: "sess-1",
@@ -2155,13 +2293,15 @@ assert.equal(prefilled.exercises.length, 2);
 assert.equal(prefilled.exercises[0].instructions, "Neutral grip if the shoulder complains.");
 assert.equal(prefilled.exercises[0].restTimeSec, 90);
 
-// TARGETS ARE SEPARATE FROM ACTUALS. The old conversion wrote the coach's ask
-// into the client's `reps`, so ask and outcome were the same number the moment
-// the log saved and nothing downstream could compare them.
+// THE SESSION OPENS LOADED, AND THE ASK IS STILL SEPARATE.
+// The client's fields are seeded with the coach's numbers so they lift instead
+// of typing — but `target*` is kept beside them, because once the client edits
+// a value the ask is the only remaining record of what was planned.
 assert.equal(prefilled.exercises[0].sets[0].targetReps, 10);
 assert.equal(prefilled.exercises[0].sets[0].targetWeight, 26);
-assert.equal(prefilled.exercises[0].sets[0].reps, undefined, "the client's own value starts empty");
-assert.equal(prefilled.exercises[0].sets[0].weight, undefined);
+assert.equal(prefilled.exercises[0].sets[0].reps, 10, "opens loaded with the ask");
+assert.equal(prefilled.exercises[0].sets[0].weight, 26);
+// Seeded, never completed. Nothing is recorded until the client ticks the set.
 assert.equal(prefilled.exercises[0].sets[0].isCompleted, false);
 assert.equal(prefilled.exercises[1].type, "TIME", "type follows the first prescribed set");
 assert.equal(prefilled.exercises[1].sets[0].targetDurationSec, 45);
@@ -2271,7 +2411,8 @@ assert.equal(exactReviewPlan.sourceStatus, "exact");
 assert.equal(exactReviewPlan.sourceLabel, "Upper Push A - Prescribed session");
 assert.equal(exactReviewPlan.plannedExercises[0].targetSets, 3,
   "program suggested sets become the review's planned set count");
-assert.equal(exactReviewPlan.plannedExercises[0].targetReps, "8 / 8 / 6");
+// The ask now carries its unit, so "8 / 8 / 6" cannot be misread as kilos.
+assert.equal(exactReviewPlan.plannedExercises[0].targetReps, "8 / 8 / 6 reps");
 assert.equal(exactReviewPlan.plannedExercises[0].restTime, "90s");
 
 const otherProgramReview = resolveWorkoutReviewPlan(
@@ -2497,6 +2638,1541 @@ assert.equal(Math.round(figureWidthForWeight(WEIGHT_RANGE_KG.max) * 100) / 100, 
 // Monotonic: taller always draws taller, never smaller.
 for (let cm = HEIGHT_RANGE_CM.min; cm < HEIGHT_RANGE_CM.max; cm += 7) {
   assert.equal(figureScaleForHeight(cm + 1) >= figureScaleForHeight(cm), true);
+}
+
+// ---------------------------------------------------------------------------
+// Program entry — the coach's read-only program screen
+// ---------------------------------------------------------------------------
+
+// Two sessions a week, offsets 0 and 3, over two weeks.
+const entryProgram = (over = {}) => ({
+  id: "p1",
+  title: "Hypertrophy Block A",
+  startDateKey: "2026-08-17",
+  durationWeeks: 2,
+  status: "published",
+  assignedAtMillis: 1000,
+  weeks: [
+    {
+      sessions: [
+        { id: "s1", title: "Upper", dayOffset: 0, estimatedMinutes: 60, exercises: [1, 2, 3] },
+        { id: "s2", title: "Lower", dayOffset: 3, estimatedMinutes: 45, exercises: [1, 2] },
+      ],
+    },
+    {
+      sessions: [
+        { id: "s3", title: "Upper", dayOffset: 7, estimatedMinutes: 60, exercises: [1] },
+        { id: "s4", title: "Lower", dayOffset: 10, exercises: [] },
+      ],
+    },
+  ],
+  ...over,
+});
+
+const sourceLog = (sessionId, dateKey) => ({
+  id: `log-${sessionId}`,
+  sourceType: "program",
+  sourceProgramId: "p1",
+  sourceProgramSessionId: sessionId,
+  sourceScheduledDateKey: dateKey,
+});
+
+// Sessions come out ordered by their RESOLVED date, not by week/session number,
+// so a coach who reorders a week still reads the schedule chronologically.
+const entrySessions = scheduledSessionsOf(entryProgram());
+assert.deepEqual(
+  entrySessions.map((s) => s.dateKey),
+  ["2026-08-17", "2026-08-20", "2026-08-24", "2026-08-27"],
+);
+// No raw offset escapes the module.
+entrySessions.forEach((session) => {
+  assert.equal("dayOffset" in session, false, "dayOffset must not reach the view");
+});
+// A coach who left the estimate unset gets null, never a default 60.
+assert.equal(entrySessions[3].estimatedMinutes, null);
+assert.equal(entrySessions[0].estimatedMinutes, 60);
+assert.equal(entrySessions[3].exerciseCount, 0);
+
+// A session with no offset cannot be dated, so it is excluded and counted apart.
+const partlyScheduled = entryProgram({
+  weeks: [{ sessions: [
+    { id: "s1", title: "Upper", dayOffset: 0, exercises: [] },
+    { id: "s2", title: "Floating", dayOffset: null, exercises: [] },
+  ] }],
+});
+assert.equal(scheduledSessionsOf(partlyScheduled).length, 1);
+assert.equal(unscheduledSessionCount(partlyScheduled), 1);
+
+// Week number is 1-based and refuses to be nonsense outside the program.
+assert.equal(programWeekNumber("2026-08-17", "2026-08-17", 2), 1, "start day is week 1");
+assert.equal(programWeekNumber("2026-08-17", "2026-08-23", 2), 1, "day 6 is still week 1");
+assert.equal(programWeekNumber("2026-08-17", "2026-08-24", 2), 2);
+assert.equal(programWeekNumber("2026-08-17", "2026-08-31", 2), null, "past the end is not week 3");
+assert.equal(programWeekNumber("2026-08-17", "2026-08-16", 2), null, "before the start is not week 0");
+assert.equal(programWeekNumber(null, "2026-08-17", 2), null);
+assert.equal(programWeekNumber("2026-08-17", "2026-13-01", 2), null, "impossible date is rejected");
+
+// Completion is source-matched on all four fields.
+const goodLogs = [sourceLog("s1", "2026-08-17"), sourceLog("s3", "2026-08-24")];
+assert.equal(countLoggedSessions(entryProgram(), goodLogs), 2);
+// Right day, wrong session — a client's own cardio is not the prescribed session.
+assert.equal(countLoggedSessions(entryProgram(), [sourceLog("s9", "2026-08-17")]), 0);
+// Right session, wrong day.
+assert.equal(countLoggedSessions(entryProgram(), [sourceLog("s1", "2026-08-18")]), 0);
+// A manual log carries no program source at all.
+assert.equal(
+  countLoggedSessions(entryProgram(), [{ id: "m", sourceType: null }]),
+  0,
+);
+
+// Next scheduled is the earliest session dated on or after the client's today.
+assert.equal(nextScheduledSession(entryProgram(), "2026-08-18").dateKey, "2026-08-20");
+assert.equal(nextScheduledSession(entryProgram(), "2026-08-20").dateKey, "2026-08-20", "today counts");
+assert.equal(nextScheduledSession(entryProgram(), "2026-09-01"), null, "schedule exhausted");
+assert.equal(nextScheduledSession(entryProgram(), ""), null);
+
+// Labels are UTC-anchored, so a coach one zone west does not see a Sunday
+// session shift onto Saturday.
+assert.equal(formatClientProgramDate("2026-08-17"), "Mon, 17 Aug");
+assert.equal(formatClientProgramDate("2026-13-01"), null);
+assert.equal(formatClientProgramDate(null), null);
+assert.equal(programDateRangeLabel("2026-08-17", "2026-08-30"), "17 Aug – 30 Aug");
+// Half a range is not a range.
+assert.equal(programDateRangeLabel("2026-08-17", null), null);
+
+// --- The whole model ---
+
+const supersededProgram = entryProgram({
+  id: "p0",
+  title: "Summer Cut",
+  assignedAtMillis: 500,
+});
+const upcomingProgram = entryProgram({
+  id: "p2",
+  title: "Strength Base B",
+  startDateKey: "2026-09-21",
+  assignedAtMillis: 2000,
+});
+
+const model = buildProgramEntryModel(
+  [entryProgram(), supersededProgram, upcomingProgram],
+  "2026-08-18",
+  goodLogs,
+  true,
+);
+// Two published programs cover today. Exactly one is active; the other is
+// named superseded rather than presented as a second active plan.
+assert.equal(model.active.id, "p1", "later assignment wins");
+assert.equal(model.upcoming.length, 1);
+assert.equal(model.upcoming[0].id, "p2");
+assert.equal(model.history.length, 1);
+assert.equal(model.history[0].id, "p0");
+assert.equal(model.history[0].lifecycle, "superseded");
+assert.equal(model.isEmpty, false);
+assert.equal(model.active.weekNumber, 1);
+assert.equal(model.active.totalWeeks, 2);
+assert.equal(model.active.loggedSessions, 2);
+assert.equal(model.active.scheduledSessions, 4);
+assert.equal(model.active.nextSession.title, "Lower");
+
+// THE ONE THAT MATTERS MOST: a failed log read is unknown, not zero. "0 of 4
+// sessions logged" off a broken query tells a coach their client has stopped
+// training, in the exact place they decide what to prescribe next.
+const blindModel = buildProgramEntryModel([entryProgram()], "2026-08-18", [], false);
+assert.equal(blindModel.active.loggedSessions, null);
+assert.equal(blindModel.active.scheduledSessions, 4, "the schedule is still known");
+assert.notEqual(blindModel.active.loggedSessions, 0);
+
+// Drafts never appear on a screen about what the client is training.
+assert.equal(
+  buildProgramEntryModel([entryProgram({ status: "draft" })], "2026-08-18", [], true).isEmpty,
+  true,
+);
+
+// No client timezone means no client calendar, so nothing is classified at all
+// rather than classified against the coach's device.
+assert.equal(buildProgramEntryModel([entryProgram()], "", [], true).isEmpty, true);
+assert.equal(buildProgramEntryModel([], "2026-08-18", [], true).isEmpty, true);
+
+// A program with no start date is readable history, never active.
+const undatedModel = buildProgramEntryModel(
+  [entryProgram({ id: "p9", startDateKey: null })],
+  "2026-08-18",
+  [],
+  true,
+);
+assert.equal(undatedModel.active, null);
+assert.equal(undatedModel.history[0].lifecycle, "unscheduled");
+assert.equal(undatedModel.history[0].weekNumber, null);
+assert.equal(undatedModel.history[0].scheduledSessions, 0);
+assert.equal(undatedModel.history[0].unscheduledSessions, 4, "all four are unplaceable");
+
+// Once the span has passed the program is completed, not still active.
+const doneModel = buildProgramEntryModel([entryProgram()], "2026-08-31", goodLogs, true);
+assert.equal(doneModel.active, null);
+assert.equal(doneModel.history[0].lifecycle, "completed");
+assert.equal(doneModel.history[0].loggedSessions, 2, "history keeps what was logged");
+
+// ---------------------------------------------------------------------------
+// Schedule builder — weeks, sessions, copy week
+// ---------------------------------------------------------------------------
+
+const bSession = (id, offset, exercises = 1) => ({
+  id,
+  sessionNumber: 1,
+  title: `Session ${id}`,
+  estimatedMinutes: 60,
+  exercises: Array.from({ length: exercises }, (_, i) => i),
+  isCompleted: false,
+  dayOffset: offset,
+});
+const bWeek = (n, sessions) => ({ id: `w${n}`, weekNumber: n, title: `Week ${n}`, sessions });
+// Four weeks; week 1 has two sessions, week 2 one, weeks 3 and 4 empty.
+const builderWeeks = () => [
+  bWeek(1, [bSession("a", 0), bSession("b", 2)]),
+  bWeek(2, [bSession("c", 7)]),
+  bWeek(3, []),
+  bWeek(4, []),
+];
+
+// The generated parameter controls and scaffold cannot silently drift apart.
+const scaffoldConfig = { durationWeeks: 4, sessionsPerWeek: 3 };
+assert.equal(scaffoldParametersAreStale(null, 4, 3), false, "nothing is stale before generation");
+assert.equal(scaffoldParametersAreStale(scaffoldConfig, 4, 3), false);
+assert.equal(scaffoldParametersAreStale(scaffoldConfig, 5, 3), true, "duration changed after generation");
+assert.equal(scaffoldParametersAreStale(scaffoldConfig, 4, 4), true, "frequency changed after generation");
+
+// React Native onLayout values are parent-relative. Week navigation includes
+// the scaffold container; session navigation also includes the nested list and
+// card offsets. The 12px subtraction leaves context above the destination.
+assert.equal(programIssueScrollOffset({ scaffoldY: 400, weekY: 250 }), 638);
+assert.equal(programIssueScrollOffset({
+  scaffoldY: 400,
+  weekY: 250,
+  sessionListY: 120,
+  sessionY: 300,
+}), 1058);
+assert.equal(programIssueScrollOffset({ scaffoldY: 5, weekY: 3 }), 0, "scroll positions clamp at zero");
+assert.equal(programIssueScrollOffset({ scaffoldY: 400, weekY: undefined }), null);
+assert.equal(programIssueScrollOffset({ scaffoldY: Number.NaN, weekY: 20 }), null);
+
+// Regeneration confirmation protects every kind of coach-authored structure,
+// not only exercises and session titles.
+const signatureSource = builderWeeks();
+const baselineSignature = builderStructureSignature(signatureSource);
+assert.equal(builderStructureSignature(JSON.parse(JSON.stringify(signatureSource))), baselineSignature);
+for (const mutate of [
+  (weeks) => { weeks[0].title = "Foundation"; },
+  (weeks) => { weeks[0].sessions[0].title = "Upper strength"; },
+  (weeks) => { weeks[0].sessions[0].dayOffset = 1; },
+  (weeks) => { weeks[0].sessions[0].estimatedMinutes = 75; },
+  (weeks) => { weeks[0].sessions[0].exercises = [{ name: "Bench press" }]; },
+  (weeks) => { weeks[0].sessions.pop(); },
+  (weeks) => { weeks[0].sessions.push(bSession("new", 4)); },
+]) {
+  const changed = JSON.parse(JSON.stringify(signatureSource));
+  mutate(changed);
+  assert.notEqual(builderStructureSignature(changed), baselineSignature, "a destructive edit escaped the signature");
+}
+
+// Ids are unique and NOT derived from position — a collision would credit one
+// session's logged workout to another, because completion matches on id.
+const builderIds = new Set(Array.from({ length: 500 }, () => makeBuilderId("session")));
+assert.equal(builderIds.size, 500, "builder ids collided");
+
+assert.deepEqual(occupiedOffsets(builderWeeks()).sort((x, y) => x - y), [0, 2, 7]);
+
+// A week caps at MAX_SESSIONS_PER_WEEK rather than failing at final validation.
+const fullWeek = bWeek(1, Array.from({ length: MAX_SESSIONS_PER_WEEK }, (_, i) => bSession(`f${i}`, i)));
+assert.equal(canAddSession(fullWeek), false);
+assert.equal(canAddSession(bWeek(1, [])), true);
+assert.equal(nextSessionOffset(fullWeek, [fullWeek], 4), null, "a full week has no free day");
+
+// The first free day INSIDE the week, skipping days already taken.
+assert.equal(nextSessionOffset(builderWeeks()[0], builderWeeks(), 4), 1, "0 and 2 taken, so 1");
+assert.equal(nextSessionOffset(builderWeeks()[1], builderWeeks(), 4), 8, "week 2 starts at 7, taken");
+
+// Adding never produces a dateless session — it refuses instead.
+const sessionAdded = addSessionToWeek(builderWeeks(), "w1", 4);
+assert.equal(sessionAdded.ok, true);
+assert.equal(sessionAdded.weeks[0].sessions.length, 3);
+assert.equal(sessionAdded.weeks[0].sessions[2].dayOffset, 1);
+assert.equal(sessionAdded.weeks.length, 4, "adding a session must not add a week");
+// Removing and adding again fills the first free display ordinal instead of
+// producing a second "Session 3" from array length.
+const numberingGap = bWeek(1, [
+  { ...bSession("one", 0), sessionNumber: 1, title: "Session 1" },
+  { ...bSession("three", 2), sessionNumber: 3, title: "Session 3" },
+]);
+assert.equal(nextSessionNumber(numberingGap), 2);
+const gapFilled = addSessionToWeek([numberingGap], "w1", 1);
+assert.equal(gapFilled.ok, true);
+assert.equal(gapFilled.weeks[0].sessions[2].sessionNumber, 2);
+assert.equal(gapFilled.weeks[0].sessions[2].title, "Session 2");
+const addRefused = addSessionToWeek([fullWeek], "w1", 4);
+assert.equal(addRefused.ok, false);
+assert.equal(/at most/.test(addRefused.message), true);
+
+// --- Copy week ---
+
+// Only EXISTING weeks are offered. The old Duplicate appended a week while
+// leaving durationWeeks alone, so sessions landed outside programDayCount.
+const copyTargets = copyWeekTargets(builderWeeks(), "w1", "2026-08-17", 4);
+assert.equal(copyTargets.length, 3, "the source week is not a target");
+assert.equal(copyTargets.every((t) => t.weekId !== "w1"), true);
+assert.deepEqual(copyTargets.map((t) => t.weekNumber), [2, 3, 4]);
+// An occupied destination must be confirmed before anything is overwritten.
+assert.equal(copyTargets[0].willReplace, true, "week 2 has a session");
+assert.equal(copyTargets[1].willReplace, false, "week 3 is empty");
+assert.equal(copyTargets[0].rangeLabel, "24 Aug – 30 Aug");
+assert.equal(copyTargets[2].rangeLabel, "7 Sep – 13 Sep");
+// Without a start date the range is unknown, not guessed.
+assert.equal(copyWeekTargets(builderWeeks(), "w1", null, 4)[0].rangeLabel, null);
+
+const weekCopied = copyWeekInto(builderWeeks(), "w1", "w3");
+assert.equal(weekCopied.ok, true);
+assert.equal(weekCopied.weeks.length, 4, "DURATION MUST NOT CHANGE");
+// Rebased onto the destination week: offsets 0 and 2 become 14 and 16.
+assert.deepEqual(weekCopied.weeks[2].sessions.map((s) => s.dayOffset), [14, 16]);
+// New ids, so completion cannot confuse the copy with its source.
+assert.equal(weekCopied.weeks[2].sessions[0].id === "a", false);
+assert.equal(weekCopied.weeks[2].sessions[1].id === "b", false);
+// 2 (week 1) + 1 (week 2) + 2 (the copy in week 3), every id distinct.
+assert.equal(new Set(weekCopied.weeks.flatMap((w) => w.sessions.map((s) => s.id))).size, 5);
+// The source is untouched.
+assert.deepEqual(weekCopied.weeks[0].sessions.map((s) => s.dayOffset), [0, 2]);
+// Copying backwards rebases just as correctly.
+assert.deepEqual(copyWeekInto(builderWeeks(), "w2", "w1").weeks[0].sessions.map((s) => s.dayOffset), [0]);
+// A copied session carries no completion of its own.
+assert.equal(weekCopied.weeks[2].sessions.every((s) => s.isCompleted === false), true);
+assert.equal(copyWeekInto(builderWeeks(), "w1", "w1").ok, false, "cannot copy onto itself");
+assert.equal(copyWeekInto(builderWeeks(), "w1", "nope").ok, false);
+
+// Copies do not share mutable exercise/set references with their source.
+const nestedSource = builderWeeks();
+nestedSource[0].sessions[0].exercises = [{
+  name: "Bench press",
+  suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 60 }],
+}];
+const nestedCopy = copyWeekInto(nestedSource, "w1", "w3");
+assert.equal(nestedCopy.ok, true);
+const sourceExercise = nestedSource[0].sessions[0].exercises[0];
+const copiedExercise = nestedCopy.weeks[2].sessions[0].exercises[0];
+assert.notEqual(copiedExercise, sourceExercise);
+assert.notEqual(copiedExercise.suggestedSets, sourceExercise.suggestedSets);
+assert.notEqual(copiedExercise.suggestedSets[0], sourceExercise.suggestedSets[0]);
+copiedExercise.suggestedSets[0].targetReps = 12;
+assert.equal(sourceExercise.suggestedSets[0].targetReps, 8, "editing a copy mutated its source");
+
+// --- Header summary and rows ---
+
+const builderSummary = scheduleSummary(builderWeeks(), "2026-08-17", 4);
+assert.equal(builderSummary.weekCount, 4);
+assert.equal(builderSummary.sessionCount, 3);
+assert.equal(builderSummary.rangeLabel, "17 Aug – 13 Sep", "four weeks is 28 days inclusive");
+assert.equal(builderSummary.incompleteCount, 0);
+assert.equal(builderSummary.undatedCount, 0);
+// Sessions missing exercises and sessions missing dates are different problems.
+const messyWeeks = [bWeek(1, [bSession("a", 0, 0), bSession("b", null, 3)])];
+const messy = scheduleSummary(messyWeeks, "2026-08-17", 4);
+assert.equal(messy.incompleteCount, 1);
+assert.equal(messy.undatedCount, 1);
+assert.equal(scheduleSummary(builderWeeks(), null, 4).rangeLabel, null);
+
+// Rows carry a resolved date and say what is missing in words.
+const builderRow = sessionRow(bSession("a", 0, 5), "2026-08-17");
+assert.equal(builderRow.dateLabel, "Mon, 17 Aug");
+assert.equal(builderRow.exerciseCount, 5);
+assert.equal(builderRow.missing, null);
+assert.equal("dayOffset" in builderRow, false, "no raw offset reaches the view");
+assert.equal(sessionRow(bSession("a", 0, 0), "2026-08-17").missing, "No exercises yet");
+assert.equal(sessionRow(bSession("a", null, 3), "2026-08-17").missing, "Pick a date");
+assert.equal(sessionRow(bSession("a", null, 3), "2026-08-17").dateLabel, null);
+
+assert.equal(weekRangeLabel("2026-08-17", 1, 4), "17 Aug – 23 Aug");
+assert.equal(weekRangeLabel("2026-08-17", 5, 4), null, "week 5 of a 4-week program");
+
+// Validation copy never quotes the internal offset back at the coach.
+const outsideIssues = validateProgram({
+  title: "T",
+  durationWeeks: 1,
+  startDateKey: "2026-08-17",
+  weeks: [bWeek(1, [bSession("a", 30)])],
+});
+assert.equal(outsideIssues.some((i) => /falls outside the 1-week program/.test(i.message)), true);
+assert.equal(outsideIssues.some((i) => /Day 30/.test(i.message)), false, "raw offset leaked into copy");
+const driftIssues = validateProgram({
+  title: "T",
+  durationWeeks: 2,
+  startDateKey: "2026-08-17",
+  weeks: [bWeek(1, [bSession("a", 0)])],
+});
+assert.equal(driftIssues.some((issue) => /scaffold has 1 week/.test(issue.message)), true);
+assert.equal(driftIssues.some((issue) => /duration is 2/.test(issue.message)), true);
+
+// ---------------------------------------------------------------------------
+// Validation targets — how the correction queue navigates
+// ---------------------------------------------------------------------------
+
+const tgtSet = { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 60 };
+const tgtExercise = (name = "Bench press", sets = [tgtSet]) => ({ name, suggestedSets: sets });
+const tgtSession = (n, offset, exercises = [tgtExercise()]) => ({
+  title: `Session ${n}`,
+  sessionNumber: n,
+  dayOffset: offset,
+  estimatedMinutes: 60,
+  exercises,
+});
+const tgtProgram = (over = {}) => ({
+  title: "Hypertrophy",
+  startDateKey: "2026-08-17",
+  durationWeeks: 2,
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0), tgtSession(2, 2)] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+  ...over,
+});
+
+// A well-formed program raises nothing at all.
+assert.deepEqual(validateProgram(tgtProgram()), []);
+
+// --- Program-level targets carry the field to jump to ---
+const tgtMissingTitle = validateProgram(tgtProgram({ title: "  " }));
+assert.deepEqual(tgtMissingTitle[0].target, { kind: "program", field: "title" });
+assert.equal(tgtMissingTitle[0].message, "Give the program a name.");
+assert.deepEqual(
+  validateProgram(tgtProgram({ startDateKey: "nope" }))[0].target,
+  { kind: "program", field: "startDate" },
+);
+assert.deepEqual(
+  validateProgram(tgtProgram({ durationWeeks: 99 })).find((i) => /Duration must be/.test(i.message)).target,
+  { kind: "program", field: "duration" },
+);
+const tgtNoWeeks = validateProgram(tgtProgram({ weeks: [] }));
+assert.deepEqual(tgtNoWeeks[0].target, { kind: "program", field: "scaffold" });
+assert.equal(tgtNoWeeks[0].message, "Add at least one week.");
+// It returns early, so nothing downstream is reported against a missing scaffold.
+assert.equal(tgtNoWeeks.length, 1);
+
+// --- Week target ---
+const tgtOverfullWeek = validateProgram(tgtProgram({
+  weeks: [
+    { weekNumber: 1, sessions: Array.from({ length: MAX_SESSIONS_PER_WEEK + 1 }, (_, i) => tgtSession(i + 1, i)) },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+const tgtWeekIssue = tgtOverfullWeek.find((i) => /at most/.test(i.message));
+assert.deepEqual(tgtWeekIssue.target, { kind: "week", weekIndex: 0, weekNumber: 1 });
+
+// --- Session targets name the exact session AND which field is wrong ---
+const tgtNoDate = validateProgram(tgtProgram({
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0), tgtSession(2, null)] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+assert.deepEqual(
+  tgtNoDate.find((i) => i.message === "Needs a day.").target,
+  { kind: "session", weekIndex: 0, weekNumber: 1, sessionIndex: 1, field: "date" },
+);
+
+// A tgtCollision points at the SECOND session — the one the coach must move.
+const tgtCollision = validateProgram(tgtProgram({
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0), tgtSession(2, 0)] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+assert.deepEqual(
+  tgtCollision.find((i) => /Same day as/.test(i.message)).target,
+  { kind: "session", weekIndex: 0, weekNumber: 1, sessionIndex: 1, field: "date" },
+);
+
+const tgtEmptySession = validateProgram(tgtProgram({
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0, [])] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+assert.deepEqual(
+  tgtEmptySession.find((i) => i.message === "Add at least one exercise.").target,
+  { kind: "session", weekIndex: 0, weekNumber: 1, sessionIndex: 0, field: "exercises" },
+);
+
+const tgtBadMinutes = validateProgram(tgtProgram({
+  weeks: [
+    { weekNumber: 1, sessions: [{ ...tgtSession(1, 0), estimatedMinutes: 0 }] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+assert.deepEqual(
+  tgtBadMinutes.find((i) => /positive number/.test(i.message)).target,
+  { kind: "session", weekIndex: 0, weekNumber: 1, sessionIndex: 0, field: "duration" },
+);
+
+// --- Exercise and set targets reach into the session editor ---
+const tgtUnnamed = validateProgram(tgtProgram({
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0, [tgtExercise("Squat"), tgtExercise("")])] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+assert.deepEqual(
+  tgtUnnamed.find((i) => i.message === "Needs a name.").target,
+  { kind: "exercise", weekIndex: 0, weekNumber: 1, sessionIndex: 0, exerciseIndex: 1 },
+);
+
+const tgtBadSet = validateProgram(tgtProgram({
+  weeks: [
+    {
+      weekNumber: 1,
+      sessions: [tgtSession(1, 0, [tgtExercise("Bench", [tgtSet, tgtSet, { type: "WEIGHT_REPS", targetReps: 8 }])])],
+    },
+    { weekNumber: 2, sessions: [tgtSession(1, 7)] },
+  ],
+}));
+const tgtSetIssue = tgtBadSet.find((i) => /Set needs a target weight/.test(i.message));
+assert.deepEqual(tgtSetIssue.target, {
+  kind: "set", weekIndex: 0, weekNumber: 1, sessionIndex: 0, exerciseIndex: 0, setIndex: 2,
+});
+// setIndex is zero-based; the PROSE stays one-based, because coaches count from 1.
+assert.match(tgtSetIssue.where, /Set 3$/);
+
+// --- Ordering is deterministic, and precise issues stay ahead of scaffold drift ---
+const tgtMany = validateProgram(tgtProgram({
+  title: "",
+  durationWeeks: 3,
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0, []), tgtSession(2, null)] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7, [tgtExercise("")])] },
+  ],
+}));
+assert.deepEqual(validateProgram(tgtProgram({
+  title: "",
+  durationWeeks: 3,
+  weeks: [
+    { weekNumber: 1, sessions: [tgtSession(1, 0, []), tgtSession(2, null)] },
+    { weekNumber: 2, sessions: [tgtSession(1, 7, [tgtExercise("")])] },
+  ],
+})), tgtMany, "validation must be deterministic across runs");
+assert.equal(tgtMany[0].target.field, "title", "program title first");
+const tgtDriftIndex = tgtMany.findIndex((i) => /Regenerate the scaffold/.test(i.message));
+const tgtLastSessionIssue = tgtMany.map((i) => i.target.kind).lastIndexOf("session");
+assert.equal(tgtDriftIndex > tgtLastSessionIssue, true, "scaffold drift must sort after session issues");
+assert.deepEqual(tgtMany[tgtDriftIndex].target, { kind: "program", field: "scaffold" });
+// The duration/week-count mismatch is still detected.
+assert.equal(/The scaffold has 2 weeks, but the duration is 3/.test(tgtMany[tgtDriftIndex].message), true);
+
+// --- Metadata is purely additive: the prose is byte-identical ---
+const tgtWithTargets = validateProgram(tgtProgram({ title: "" }));
+assert.deepEqual(
+  tgtWithTargets.map((i) => ({ where: i.where, message: i.message })),
+  [{ where: "Program", message: "Give the program a name." }],
+  "adding targets must not alter a single human-readable string",
+);
+// Every issue this validator raises carries one.
+assert.equal(tgtMany.every((i) => i.target && typeof i.target.kind === "string"), true);
+
+// --- Malformed input does not throw ---
+[
+  {},
+  { title: null, weeks: null, durationWeeks: null },
+  { title: "x", startDateKey: "2026-08-17", durationWeeks: 1, weeks: [{ weekNumber: 1 }] },
+  { title: "x", startDateKey: "2026-08-17", durationWeeks: 1, weeks: [{ weekNumber: 1, sessions: [{}] }] },
+  { title: "x", startDateKey: "2026-08-17", durationWeeks: 1, weeks: [{ weekNumber: 1, sessions: [{ exercises: [{}] }] }] },
+].forEach((bad, index) => {
+  assert.doesNotThrow(() => validateProgram(bad), `malformed program ${index} threw`);
+  assert.equal(Array.isArray(validateProgram(bad)), true);
+});
+
+// ---------------------------------------------------------------------------
+// Session editor — set types, copying, collapsed summaries
+// ---------------------------------------------------------------------------
+
+const {
+  normalizeSetForType,
+  applySetType,
+  nextSetFrom,
+  makeExerciseId,
+  withExerciseIds,
+  openIndexAfterMove,
+  openIndexAfterRemoval,
+  exerciseSummary,
+  setColumnsFor,
+} = require(path.join(src, "features", "programs", "sessionEditor.ts"));
+
+// Switching type DROPS the fields the new type cannot use. Keeping them meant a
+// timed plank saved carrying an 80kg weight prescription, invisible because
+// validateSuggestedSet only checks the current type's own field.
+const loaded = { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 };
+assert.deepEqual(normalizeSetForType(loaded, "TIME"), { type: "TIME" });
+assert.deepEqual(normalizeSetForType(loaded, "BODYWEIGHT"), { type: "BODYWEIGHT", targetReps: 8 });
+assert.deepEqual(normalizeSetForType(loaded, "REPS_ONLY"), { type: "REPS_ONLY", targetReps: 8 });
+assert.deepEqual(normalizeSetForType(loaded, "WEIGHT_REPS"), loaded, "its own type is preserved");
+// Round trip must NOT resurrect the weight.
+assert.deepEqual(
+  normalizeSetForType(normalizeSetForType(loaded, "TIME"), "WEIGHT_REPS"),
+  { type: "WEIGHT_REPS" },
+  "stale values must not reappear when the coach switches back",
+);
+// Zero and negative are not prescriptions; they are dropped, never stored.
+assert.deepEqual(normalizeSetForType({ type: "WEIGHT_REPS", targetReps: 0, targetWeight: -5 }, "WEIGHT_REPS"), { type: "WEIGHT_REPS" });
+assert.deepEqual(normalizeSetForType({}, "WEIGHT_REPS"), { type: "WEIGHT_REPS" });
+
+assert.deepEqual(
+  applySetType([loaded, { type: "WEIGHT_REPS", targetReps: 6, targetWeight: 90 }], "REPS_ONLY"),
+  [{ type: "REPS_ONLY", targetReps: 8 }, { type: "REPS_ONLY", targetReps: 6 }],
+);
+assert.deepEqual(applySetType([], "TIME"), []);
+
+// "Add set · copies the last one" — but never invents numbers from nothing.
+assert.deepEqual(nextSetFrom([loaded]), loaded);
+assert.deepEqual(nextSetFrom([loaded, { type: "WEIGHT_REPS", targetReps: 6, targetWeight: 90 }]), { type: "WEIGHT_REPS", targetReps: 6, targetWeight: 90 }, "copies the LAST, not the first");
+assert.deepEqual(nextSetFrom([], "TIME"), { type: "TIME" }, "nothing to copy means a bare set");
+assert.deepEqual(nextSetFrom([]), { type: "WEIGHT_REPS" });
+assert.deepEqual(nextSetFrom([{ type: "TIME", targetDurationSec: 45 }]), { type: "TIME", targetDurationSec: 45 });
+
+// Exercise ids are stable and unique. `move` reorders exercises, so identity
+// derived from array position would re-label them on every reorder.
+assert.equal(new Set(Array.from({ length: 500 }, makeExerciseId)).size, 500);
+const backfilled = withExerciseIds([{ name: "A", suggestedSets: [] }, { id: "keep", name: "B", suggestedSets: [] }]);
+assert.equal(typeof backfilled[0].id, "string");
+assert.equal(backfilled[0].id.length > 0, true);
+assert.equal(backfilled[1].id, "keep", "an existing id is never reassigned");
+assert.equal(withExerciseIds([]).length, 0);
+assert.doesNotThrow(() => withExerciseIds(null));
+
+// Expanded state follows exercise identity through reorder/removal.
+assert.equal(openIndexAfterMove(0, 0, 1), 1);
+assert.equal(openIndexAfterMove(1, 0, 1), 0);
+assert.equal(openIndexAfterMove(2, 0, 1), 2);
+assert.equal(openIndexAfterMove(null, 0, 1), null);
+assert.equal(openIndexAfterRemoval(2, 0), 1);
+assert.equal(openIndexAfterRemoval(1, 1), null);
+assert.equal(openIndexAfterRemoval(0, 2), 0);
+
+// --- Collapsed summaries. Built only from entered values, never averaged. ---
+const sum = (ex) => exerciseSummary(ex).text;
+assert.equal(
+  sum({ name: "Squat", restTimeSec: 90, suggestedSets: [
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 },
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 },
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 },
+  ] }),
+  "3 sets · 8 × 80 kg · rest 90s",
+);
+// Varied sets are SPELLED OUT rather than reduced to a mean the coach never wrote.
+assert.equal(
+  sum({ name: "Squat", suggestedSets: [
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 },
+    { type: "WEIGHT_REPS", targetReps: 6, targetWeight: 90 },
+  ] }),
+  "2 sets · 8/6 × 80/90 kg",
+);
+assert.equal(sum({ name: "Plank", suggestedSets: [{ type: "TIME", targetDurationSec: 45 }] }), "1 set · 45s");
+assert.equal(sum({ name: "Pull-up", suggestedSets: [{ type: "BODYWEIGHT", targetReps: 10 }] }), "1 set · 10 reps");
+assert.equal(sum({ name: "X", suggestedSets: [] }), "No sets yet");
+// Rest is omitted entirely when unset — never "rest 0s".
+assert.equal(/rest/.test(sum({ name: "X", suggestedSets: [{ type: "BODYWEIGHT", targetReps: 5 }] })), false);
+
+// COLLAPSING MUST NOT HIDE AN INCOMPLETE SET.
+assert.equal(exerciseSummary({ name: "X", suggestedSets: [] }).hasIssue, true);
+assert.equal(
+  exerciseSummary({ name: "X", suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8 }] }).hasIssue,
+  true,
+  "a set with no target weight must surface on a folded card",
+);
+assert.equal(
+  exerciseSummary({ name: "X", suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 }] }).hasIssue,
+  false,
+);
+// The summary agrees with the validator that gates assignment.
+[
+  { type: "TIME", targetDurationSec: 30 },
+  { type: "REPS_ONLY", targetReps: 12 },
+  { type: "BODYWEIGHT", targetReps: 12 },
+].forEach((set) => {
+  assert.equal(validateSuggestedSet(set), null);
+  assert.equal(exerciseSummary({ name: "X", suggestedSets: [set] }).hasIssue, false);
+});
+
+// Columns match exactly the fields the type shows.
+assert.deepEqual(setColumnsFor("WEIGHT_REPS"), ["Set", "Weight", "Reps"]);
+assert.deepEqual(setColumnsFor("TIME"), ["Set", "Duration"]);
+assert.deepEqual(setColumnsFor("BODYWEIGHT"), ["Set", "Reps"]);
+assert.deepEqual(setColumnsFor("REPS_ONLY"), ["Set", "Reps"]);
+
+// ---------------------------------------------------------------------------
+// Exercise search — telling an outage apart from "no matches"
+// ---------------------------------------------------------------------------
+
+const {
+  mergeExerciseSources,
+  resolveSearchStatus,
+  searchFailureMessage,
+  groupByMuscleGroup,
+  addExerciseLabel,
+  createCustomLabel,
+} = require(path.join(src, "features", "workouts", "exerciseSearchState.ts"));
+
+// Independent sources are merged even when one fails; duplicate ids appear
+// once, preserving first-source relevance order.
+assert.deepEqual(
+  mergeExerciseSources([
+    { ok: true, results: [{ id: "a" }, { id: "shared" }] },
+    { ok: true, results: [{ id: "shared" }, { id: "b" }] },
+  ]),
+  { results: [{ id: "a" }, { id: "shared" }, { id: "b" }], failure: null },
+);
+assert.deepEqual(
+  mergeExerciseSources([{ ok: false }, { ok: true, results: [{ id: "b" }] }]),
+  { results: [{ id: "b" }], failure: "partial" },
+);
+assert.deepEqual(
+  mergeExerciseSources([{ ok: false }, { ok: false }]),
+  { results: [], failure: "all" },
+);
+
+const searchState = (over = {}) => resolveSearchStatus({
+  query: "squat", minQueryLength: 2, isSearching: false, resultCount: 4, failure: null, ...over,
+});
+
+assert.equal(searchState(), "results");
+assert.equal(searchState({ isSearching: true }), "searching");
+assert.equal(searchState({ query: "s" }), "idle", "too short to have searched");
+assert.equal(searchState({ query: "  ", resultCount: 0 }), "idle");
+assert.equal(searchState({ resultCount: 0 }), "empty");
+
+// THE POINT OF THE WHOLE CHECKPOINT: an outage is not an empty result set.
+// Both look like "nothing here", and only one of them means "try again".
+assert.equal(searchState({ resultCount: 0, failure: "all" }), "error");
+assert.notEqual(searchState({ resultCount: 0, failure: "all" }), searchState({ resultCount: 0 }));
+// A total failure is reported even when stale rows are still on screen: what is
+// shown is wrong, not merely incomplete.
+assert.equal(searchState({ resultCount: 9, failure: "all" }), "error");
+// Searching still wins, so a retry in flight never flashes the error body.
+assert.equal(searchState({ isSearching: true, failure: "all" }), "searching");
+// A partial failure WITH results keeps the list — it is short, not absent.
+assert.equal(searchState({ resultCount: 4, failure: "partial" }), "results");
+assert.equal(searchState({ resultCount: 0, failure: "partial" }), "error");
+
+// Messages match what actually happened. A partial failure must not claim
+// nothing loaded while four results sit underneath it.
+assert.equal(searchFailureMessage(null), null);
+assert.match(searchFailureMessage("all"), /Couldn't load exercises/);
+assert.match(searchFailureMessage("all"), /draft is safe/);
+assert.match(searchFailureMessage("partial", 4), /may be incomplete/);
+assert.equal(/may be incomplete/.test(searchFailureMessage("all")), false);
+// Partial with nothing to show reads as a plain failure.
+assert.match(searchFailureMessage("partial", 0), /Couldn't load exercises/);
+
+// --- Grouping. No "Recent" row: that data does not exist anywhere. ---
+const lib = [
+  { id: "a", muscleGroup: "Legs" },
+  { id: "b", muscleGroup: "Chest" },
+  { id: "c", muscleGroup: "Legs" },
+  { id: "d" },
+  { id: "e", muscleGroup: "   " },
+];
+const grouped = groupByMuscleGroup(lib);
+assert.deepEqual(grouped.map((g) => g.title), ["Legs", "Chest", "Other"]);
+assert.deepEqual(grouped[0].exercises.map((e) => e.id), ["a", "c"]);
+assert.deepEqual(grouped[2].exercises.map((e) => e.id), ["d", "e"], "blank group is not its own heading");
+// First-seen, not alphabetical: the relevance ordering search produced survives.
+assert.equal(grouped[0].title, "Legs", "Chest would come first if this sorted");
+// Every input row survives grouping — none may be silently dropped.
+assert.equal(grouped.reduce((n, g) => n + g.exercises.length, 0), lib.length);
+assert.deepEqual(groupByMuscleGroup([]), []);
+assert.doesNotThrow(() => groupByMuscleGroup(null));
+
+// The confirm button names its exercise, so a coach who scrolled after tapping
+// cannot add a different one from the one they meant.
+assert.equal(addExerciseLabel("Front squat"), "Add Front squat");
+assert.equal(addExerciseLabel("  Back squat  "), "Add Back squat");
+assert.equal(addExerciseLabel(""), "Add exercise");
+assert.equal(addExerciseLabel(null), "Add exercise");
+
+assert.equal(createCustomLabel("zercher"), 'Create "zercher"');
+assert.equal(createCustomLabel("  "), null, "nothing typed means nothing to create");
+assert.equal(createCustomLabel(null), null);
+
+// ---------------------------------------------------------------------------
+// Review gate and overlap — the last screen before an irreversible write
+// ---------------------------------------------------------------------------
+
+const {
+  programReviewSummary,
+  weeklyScheduleRows,
+  detectProgramOverlaps,
+  overlapReadWindow,
+  prescriptionLine,
+  reviewSessionRows,
+} = require(path.join(src, "features", "programs", "programReview.ts"));
+
+const rvSession = (id, offset, exCount = 2, minutes = 55) => ({
+  id,
+  title: `S${id}`,
+  dayOffset: offset,
+  estimatedMinutes: minutes,
+  exercises: Array.from({ length: exCount }, (_, i) => ({ name: `E${i}`, suggestedSets: [] })),
+});
+// 2 weeks, Mon/Wed/Fri from Mon 17 Aug 2026.
+const rvWeeks = () => [
+  { id: "w1", weekNumber: 1, title: "Base", sessions: [rvSession("a", 0), rvSession("b", 2), rvSession("c", 4)] },
+  { id: "w2", weekNumber: 2, title: "Week 2", sessions: [rvSession("d", 7), rvSession("e", 9), rvSession("f", 11)] },
+];
+
+const rvSummary = programReviewSummary(rvWeeks(), "2026-08-17", 2);
+assert.equal(rvSummary.weekCount, 2);
+assert.equal(rvSummary.sessionCount, 6);
+assert.equal(rvSummary.exerciseCount, 12);
+assert.equal(rvSummary.dayCount, 14);
+assert.equal(rvSummary.rangeLabel, "17 Aug – 30 Aug");
+
+// THE SANITY CHECK. A coach who mistyped the start date catches it here and
+// nowhere else, so the first training day is named in full, not abbreviated.
+assert.deepEqual(rvSummary.firstSession, {
+  dateLabel: "Mon, 17 Aug", title: "Sa", exerciseCount: 2, estimatedMinutes: 55,
+});
+// It is the EARLIEST dated session, not the first in array order.
+const shuffled = [{ weekNumber: 1, sessions: [rvSession("late", 4), rvSession("early", 0)] }];
+assert.equal(programReviewSummary(shuffled, "2026-08-17", 1).firstSession.title, "Searly");
+// Nothing datable means nothing to confirm — null, never a guess.
+assert.equal(programReviewSummary(rvWeeks(), null, 2).firstSession, null);
+assert.equal(programReviewSummary(rvWeeks(), "2026-08-17", 0).rangeLabel, null);
+assert.equal(programReviewSummary([], "2026-08-17", 2).firstSession, null);
+assert.doesNotThrow(() => programReviewSummary(null, null, 0));
+
+// Weekday shape, in date order.
+const rows = weeklyScheduleRows(rvWeeks(), "2026-08-17");
+assert.deepEqual(rows.map((r) => r.title), ["Base", "Week 2"]);
+assert.deepEqual(rows[0].dayLabels, ["Mon", "Wed", "Fri"]);
+assert.deepEqual(rows[1].dayLabels, ["Mon", "Wed", "Fri"]);
+assert.deepEqual(weeklyScheduleRows(rvWeeks(), null)[0].dayLabels, [], "no start date, no weekdays");
+
+// --- Overlap: computed from the two fields both programs already carry ---
+
+const existingProgram = {
+  id: "p-old",
+  title: "Hypertrophy Block A",
+  startDateKey: "2026-08-17",
+  durationWeeks: 4,
+  status: "published",
+  weeks: rvWeeks(),
+};
+
+// The query reaches far enough back to include a legacy 16-week program that
+// starts before, but can still overlap, the proposed range.
+assert.deepEqual(
+  overlapReadWindow({ startDateKey: "2026-08-24", durationWeeks: 4 }),
+  { fromDateKey: "2026-05-05", toDateKey: "2026-09-20" },
+);
+assert.equal(overlapReadWindow({ startDateKey: null, durationWeeks: 4 }), null);
+assert.equal(overlapReadWindow({ startDateKey: "2026-08-24", durationWeeks: 0 }), null);
+assert.equal(overlapReadWindow({ startDateKey: "2026-08-24", durationWeeks: 4 }, 0), null);
+
+// Proposed starts inside the existing program's range.
+const overlaps = detectProgramOverlaps({ startDateKey: "2026-08-24", durationWeeks: 4 }, [existingProgram]);
+assert.equal(overlaps.length, 1);
+assert.equal(overlaps[0].programId, "p-old");
+assert.equal(overlaps[0].title, "Hypertrophy Block A");
+// The window is the INTERSECTION, not either program's own range.
+assert.equal(overlaps[0].fromDateKey, "2026-08-24");
+assert.equal(overlaps[0].toDateKey, "2026-09-13", "the existing program's last day");
+assert.equal(overlaps[0].fromLabel, "Mon, 24 Aug");
+// Sessions of the EXISTING program inside that window.
+assert.equal(overlaps[0].totalSessions, 6);
+assert.equal(overlaps[0].supersededSessions, 3, "week 2's three sessions fall inside");
+
+// No overlap when the proposal starts the day after the existing one ends.
+assert.deepEqual(detectProgramOverlaps({ startDateKey: "2026-09-14", durationWeeks: 4 }, [existingProgram]), []);
+// Touching by a single day IS an overlap.
+assert.equal(detectProgramOverlaps({ startDateKey: "2026-09-13", durationWeeks: 1 }, [existingProgram]).length, 1);
+// A draft cannot supersede anything.
+assert.deepEqual(
+  detectProgramOverlaps({ startDateKey: "2026-08-24", durationWeeks: 4 }, [{ ...existingProgram, status: "draft" }]),
+  [],
+);
+// Unscheduled and malformed programs are skipped, never crashed on.
+assert.deepEqual(detectProgramOverlaps({ startDateKey: "2026-08-24", durationWeeks: 4 }, [{ ...existingProgram, startDateKey: null }]), []);
+assert.deepEqual(detectProgramOverlaps({ startDateKey: null, durationWeeks: 4 }, [existingProgram]), []);
+assert.deepEqual(detectProgramOverlaps({ startDateKey: "2026-08-24", durationWeeks: 0 }, [existingProgram]), []);
+assert.doesNotThrow(() => detectProgramOverlaps({ startDateKey: "2026-08-24", durationWeeks: 4 }, null));
+assert.doesNotThrow(() => detectProgramOverlaps(null, [existingProgram]));
+// Multiple overlaps come back earliest-first, so the coach reads them in order.
+const twoOverlaps = detectProgramOverlaps({ startDateKey: "2026-08-01", durationWeeks: 12 }, [
+  existingProgram,
+  { ...existingProgram, id: "p-older", startDateKey: "2026-08-03", durationWeeks: 1 },
+]);
+assert.deepEqual(twoOverlaps.map((o) => o.fromDateKey), ["2026-08-03", "2026-08-17"]);
+
+// NO FABRICATED "logged" COUNT. The design shows "4 logged · unchanged"; the
+// only workout listener is capped at 50 documents and cannot prove a total, and
+// this sits directly above the one irreversible button in the product.
+assert.equal("loggedSessions" in overlaps[0], false);
+
+// --- Read-only prescriptions, each type in its own idiom ---
+assert.equal(
+  prescriptionLine({ name: "Back squat", restTimeSec: 120, suggestedSets: [
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 },
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 },
+    { type: "WEIGHT_REPS", targetReps: 6, targetWeight: 90 },
+  ] }),
+  "8×80 · 8×80 · 6×90 kg · rest 120s",
+);
+// Every set listed, never collapsed to "3 sets of 8" — that hides the heavier six.
+assert.equal(
+  prescriptionLine({ name: "Lunge", restTimeSec: 60, suggestedSets: [
+    { type: "REPS_ONLY", targetReps: 12 }, { type: "REPS_ONLY", targetReps: 12 },
+  ] }),
+  "12 · 12 reps · rest 60s",
+);
+assert.equal(
+  prescriptionLine({ name: "Plank", suggestedSets: [{ type: "TIME", targetDurationSec: 45 }] }),
+  "45s",
+);
+assert.equal(
+  prescriptionLine({ name: "Pull-up", suggestedSets: [{ type: "BODYWEIGHT", targetReps: 10 }] }),
+  "10 reps",
+);
+// A missing target renders as a dash, never as a plausible number.
+assert.equal(
+  prescriptionLine({ name: "X", suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8 }] }),
+  "— kg",
+);
+assert.equal(prescriptionLine({ name: "X", suggestedSets: [] }), "No sets");
+assert.doesNotThrow(() => prescriptionLine({}));
+
+const inspectRows = reviewSessionRows(rvWeeks(), "2026-08-17");
+assert.equal(inspectRows.length, 6);
+assert.equal(inspectRows[0].heading, "Week 1 · Mon, 17 Aug");
+assert.equal(inspectRows[3].heading, "Week 2 · Mon, 24 Aug");
+assert.equal(reviewSessionRows(rvWeeks(), null)[0].heading, "Week 1 · No date");
+assert.equal(inspectRows.every((r) => !("dayOffset" in r)), true, "no raw offset reaches the view");
+assert.equal(inspectRows[0].exercises.length, 2, "every exercise is available for final inspection");
+assert.deepEqual(inspectRows[0].exercises[0], {
+  id: "a-exercise-0",
+  name: "E0",
+  prescription: "No sets",
+});
+
+// ---------------------------------------------------------------------------
+// Builder draft copy — keeping "local draft" and "published" apart
+// ---------------------------------------------------------------------------
+
+const {
+  draftSavedLabel,
+  draftSummaryLabel,
+  discardDraftWarning,
+  leaveBuilderMessage,
+} = require(path.join(src, "features", "programs", "programBuilderDraft.ts"));
+
+// An autosave time is a fact about THIS device, so it uses the device clock —
+// the one place in this feature where that is correct rather than a bug.
+const draftNow = new Date(2026, 7, 18, 15, 30, 0).getTime();
+assert.equal(draftSavedLabel(new Date(2026, 7, 18, 12, 4, 0).getTime(), draftNow), "12:04 today");
+assert.equal(draftSavedLabel(new Date(2026, 7, 18, 9, 7, 0).getTime(), draftNow), "09:07 today", "zero-padded");
+assert.equal(draftSavedLabel(new Date(2026, 7, 17, 22, 45, 0).getTime(), draftNow), "22:45 yesterday");
+assert.equal(draftSavedLabel(new Date(2026, 7, 10, 8, 0, 0).getTime(), draftNow), "2026-08-10 08:00");
+// Never a fabricated timestamp for a draft that carries none.
+assert.equal(draftSavedLabel(0, draftNow), null);
+assert.equal(draftSavedLabel(Number.NaN, draftNow), null);
+assert.equal(draftSavedLabel(-1, draftNow), null);
+
+// A resume prompt must name what it would resume, so it is never a blind choice.
+const storedDraft = {
+  title: "Hypertrophy Block A",
+  updatedAtMillis: new Date(2026, 7, 18, 12, 4, 0).getTime(),
+  weeks: [
+    { sessions: [{}, {}, {}] },
+    { sessions: [{}, {}, {}] },
+  ],
+};
+assert.equal(
+  draftSummaryLabel(storedDraft, draftNow),
+  "Hypertrophy Block A · 2 weeks · 6 sessions · edited 12:04 today",
+);
+assert.equal(draftSummaryLabel(null), null);
+assert.match(draftSummaryLabel({ title: "  ", updatedAtMillis: 0, weeks: [] }, draftNow), /^Untitled program · 0 weeks · 0 sessions$/);
+assert.doesNotThrow(() => draftSummaryLabel({ weeks: null, updatedAtMillis: 1 }, draftNow));
+
+// Discarding NAMES what is lost. "Are you sure?" gives a coach nothing to weigh.
+assert.equal(
+  discardDraftWarning(4, 12),
+  "4 weeks and 12 sessions will be deleted from this device. This can't be undone.",
+);
+assert.equal(
+  discardDraftWarning(1, 1),
+  "1 week and 1 session will be deleted from this device. This can't be undone.",
+);
+// It says "from this device" — the client never had it, and the copy must not
+// imply otherwise.
+assert.match(discardDraftWarning(2, 6), /from this device/);
+
+// Leaving is not destructive, and the reassurance a coach actually needs is
+// that nothing reached the client — not that their work is safe.
+assert.equal(
+  leaveBuilderMessage("Sarah"),
+  "Your draft stays on this device. It hasn't been published to Sarah.",
+);
+assert.match(leaveBuilderMessage(""), /hasn't been published to your client/);
+assert.match(leaveBuilderMessage("Sarah"), /stays on this device/);
+// The four states stay distinct: leaving never uses the word "saved" alone,
+// which a coach can read as "the client has this".
+assert.equal(/\bsaved\b/i.test(leaveBuilderMessage("Sarah")), false);
+
+// ---------------------------------------------------------------------------
+// Trainee program view — a schedule, not a report card
+// ---------------------------------------------------------------------------
+
+const {
+  traineeWeekRows,
+  dayRowLabel,
+  traineeProgramState,
+  nextTraineeSession,
+} = require(path.join(src, "features", "programs", "traineeProgramView.ts"));
+
+// 2 weeks from Mon 17 Aug 2026. Sessions Mon/Wed/Fri.
+const tvProgram = (over = {}) => ({
+  id: "p1",
+  title: "Hypertrophy Block A",
+  coachName: "Coach Amine",
+  startDateKey: "2026-08-17",
+  durationWeeks: 2,
+  status: "published",
+  weeks: [
+    { sessions: [
+      { id: "s1", title: "Lower", dayOffset: 0, estimatedMinutes: 55, exercises: [1, 2, 3, 4, 5] },
+      { id: "s2", title: "Upper", dayOffset: 2, estimatedMinutes: 60, exercises: [1, 2] },
+      { id: "s3", title: "Full body", dayOffset: 4, exercises: [1] },
+    ] },
+    { sessions: [{ id: "s4", title: "Lower", dayOffset: 7, exercises: [1] }] },
+  ],
+  ...over,
+});
+const tvLog = (sessionId, dateKey) => ({
+  id: `l-${sessionId}`, sourceType: "program", sourceProgramId: "p1",
+  sourceProgramSessionId: sessionId, sourceScheduledDateKey: dateKey,
+});
+
+// Wednesday 19 Aug is "today". Monday was done, Friday is upcoming.
+const week = traineeWeekRows(tvProgram(), "2026-08-17", "2026-08-19", [tvLog("s1", "2026-08-17")], true);
+assert.equal(week.length, 7, "every day of the window is present");
+assert.deepEqual(week.map((r) => r.dateKey), [
+  "2026-08-17", "2026-08-18", "2026-08-19", "2026-08-20", "2026-08-21", "2026-08-22", "2026-08-23",
+]);
+
+// REST IS A FIRST-CLASS ROW, never a gap. An omitted Tuesday reads as a missed
+// workout; a row that says "Rest day" reads as what the coach chose.
+assert.deepEqual(week.map((r) => r.state), [
+  "done", "rest", "today", "rest", "upcoming", "rest", "rest",
+]);
+assert.equal(week[1].sessionId, null, "a rest day names no session");
+assert.equal(week[1].title, null);
+assert.equal(week[0].title, "Lower");
+assert.equal(week[0].exerciseCount, 5);
+assert.equal(week[0].estimatedMinutes, 55);
+// Unset duration stays null rather than defaulting to 60.
+assert.equal(week[4].estimatedMinutes, null);
+
+// A PAST SESSION WITH NO LOG IS NOT "MISSED". The app records; it does not grade.
+const later = traineeWeekRows(tvProgram(), "2026-08-17", "2026-08-21", [], true);
+assert.equal(later[0].state, "not_logged", "Monday passed unlogged");
+assert.equal(later[2].state, "not_logged");
+assert.equal(dayRowLabel("not_logged"), "No workout logged");
+// No word in any label grades the person following the plan.
+["done", "rest", "today", "upcoming", "not_logged", "unknown"].forEach((state) => {
+  assert.equal(/miss|fail|behind|streak|complian|adheren/i.test(dayRowLabel(state)), false, state);
+});
+
+// Unreadable logs mean UNKNOWN, not "not done" — the difference between
+// "you haven't trained" and "we couldn't check".
+const blind = traineeWeekRows(tvProgram(), "2026-08-17", "2026-08-19", [], false);
+assert.equal(blind[0].state, "unknown");
+assert.equal(blind.some((r) => r.state === "not_logged"), false);
+assert.equal(blind[1].state, "rest", "a rest day needs no log to be known");
+
+// Days outside the program are not this program's business.
+const tail = traineeWeekRows(tvProgram(), "2026-08-28", "2026-08-31", [], true);
+assert.equal(tail.every((r) => r.dateKey <= "2026-08-30"), true, "2 weeks ends 30 Aug");
+assert.deepEqual(traineeWeekRows(tvProgram(), "2026-09-10", "2026-09-10", [], true), []);
+assert.deepEqual(traineeWeekRows(null, "2026-08-17", "2026-08-19"), []);
+assert.deepEqual(traineeWeekRows(tvProgram({ startDateKey: null }), "2026-08-17", "2026-08-19"), []);
+assert.doesNotThrow(() => traineeWeekRows(tvProgram(), "nope", "2026-08-19"));
+
+// --- The seven trainee states ---
+assert.deepEqual(traineeProgramState(tvProgram(), "2026-08-19", true), { kind: "loading" });
+// A FAILED READ IS NOT "NO PROGRAM". Telling a trainee their plan is gone
+// because a query failed is the worst available lie on this screen.
+assert.deepEqual(traineeProgramState(tvProgram(), "2026-08-19", false, true), { kind: "error" });
+assert.notDeepEqual(
+  traineeProgramState(tvProgram(), "2026-08-19", false, true),
+  traineeProgramState(null, "2026-08-19"),
+);
+assert.deepEqual(traineeProgramState(null, "2026-08-19"), { kind: "none" });
+assert.deepEqual(traineeProgramState(tvProgram({ status: "draft" }), "2026-08-19"), { kind: "none" });
+
+const activeState = traineeProgramState(tvProgram(), "2026-08-19");
+assert.equal(activeState.kind, "active");
+assert.equal(activeState.weekNumber, 1);
+assert.equal(activeState.totalWeeks, 2);
+assert.equal(traineeProgramState(tvProgram(), "2026-08-24").weekNumber, 2);
+
+const futureState = traineeProgramState(tvProgram(), "2026-08-10");
+assert.equal(futureState.kind, "upcoming");
+assert.equal(futureState.startLabel, "Mon, 17 Aug");
+assert.equal(traineeProgramState(tvProgram(), "2026-09-01").kind, "completed");
+// Boundary days belong to the program, not outside it.
+assert.equal(traineeProgramState(tvProgram(), "2026-08-17").kind, "active");
+assert.equal(traineeProgramState(tvProgram(), "2026-08-30").kind, "active");
+assert.equal(traineeProgramState(tvProgram(), "2026-08-31").kind, "completed");
+
+// A rest day can name what comes next, so "nothing today" is not "nothing".
+assert.deepEqual(nextTraineeSession(tvProgram(), "2026-08-18"), {
+  dateKey: "2026-08-19", dateLabel: "Wed, 19 Aug", title: "Upper", exerciseCount: 2,
+});
+assert.equal(nextTraineeSession(tvProgram(), "2026-08-30"), null, "schedule exhausted");
+assert.equal(nextTraineeSession(null, "2026-08-18"), null);
+
+// Target RPE survives every set-type switch. Effort is effort — a coach who
+// asked for an 8 on a timed plank must not lose it by retyping the set.
+["WEIGHT_REPS", "BODYWEIGHT", "REPS_ONLY", "TIME"].forEach((type) => {
+  const kept = normalizeSetForType({ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80, targetRpe: 8 }, type);
+  assert.equal(kept.targetRpe, 8, `targetRpe dropped switching to ${type}`);
+});
+// Still dropped when absent or nonsensical, like every other target.
+assert.equal("targetRpe" in normalizeSetForType({ type: "TIME", targetDurationSec: 45 }, "TIME"), false);
+assert.equal("targetRpe" in normalizeSetForType({ type: "TIME", targetRpe: 0 }, "TIME"), false);
+// An RPE alone does not make a set valid — the type's own fields still gate it.
+assert.equal(validateSuggestedSet({ type: "WEIGHT_REPS", targetRpe: 8 }), "needs target reps");
+assert.equal(validateSuggestedSet({ type: "TIME", targetDurationSec: 45, targetRpe: 8 }), null);
+
+// ---------------------------------------------------------------------------
+// Prescriptions: one set shape, old documents still readable
+// ---------------------------------------------------------------------------
+
+const {
+  prescriptionSets, isLegacyPrescription, legacySummaryFor,
+  parseLegacyReps, parseLegacyRest,
+} = require(path.join(src, "features", "workouts", "prescriptionSets.ts"));
+
+// Per-set targets win whenever they exist.
+const rxModern = { suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80, targetRpe: 8 }] };
+assert.deepEqual(prescriptionSets(rxModern), rxModern.suggestedSets);
+assert.equal(isLegacyPrescription(rxModern), false);
+
+// "4 sets of 10-12" expands to four readable sets. The count and the number
+// both came from the coach — this reads what they wrote, it does not invent.
+const rxLegacy = { type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" };
+const rxExpanded = prescriptionSets(rxLegacy);
+assert.equal(rxExpanded.length, 4);
+assert.equal(rxExpanded[0].targetReps, 10);
+assert.equal(isLegacyPrescription(rxLegacy), true);
+// A legacy prescription never recorded load or effort, so neither is fabricated.
+assert.equal("targetWeight" in rxExpanded[0], false);
+assert.equal("targetRpe" in rxExpanded[0], false);
+// A timed legacy exercise puts its number where a timed set carries it.
+assert.equal(prescriptionSets({ type: "TIME", targetSets: 3, targetReps: "45" })[0].targetDurationSec, 45);
+// Nothing to read is an empty list, never a placeholder set.
+assert.deepEqual(prescriptionSets({}), []);
+assert.deepEqual(prescriptionSets({ targetSets: 0, targetReps: "10" }), []);
+assert.doesNotThrow(() => prescriptionSets(null));
+
+assert.equal(parseLegacyReps("10-12"), 10);
+assert.equal(parseLegacyReps("8 reps"), 8);
+assert.equal(parseLegacyReps("AMRAP"), undefined, "no number means no claim");
+assert.equal(parseLegacyReps(null), undefined);
+assert.equal(parseLegacyRest("60s"), 60);
+assert.equal(parseLegacyRest(""), undefined);
+
+// Writing keeps the legacy pair in sync so older clients still read it, and
+// reports the real range rather than flattening it to one number.
+assert.deepEqual(
+  legacySummaryFor([
+    { type: "WEIGHT_REPS", targetReps: 8 }, { type: "WEIGHT_REPS", targetReps: 8 },
+    { type: "WEIGHT_REPS", targetReps: 6 },
+  ]),
+  { targetSets: 3, targetReps: "6-8" },
+);
+assert.deepEqual(
+  legacySummaryFor([{ type: "WEIGHT_REPS", targetReps: 10 }, { type: "WEIGHT_REPS", targetReps: 10 }]),
+  { targetSets: 2, targetReps: "10" },
+);
+assert.deepEqual(legacySummaryFor([]), { targetSets: 0, targetReps: "" });
+
+// A coach may leave "Week 1" and "Session 1" exactly as generated. Only the
+// PROGRAM needs a name — nothing validates a week or session title, and a
+// blank one must never block assignment.
+const unnamedParts = validateProgram({
+  title: "Hypertrophy",
+  startDateKey: "2026-08-17",
+  durationWeeks: 1,
+  weeks: [{
+    weekNumber: 1,
+    title: "",
+    sessions: [{
+      title: "", sessionNumber: 1, dayOffset: 0, estimatedMinutes: 60,
+      exercises: [{ name: "Squat", suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 80 }] }],
+    }],
+  }],
+});
+assert.deepEqual(unnamedParts, [], "blank week/session titles must not block assignment");
+
+// An assigned session opens LOADED with the coach's numbers, so the client
+// lifts rather than types. Targets are kept beside them for the coach's review.
+const loadedSession = prefillWorkoutFromSession(
+  {
+    id: "s1", title: "Upper",
+    exercises: [{
+      name: "Bench press",
+      restTimeSec: 120,
+      suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 60, targetRpe: 8 }],
+    }],
+  },
+  "p1", "2026-08-19",
+);
+const loadedSet = loadedSession.exercises[0].sets[0];
+assert.equal(loadedSet.reps, 8, "reps must open loaded");
+assert.equal(loadedSet.weight, 60, "weight must open loaded");
+assert.equal(loadedSet.rpe, "8", "asked RPE must open loaded");
+// The ask survives beside the value, or the coach's comparison loses its left side.
+assert.equal(loadedSet.targetReps, 8);
+assert.equal(loadedSet.targetWeight, 60);
+assert.equal(loadedSet.targetRpe, 8);
+// NOTHING IS COMPLETE. A seeded value is a starting point, not a claim the
+// work was done — it counts only once the client ticks the set.
+assert.equal(loadedSet.isCompleted, false);
+
+// A target the coach never set seeds nothing. No invented load, no invented effort.
+const sparseLoaded = prefillWorkoutFromSession(
+  { id: "s2", title: "X", exercises: [{ name: "Plank", suggestedSets: [{ type: "TIME", targetDurationSec: 45 }] }] },
+  "p1", "2026-08-19",
+).exercises[0].sets[0];
+assert.equal(sparseLoaded.durationSec, 45);
+assert.equal("weight" in sparseLoaded, false);
+assert.equal("rpe" in sparseLoaded, false);
+
+// THE ASK STATES ITS UNIT. A bare "asked 28" does not say reps, seconds or
+// kilos — which is how a wrong value survives a coach looking straight at it.
+const askOf = (exercises) =>
+  resolveWorkoutReviewPlan(
+    { sourceType: "program", sourceProgramId: "p", sourceProgramSessionId: "s", sourceScheduledDateKey: "2026-08-18" },
+    [{ id: "p", weeks: [{ sessions: [{ id: "s", title: "S", exercises }] }] }],
+    "2026-08-18",
+  ).plannedExercises[0].targetReps;
+
+assert.equal(askOf([{ name: "Bench", suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8 }] }]), "8 reps");
+// The load is part of the ask, so the coach reads it on the same line.
+assert.equal(
+  askOf([{ name: "Bench", suggestedSets: [
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 60 },
+    { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 60 },
+  ] }]),
+  "8 reps × 60kg",
+);
+// A TIMED set keeps its ask in targetDurationSec, and used to show nothing.
+assert.equal(askOf([{ name: "Plank", suggestedSets: [{ type: "TIME", targetDurationSec: 45 }] }]), "45s");
+// Varied sets are spelled out rather than averaged.
+assert.equal(
+  askOf([{ name: "Squat", suggestedSets: [
+    { type: "WEIGHT_REPS", targetReps: 8 }, { type: "WEIGHT_REPS", targetReps: 6 },
+  ] }]),
+  "8 / 6 reps",
+);
+// Nothing prescribed states no ask at all, rather than a zero.
+assert.equal(askOf([{ name: "X", suggestedSets: [] }]), null);
+assert.equal(askOf([{ name: "X", suggestedSets: [{ type: "WEIGHT_REPS" }] }]), null);
+
+// A coach opens an exercise to ask "did the third set hold up?" — a question
+// no aggregate answers. `topWeight` and an average hide exactly the set that
+// went wrong, so the review carries the pairing set by set.
+const setDetail = buildSessionReview(
+  [{ name: "Bench", sets: [
+    { reps: 8, weight: 60, rpe: "7", isCompleted: true },
+    { reps: 8, weight: 60, rpe: "8", isCompleted: true },
+    { reps: 5, weight: 60, rpe: "10", isCompleted: true },
+  ] }],
+  [{ name: "Bench", targetSets: 4, plannedSets: [
+    { targetReps: 8, targetWeight: 60, targetRpe: 8 },
+    { targetReps: 8, targetWeight: 60, targetRpe: 8 },
+    { targetReps: 8, targetWeight: 60, targetRpe: 8 },
+    { targetReps: 8, targetWeight: 60, targetRpe: 8 },
+  ] }],
+).rows[0];
+
+assert.equal(setDetail.sets.length, 4, "every asked set has a row, done or not");
+// The set that went wrong is visible instead of averaged away.
+assert.equal(setDetail.sets[2].plannedReps, 8);
+assert.equal(setDetail.sets[2].loggedReps, 5);
+assert.equal(setDetail.sets[2].loggedRpe, 10);
+assert.equal(setDetail.sets[2].plannedRpe, 8);
+// A prescribed set with no log is named, not dropped.
+assert.equal(setDetail.sets[3].missed, true);
+assert.equal(setDetail.sets[3].loggedReps, null);
+assert.equal(setDetail.sets[0].missed, false);
+
+// Work the client added beyond the plan is marked as theirs, not as a deviation.
+const extraSets = buildSessionReview(
+  [{ name: "Curl", sets: [
+    { reps: 12, weight: 15, isCompleted: true },
+    { reps: 12, weight: 15, isCompleted: true },
+  ] }],
+  [{ name: "Curl", targetSets: 1, plannedSets: [{ targetReps: 12, targetWeight: 15 }] }],
+).rows[0];
+assert.equal(extraSets.sets.length, 2);
+assert.equal(extraSets.sets[1].extra, true);
+assert.equal(extraSets.sets[1].plannedReps, null);
+
+// An unplanned exercise still opens — every logged set gets a row.
+const unplannedDetail = buildSessionReview(
+  [{ name: "Face pull", sets: [{ reps: 15, weight: 15, isCompleted: true }] }],
+  [],
+).rows[0];
+assert.equal(unplannedDetail.sets.length, 1);
+assert.equal(unplannedDetail.sets[0].extra, true);
+
+// Sets the client typed into but never ticked are not performance.
+const untickedDetail = buildSessionReview(
+  [{ name: "Row", sets: [{ reps: 10, weight: 40, isCompleted: false }] }],
+  [{ name: "Row", targetSets: 1, plannedSets: [{ targetReps: 10 }] }],
+).rows[0];
+assert.equal(untickedDetail.sets[0].missed, true, "typed but not ticked is not done");
+
+// Onboarding must survive stepping back. The stored `YYYY-MM-DD` has to make
+// the round trip through three number pickers unchanged.
+const { parseBirthday, formatBirthday } = require(path.join(src, "features", "onboarding", "birthday.ts"));
+
+assert.deepEqual(parseBirthday("1994-03-07"), { day: 7, month: 3, year: 1994 });
+assert.equal(formatBirthday({ day: 7, month: 3, year: 1994 }), "1994-03-07", "zero-padded");
+assert.equal(formatBirthday(parseBirthday("2000-01-01")), "2000-01-01", "round trip is lossless");
+
+// Unreadable input yields null so the caller falls back, rather than applying a
+// half-parsed date that silently changes the user's answer.
+["", null, undefined, "1994-3-7", "07/03/1994", "not a date"].forEach((bad) => {
+  assert.equal(parseBirthday(bad), null, `accepted ${String(bad)}`);
+});
+// An impossible day is rejected, not rolled forward into March.
+assert.equal(parseBirthday("2001-02-30"), null);
+assert.equal(parseBirthday("1994-13-01"), null);
+assert.equal(parseBirthday("1994-00-10"), null);
+
+// A picker returns a Date at LOCAL midnight. `toISOString()` would convert to
+// UTC first and hand back the previous day for anyone west of Greenwich — the
+// same timezone bug the read side was fixed for, re-entering through writes.
+const {
+  dateToKey, keyToDate, initialPickerDate, checkDateBounds,
+} = require(path.join(src, "features", "shared", "dateFieldValue.ts"));
+
+assert.equal(dateToKey(new Date(2026, 7, 18)), "2026-08-18");
+assert.equal(dateToKey(new Date(2026, 0, 5)), "2026-01-05", "zero-padded");
+// Local midnight on the 18th must never report the 17th, whatever the offset.
+assert.equal(dateToKey(new Date(2026, 7, 18, 0, 0, 0)), "2026-08-18");
+assert.equal(dateToKey(new Date(2026, 7, 18, 23, 59, 59)), "2026-08-18", "late in the day is the same day");
+assert.equal(dateToKey(null), null);
+assert.equal(dateToKey(new Date("nonsense")), null);
+
+// And back, at local midnight so the picker opens on the day it displays.
+const round = keyToDate("2026-08-18");
+assert.equal(round.getFullYear(), 2026);
+assert.equal(round.getMonth(), 7);
+assert.equal(round.getDate(), 18);
+assert.equal(dateToKey(keyToDate("2026-08-18")), "2026-08-18", "round trip is lossless");
+assert.equal(keyToDate("2026-13-40"), null);
+assert.equal(keyToDate(""), null);
+
+// Seeding: current value wins, then the fallback, then today.
+assert.equal(dateToKey(initialPickerDate("2026-08-18", "2026-01-01")), "2026-08-18");
+assert.equal(dateToKey(initialPickerDate("", "2026-01-01")), "2026-01-01");
+assert.equal(dateToKey(initialPickerDate("", null, new Date(2026, 4, 9))), "2026-05-09");
+
+// Out-of-range is REFUSED WITH A REASON, never clamped. Silently moving a date
+// puts a session on a day the coach never chose.
+assert.deepEqual(checkDateBounds("2026-08-18", "2026-08-17", "2026-08-23"), { ok: true });
+assert.equal(checkDateBounds("2026-08-16", "2026-08-17", "2026-08-23").ok, false);
+assert.match(checkDateBounds("2026-08-16", "2026-08-17", null).message, /from 2026-08-17 onwards/);
+assert.match(checkDateBounds("2026-08-24", null, "2026-08-23").message, /up to 2026-08-23/);
+// Boundaries are inside the window.
+assert.deepEqual(checkDateBounds("2026-08-17", "2026-08-17", "2026-08-23"), { ok: true });
+assert.deepEqual(checkDateBounds("2026-08-23", "2026-08-17", "2026-08-23"), { ok: true });
+// No bounds means anything real is allowed; an impossible date never is.
+assert.deepEqual(checkDateBounds("2026-08-18"), { ok: true });
+assert.equal(checkDateBounds("2026-02-30").ok, false);
+
+// Rest was stored two ways: `restTimeSec` as a number on programs, `restTime`
+// as free text on prescriptions. Seconds is the only form that survives
+// arithmetic, and the string is now generated rather than typed.
+const {
+  parseRestSeconds, formatRest, restToLegacyString, stepRest, REST_MAX_SEC,
+} = require(path.join(src, "features", "shared", "restValue.ts"));
+
+assert.equal(parseRestSeconds(90), 90);
+assert.equal(parseRestSeconds("90"), 90);
+assert.equal(parseRestSeconds("90s"), 90);
+assert.equal(parseRestSeconds("  120s "), 120);
+// "1 min" is sixty seconds. Reading the 1 as one second turned a two-minute
+// rest into a rounding error, and the old free-text field accepted it happily.
+assert.equal(parseRestSeconds("1 min"), 60);
+assert.equal(parseRestSeconds("2m"), 120);
+assert.equal(parseRestSeconds("1.5 min"), 90);
+// Nothing usable is undefined, never zero — zero is a prescription of no rest.
+[null, undefined, "", "   ", "a bit", 0, -30, Number.NaN].forEach((bad) => {
+  assert.equal(parseRestSeconds(bad), undefined, `accepted ${String(bad)}`);
+});
+
+// Spoken the way a coach says it.
+assert.equal(formatRest(45), "45s");
+assert.equal(formatRest(60), "1 min");
+assert.equal(formatRest(90), "1 min 30s");
+assert.equal(formatRest(180), "3 min");
+assert.equal(formatRest(0), null);
+assert.equal(formatRest(undefined), null);
+
+// The legacy string is generated, so it is always the same shape.
+assert.equal(restToLegacyString(90), "90s");
+assert.equal(restToLegacyString(undefined), "");
+assert.equal(parseRestSeconds(restToLegacyString(90)), 90, "round trip is lossless");
+
+// Stepping stays in a sane band and can clear back to unset.
+assert.equal(stepRest(60, 15), 75);
+assert.equal(stepRest(undefined, 15), 15);
+assert.equal(stepRest(15, -15), undefined, "stepping to zero clears it");
+assert.equal(stepRest(undefined, -15), undefined);
+assert.equal(stepRest(REST_MAX_SEC, 15), REST_MAX_SEC, "capped");
+
+// REPS_ONLY is no longer OFFERED, but must stay READABLE: documents already in
+// the field carry it, and dropping support would blank their sets.
+assert.equal(validateSuggestedSet({ type: "REPS_ONLY", targetReps: 12 }), null);
+assert.equal(validateSuggestedSet({ type: "REPS_ONLY" }), "needs target reps");
+// It required exactly the same field as BODYWEIGHT — the same rule under two
+// names, which is why the picker was asking coaches to choose between them.
+assert.equal(
+  validateSuggestedSet({ type: "REPS_ONLY", targetReps: 12 }),
+  validateSuggestedSet({ type: "BODYWEIGHT", targetReps: 12 }),
+);
+// Retyping a legacy set keeps its reps rather than discarding them.
+assert.deepEqual(
+  normalizeSetForType({ type: "REPS_ONLY", targetReps: 12, targetRpe: 7 }, "BODYWEIGHT"),
+  { type: "BODYWEIGHT", targetReps: 12, targetRpe: 7 },
+);
+// And it still renders, so an old exercise is not blank in a review.
+assert.equal(
+  exerciseSummary({ name: "Pull-up", suggestedSets: [{ type: "REPS_ONLY", targetReps: 10 }] }).hasIssue,
+  false,
+);
+
+// ---------------------------------------------------------------------------
+// volumeFormat
+//
+// The live stat card is a fixed third of the row. The exact figure stopped
+// fitting at four digits and rendered as "30…" — a truncated number that still
+// looks like a number, which is worse than a rounded one.
+// ---------------------------------------------------------------------------
+const { formatVolume: vfFormatVolume } = require(path.join(src, "features", "workouts", "volumeFormat.ts"));
+
+// Exact below a thousand: at that scale the precision is still readable.
+assert.equal(vfFormatVolume(300), "300");
+assert.equal(vfFormatVolume(999), "999");
+
+// Compact above it, one decimal while that decimal still means something.
+assert.equal(vfFormatVolume(1000), "1k");
+assert.equal(vfFormatVolume(4500), "4.5k");
+assert.equal(vfFormatVolume(4560), "4.6k");
+
+// No decimal past 10k — "24.3k" is noise in a glanceable stat, and the extra
+// glyph is exactly what costs the fit.
+assert.equal(vfFormatVolume(12345), "12k");
+assert.equal(vfFormatVolume(150000), "150k");
+
+// Rounded BEFORE the threshold test. Testing first sends 999.6 down the exact
+// branch, which rounds to "1000" — the four-digit string this exists to avoid.
+assert.equal(vfFormatVolume(999.6), "1k");
+
+// `4.0k` reads as false precision.
+assert.equal(vfFormatVolume(4000), "4k");
+assert.equal(vfFormatVolume(9999), "10k");
+
+// Absent or nonsensical input is zero, never "NaN" on a card.
+[0, -5, null, undefined, NaN, "x"].forEach((bad) => {
+  assert.equal(vfFormatVolume(bad), "0", `formatVolume(${String(bad)})`);
+});
+
+// The whole point: it must fit. Five characters is the budget at 30pt in a
+// third of a 360dp screen.
+[0, 1, 999, 1000, 4500, 9999, 12345, 99999, 150000, 999999].forEach((value) => {
+  assert.ok(
+    vfFormatVolume(value).length <= 5,
+    `formatVolume(${value}) = "${vfFormatVolume(value)}" is wider than 5 chars`
+  );
+});
+
+// ---------------------------------------------------------------------------
+// sessionRow
+//
+// `requireDate` exists, but templates no longer use it: a template is laid out
+// against a real start date like any program, and only the day offsets are
+// saved. Both arms are asserted so the flag cannot rot unnoticed.
+// ---------------------------------------------------------------------------
+{
+  const bare = { id: "s1", sessionNumber: 1, title: "", dayOffset: 0, estimatedMinutes: 60, exercises: [] };
+  const withWork = { ...bare, exercises: [{ name: "Squat", suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 5 }] }] };
+
+  // No date, and one is required: that is the first thing to fix.
+  assert.equal(sessionRow(bare, "").missing, "Pick a date");
+  // Dated but empty: the real gap is reported.
+  assert.equal(sessionRow(bare, "2026-08-20").missing, "No exercises yet");
+  // Dated and filled: complete.
+  assert.equal(sessionRow(withWork, "2026-08-20").missing, null);
+  // The opt-out still works for any caller that has no dates at all.
+  assert.equal(sessionRow(bare, "", false).missing, "No exercises yet");
+}
+
+// ---------------------------------------------------------------------------
+// templateSummary
+//
+// Every template list assumed the WORKOUT shape — a flat `data.exercises`
+// array — so a program template, whose exercises live three levels down in
+// weeks[].sessions[].exercises[], reported "0 exercises" while plainly having
+// some.
+// ---------------------------------------------------------------------------
+const { templateSummary: tsSummary } = require(path.join(src, "features", "plans", "templateSummary.ts"));
+
+{
+  const session = (n) => ({ exercises: Array.from({ length: n }, () => ({ name: "Squat" })) });
+
+  // The reported bug: a program with one exercise, counted through the tree.
+  assert.equal(
+    tsSummary({ type: "program", data: { weeks: [{ sessions: [session(1)] }] } }),
+    "1 week · 1 session · 1 exercise",
+  );
+
+  // Plurals, and exercises summed across every session of every week.
+  assert.equal(
+    tsSummary({ type: "program", data: { weeks: [{ sessions: [session(3), session(2)] }, { sessions: [session(4)] }] } }),
+    "2 weeks · 3 sessions · 9 exercises",
+  );
+
+  // Counted from the stored weeks, NOT from `durationWeeks` — the two disagree
+  // when a coach shortens a program after building it.
+  assert.equal(
+    tsSummary({ type: "program", data: { durationWeeks: 12, weeks: [{ sessions: [session(1)] }] } }),
+    "1 week · 1 session · 1 exercise",
+  );
+
+  // Empty and malformed programs say so rather than counting nothing as zero.
+  assert.equal(tsSummary({ type: "program", data: { weeks: [] } }), "Empty program");
+  assert.equal(tsSummary({ type: "program", data: {} }), "Empty program");
+  assert.equal(tsSummary({ type: "program" }), "Empty program");
+
+  // Workouts keep their existing shape.
+  assert.equal(tsSummary({ type: "workout", data: { exercises: [1, 2, 3] } }), "3 exercises");
+  assert.equal(tsSummary({ type: "workout", data: { exercises: [1] } }), "1 exercise");
+  assert.equal(tsSummary({ type: "workout", data: {} }), "No exercises yet");
+
+  // A meal with no macros is not "0 kcal" — that would state a measurement.
+  assert.equal(tsSummary({ type: "meal", data: { macros: { calories: 480, protein: 40 } } }), "480 kcal · 40g protein");
+  assert.equal(tsSummary({ type: "meal", data: { macros: {} } }), "No macros set");
+  assert.equal(tsSummary({ type: "meal", data: {} }), "No macros set");
 }
 
 console.log("Product logic checks passed.");

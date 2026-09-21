@@ -13,6 +13,16 @@ import {
 import { ScreenShell } from "../../components/ScreenShell";
 import { ExerciseDetailSheet } from "../../components/ExerciseDetailSheet";
 import { colors } from "../../theme/colors";
+import { RestField } from "../../components/RestField";
+import { parseRestSeconds, restToLegacyString } from "../../features/shared/restValue";
+import { WorkoutExerciseCard } from "../../components/WorkoutExerciseCard";
+import { prescriptionSets } from "../../features/workouts/prescriptionSets";
+import { applySetType, nextSetFrom } from "../../features/programs/sessionEditor";
+import type { WorkoutSet, ProgramSuggestedSetShape } from "../../types/domain";
+
+// Moved to features/workouts/prescriptionRow so the template editor uses the
+// same translation rather than a second copy of it.
+import { asRowSet, TARGET_FIELD } from "../../features/workouts/prescriptionRow";
 import { Ionicons } from "@expo/vector-icons";
 import type { WorkoutSetType } from "../../services/userSession";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -20,6 +30,7 @@ import { useWorkoutPrescriptionBuilder } from "../../hooks/useWorkoutPrescriptio
 import { TemplateLibraryModal } from "../../components/coach/TemplateLibraryModal";
 import { ExerciseSearchModal } from "../../features/workouts/components/ExerciseSearchModal";
 import { Typography } from "../../components/Typography";
+import { DateField } from "../../components/DateField";
 
 export function PrescribeWorkoutScreen() {
     const route = useRoute<any>();
@@ -57,6 +68,11 @@ export function PrescribeWorkoutScreen() {
         setSelectedExerciseInfo,
         isSearching,
         filteredExercises,
+        searchFailure,
+        loadMoreExercises,
+        hasMoreExercises,
+        isLoadingMoreExercises,
+        retryExerciseSearch,
         applyTemplate,
         findExerciseInfo,
         applyExerciseSelection,
@@ -69,6 +85,7 @@ export function PrescribeWorkoutScreen() {
 
     return (
         <ScreenShell
+            keyboardAvoiding={false}
             title="Prescribe a workout"
             subtitle={`NEW ROUTINE FOR ${traineeName?.toUpperCase()}`}
             contentStyle={styles.shellContent}
@@ -78,7 +95,7 @@ export function PrescribeWorkoutScreen() {
                 style={{ flex: 1 }}
                 keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
             >
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     
                     {/* LIBRARY SHORTCUT */}
                     <Pressable
@@ -121,16 +138,12 @@ export function PrescribeWorkoutScreen() {
                               editable field is exactly how the two diverge, and
                               nothing downstream could detect it afterwards.
                             */}
-                            <TextInput
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.textDim}
-                                style={[styles.textInput, isAdjustment && { opacity: 0.7 }]}
+                            <DateField
                                 value={scheduledDate}
-                                onChangeText={setScheduledDate}
-                                editable={!isAdjustment}
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                keyboardType="numbers-and-punctuation"
+                                onChange={setScheduledDate}
+                                disabled={isAdjustment}
+                                clearable={!isAdjustment}
+                                placeholder="No date · standing plan"
                             />
                             <Typography variant="label" color={colors.textDim} style={{ fontSize: 11 }}>
                                 {isAdjustment
@@ -151,79 +164,80 @@ export function PrescribeWorkoutScreen() {
                     <View style={styles.builderCard}>
                         <View style={styles.cardHeader}>
                             <Ionicons name="list" size={18} color={colors.primary} />
-                            <Typography variant="h2">Exercise Sequence</Typography>
+                            <Typography variant="h2">Exercises</Typography>
                         </View>
 
                         {exercises.map((ex, idx) => (
-                            <View key={idx} style={styles.exerciseItem}>
-                                <View style={styles.exTop}>
-                                    <View style={styles.exIndexBox}><Text style={styles.exIndexText}>{idx + 1}</Text></View>
-                                    <Pressable
-                                        style={styles.exSelector}
-                                        onPress={() => {
-                                            setActiveExerciseIndex(idx);
-                                            setExerciseSearchQuery("");
-                                            setExerciseModalVisible(true);
-                                        }}
-                                    >
-                                <Typography variant="h2" style={{ fontSize: 15 }} numberOfLines={1}>
-                                            {ex.name || "Select exercise..."}
-                                        </Typography>
-                                    </Pressable>
-                                    <View style={styles.exActions}>
-                                        <Pressable
-                                            style={styles.exActionIcon}
-                                            onPress={() => {
-                                                const info = findExerciseInfo(ex.name);
-                                                if (info) setSelectedExerciseInfo(info);
-                                            }}
-                                            disabled={!ex.name}
-                                        >
-                                            <Ionicons name="information-circle-outline" size={20} color={ex.name ? colors.primary : "#222"} />
-                                        </Pressable>
-                                        <Pressable style={styles.exActionIcon} onPress={() => removeExercise(idx)}>
-                                            <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                                        </Pressable>
-                                    </View>
-                                </View>
-
-                                <View style={styles.exParams}>
-                                    <View style={styles.paramBox}>
-                                        <Typography variant="label" color={colors.textDim} style={styles.paramLabel}>SETS</Typography>
-                                        <TextInput
-                                            keyboardType="numeric"
-                                            style={styles.paramInput}
-                                            value={ex.targetSets.toString()}
-                                            onChangeText={(v) => updateExercise(idx, "targetSets", parseInt(v) || 0)}
-                                        />
-                                    </View>
-                                    <View style={styles.paramBox}>
-                                        <Typography variant="label" color={colors.textDim} style={styles.paramLabel}>{ex.type === "TIME" ? "SEC" : "REPS"}</Typography>
-                                        <TextInput
-                                            style={styles.paramInput}
-                                            value={ex.targetReps}
-                                            placeholder={ex.type === "TIME" ? "60" : "12"}
-                                            placeholderTextColor="#333"
-                                            onChangeText={(v) => updateExercise(idx, "targetReps", v)}
-                                        />
-                                    </View>
-                                    <View style={styles.paramBox}>
-                                        <Typography variant="label" color={colors.textDim} style={styles.paramLabel}>REST</Typography>
-                                        <TextInput
-                                            style={styles.paramInput}
-                                            value={ex.restTime}
-                                            placeholder="90s"
-                                            placeholderTextColor="#333"
-                                            onChangeText={(v) => updateExercise(idx, "restTime", v)}
-                                        />
-                                    </View>
-                                </View>
-                            </View>
+                            <WorkoutExerciseCard
+                                key={idx}
+                                mode="prescribe"
+                                setTypes={["WEIGHT_REPS", "BODYWEIGHT", "TIME"]}
+                                /*
+                                 * Type is DERIVED from the sets, never read from
+                                 * a second field. `ex.type` and the sets' own
+                                 * type disagreed the moment one was written, and
+                                 * the card happened to read the stale one.
+                                 */
+                                ex={{
+                                    name: ex.name,
+                                    type: prescriptionSets(ex)[0]?.type ?? ex.type ?? "WEIGHT_REPS",
+                                    sets: prescriptionSets(ex).map(asRowSet),
+                                } as never}
+                                exIdx={idx}
+                                onSearchExercise={() => {
+                                    setActiveExerciseIndex(idx);
+                                    setExerciseSearchQuery("");
+                                    setExerciseModalVisible(true);
+                                }}
+                                onOpenDetails={() => {
+                                    const info = findExerciseInfo(ex.name);
+                                    if (info) setSelectedExerciseInfo(info);
+                                }}
+                                onRemove={() => removeExercise(idx)}
+                                onUpdateType={(next) => updateExercise(
+                                    idx,
+                                    "suggestedSets",
+                                    applySetType(prescriptionSets(ex) as never, next as never),
+                                )}
+                                onUpdateSet={(setIdx, field, value) => {
+                                    const target = TARGET_FIELD[field as string];
+                                    if (!target) return;
+                                    const numeric = Number(value);
+                                    updateExercise(idx, "suggestedSets", prescriptionSets(ex).map((set, i) =>
+                                        i === setIdx
+                                            ? { ...set, [target]: Number.isFinite(numeric) && numeric > 0 ? numeric : undefined }
+                                            : set));
+                                }}
+                                onToggleSet={() => {}}
+                                onDuplicateSet={() => {
+                                    /*
+                                     * `nextSetFrom`, not a bare copy of the last
+                                     * element. The inline version carried stale
+                                     * fields across a type change — duplicating a
+                                     * TIME set kept the `targetReps` left over
+                                     * from when it was WEIGHT_REPS — and handed
+                                     * back the SAME object rather than a new one.
+                                     * The program editor already used this.
+                                     */
+                                    const sets = prescriptionSets(ex);
+                                    updateExercise(idx, "suggestedSets", [
+                                        ...sets,
+                                        nextSetFrom(sets as never, (ex.type ?? "WEIGHT_REPS") as never),
+                                    ]);
+                                }}
+                                headerExtra={
+                                    <RestField
+                                        value={parseRestSeconds(ex.restTime)}
+                                        onChange={(seconds) =>
+                                            updateExercise(idx, "restTime", restToLegacyString(seconds))}
+                                    />
+                                }
+                            />
                         ))}
 
                         <Pressable style={styles.addBtn} onPress={addExercise}>
                             <Ionicons name="add" size={20} color={colors.primary} />
-                            <Typography variant="label" color={colors.primary}>ADD EXERCISE</Typography>
+                            <Typography variant="label" color={colors.primary}>Add exercise</Typography>
                         </Pressable>
                     </View>
 
@@ -283,6 +297,11 @@ export function PrescribeWorkoutScreen() {
                 onQueryChange={setExerciseSearchQuery}
                 isSearching={isSearching}
                 results={filteredExercises}
+                searchFailure={searchFailure}
+                onRetry={retryExerciseSearch}
+                onLoadMore={loadMoreExercises}
+                hasMore={hasMoreExercises}
+                isLoadingMore={isLoadingMoreExercises}
                 onClose={() => setExerciseModalVisible(false)}
                 onOpenDetails={(exercise) => setSelectedExerciseInfo(exercise)}
                 onSelectExercise={(exercise) => {

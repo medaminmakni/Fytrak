@@ -9,8 +9,10 @@ import {
   subscribeToProgressPhotos,
   saveProgressPhoto,
   deleteProgressPhoto,
+  setDailyReportPhoto,
   type ProgressPhoto,
 } from "../services/profileService";
+import { subscribeToSharedPhotoIds } from "../services/dailyReportService";
 import { uploadProgressPhoto } from "../services/cloudinaryUpload";
 import { subscribeWithCache } from "../data/subscriptions/subscriptionCache";
 import { useCurrentUser } from "./useCurrentUser";
@@ -34,6 +36,36 @@ export function useProgressPhotos() {
     );
     return unsubscribe;
   }, [uid]);
+
+  /*
+   * Which photo is shared for each day.
+   *
+   * The range is derived from the photos already loaded rather than from a
+   * fixed window, so this reads exactly the days that can appear in the grid
+   * and no more. With no photos it subscribes to nothing at all.
+   */
+  const [sharedByDateKey, setSharedByDateKey] = useState<Record<string, string>>({});
+
+  const photoDateKeys = photos
+    .map((photo) => photo.clientDateKey || photo.date)
+    .filter(Boolean)
+    .sort();
+  const firstDateKey = photoDateKeys[0] ?? "";
+  const lastDateKey = photoDateKeys[photoDateKeys.length - 1] ?? "";
+
+  useEffect(() => {
+    if (!uid || !firstDateKey || !lastDateKey) {
+      setSharedByDateKey({});
+      return;
+    }
+    return subscribeToSharedPhotoIds(uid, firstDateKey, lastDateKey, setSharedByDateKey);
+  }, [uid, firstDateKey, lastDateKey]);
+
+  /** True when THIS photo is the one shared for its day. */
+  const isShared = useCallback(
+    (photo: ProgressPhoto) => sharedByDateKey[photo.clientDateKey || photo.date] === photo.id,
+    [sharedByDateKey]
+  );
 
   /**
    * Uploads the day's photo and records its metadata.
@@ -64,8 +96,8 @@ export function useProgressPhotos() {
       }
 
       try {
-        // Writing to today's client-local date key replaces the day's photo
-        // rather than adding a second document — one photo per client day.
+        // Adds a document. Several photos can share a day — front, side and
+        // back are how these are normally taken.
         await saveProgressPhoto(uid, {
           url: uploadedUrl,
           ...clientDateFields(resolveClientDateContext(profile?.timezone)),
@@ -77,7 +109,9 @@ export function useProgressPhotos() {
         return;
       }
 
-      ToastService.success("Saved", "Today's progress photo is saved.");
+      // Says explicitly that saving is not sharing. Someone photographing
+      // their body deserves to know the coach cannot see it yet.
+      ToastService.success("Saved", "Only you can see it. Tap it to share with your coach.");
     } finally {
       setIsSaving(false);
     }
@@ -169,6 +203,57 @@ export function useProgressPhotos() {
     });
   }, [uid]);
 
+  /**
+   * Shares a photo with the coach, or withdraws the day's shared photo.
+   *
+   * Sharing is per DAY, because that is the unit the coach reviews. Sharing a
+   * second photo from the same day replaces the first — which is a choice, not
+   * a loss: both photos remain in the trainee's own archive either way. That is
+   * the distinction the old behaviour got wrong by deleting the image itself.
+   */
+  const handleShareWithCoach = useCallback(async (photo: ProgressPhoto, share: boolean) => {
+    if (!uid) return;
+    const dateKey = photo.clientDateKey || photo.date;
+    if (!dateKey) {
+      ToastService.error("Can't share this photo", "It has no date recorded, so there is no day to attach it to.");
+      return;
+    }
+
+    if (!share) {
+      try {
+        setIsSaving(true);
+        await setDailyReportPhoto(uid, dateKey, null);
+        // Careful wording. The coach's app stops showing it; the uploaded
+        // bytes are not recalled, and claiming otherwise would be a lie.
+        ToastService.success("Removed from your report", "Your coach will no longer see it in that day.");
+      } catch (error) {
+        console.error("[ProgressPhotos] Unshare failed:", error);
+        ToastService.error("Not removed", "The photo is still shared. Please try again.");
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
+    ToastService.confirm({
+      title: "Share with your coach?",
+      message: "Your coach will see this photo in that day's report. You can remove it later, though they may already have seen it.",
+      confirmLabel: "Share",
+      onConfirm: async () => {
+        try {
+          setIsSaving(true);
+          await setDailyReportPhoto(uid, dateKey, { id: photo.id, url: photo.url });
+          ToastService.success("Shared", "Your coach can see this photo in that day's report.");
+        } catch (error) {
+          console.error("[ProgressPhotos] Share failed:", error);
+          ToastService.error("Not shared", "The photo was not shared. Please try again.");
+        } finally {
+          setIsSaving(false);
+        }
+      },
+    });
+  }, [uid]);
+
   return {
     photos,
     isSaving,
@@ -176,5 +261,7 @@ export function useProgressPhotos() {
     handlePickFromLibrary,
     handlePickPhoto,
     handleDeleteSelected,
+    handleShareWithCoach,
+    isShared,
   };
 }

@@ -23,6 +23,7 @@ export type PrescribedSet = {
   targetReps?: number | null;
   targetWeight?: number | null;
   targetDurationSec?: number | null;
+  targetRpe?: number | null;
 };
 
 export type PrescribedExercise = {
@@ -41,13 +42,22 @@ export type PrescribedSession = {
 
 export type PrefilledSet = {
   type: string;
-  /** The coach's ask, carried so the client sees it before overwriting it. */
+  /**
+   * The coach's ask, kept ALONGSIDE the loaded value.
+   *
+   * The actual fields below are seeded from these, so the client opens a
+   * session ready to lift rather than ready to type. The targets stay so the
+   * coach's review can still line up planned against performed — overwriting
+   * them with the client's edits would destroy the comparison.
+   */
   targetReps?: number;
   targetWeight?: number;
   targetDurationSec?: number;
+  targetRpe?: number;
   reps?: number;
   weight?: number;
   durationSec?: number;
+  rpe?: string;
   isCompleted: false;
 };
 
@@ -99,11 +109,21 @@ export const prefillWorkoutFromSession = (
       type: source[0]?.type ?? "WEIGHT_REPS",
       ...(exercise.instructions?.trim() ? { instructions: exercise.instructions.trim() } : {}),
       ...(positive(exercise.restTimeSec) !== undefined ? { restTimeSec: positive(exercise.restTimeSec) } : {}),
+      /*
+       * LOADED, NOT BLANK. The client opens the coach's numbers already in the
+       * fields and edits what actually happened. Every set is created
+       * incomplete, so nothing is recorded until they tick it — a seeded value
+       * is a starting point, not a claim that the work was done.
+       *
+       * The `target*` fields are kept beside the loaded ones so the coach's
+       * review can still compare planned against performed.
+       */
       sets: source.map((set) => ({
         type: set.type,
-        ...(positive(set.targetReps) !== undefined ? { targetReps: positive(set.targetReps) } : {}),
-        ...(positive(set.targetWeight) !== undefined ? { targetWeight: positive(set.targetWeight) } : {}),
-        ...(positive(set.targetDurationSec) !== undefined ? { targetDurationSec: positive(set.targetDurationSec) } : {}),
+        ...(positive(set.targetReps) !== undefined ? { targetReps: positive(set.targetReps), reps: positive(set.targetReps) } : {}),
+        ...(positive(set.targetWeight) !== undefined ? { targetWeight: positive(set.targetWeight), weight: positive(set.targetWeight) } : {}),
+        ...(positive(set.targetDurationSec) !== undefined ? { targetDurationSec: positive(set.targetDurationSec), durationSec: positive(set.targetDurationSec) } : {}),
+        ...(positive(set.targetRpe) !== undefined ? { targetRpe: positive(set.targetRpe), rpe: String(positive(set.targetRpe)) } : {}),
         isCompleted: false as const,
       })),
     };

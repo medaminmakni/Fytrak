@@ -9,6 +9,7 @@ import {
   collection,
   addDoc,
   deleteDoc,
+  getDoc,
   getDocs,
   query,
   where,
@@ -28,7 +29,8 @@ export type Coach = {
   name: string;
   specialties: string[];
   rating: number;
-  clients: number;
+  /** Published by the coach's own app. `null` until they have opened it. */
+  clients: number | null;
   verified: boolean;
   responseTime: string;
   profileImageUrl?: string | null;
@@ -48,7 +50,12 @@ export type CoachRequestPayload = {
 export type CoachTemplate = {
   id: string;
   coachId: string;
-  type: "workout" | "meal";
+  /*
+   * "program" joins the two originals rather than getting a collection of its
+   * own: a program template is the same thing — a reusable structure a coach
+   * saves and spends later — and the `templates` rules already cover any type.
+   */
+  type: "workout" | "meal" | "program";
   title: string;
   data: any;
   createdAt: any;
@@ -138,7 +145,16 @@ export const fetchCoaches = async (): Promise<Coach[]> => {
       name: data.name || "Unknown Coach",
       specialties: cp?.specialties || ["Professional Coach"],
       rating: data.rating || 4.9,
-      clients: data.clients || 0,
+      /*
+       * The count the coach's own app published, or null.
+       *
+       * `data.clients` was read here and written NOWHERE — no code path in the
+       * app ever set it — so every coach in discovery advertised "0+ clients"
+       * regardless of their roster. `null` means "not published yet", which the
+       * card omits rather than rendering as zero: a coach with clients showing
+       * "0+" is worse than showing nothing.
+       */
+      clients: typeof cp?.clientCount === "number" ? cp.clientCount : null,
       verified: data.verified || false,
       responseTime: data.responseTime || "Fast",
       // Canonical field written by OAuth and profile uploads. The fallback is
@@ -146,6 +162,38 @@ export const fetchCoaches = async (): Promise<Coach[]> => {
       profileImageUrl: data.profileImageUrl || data.avatarUrl || null,
     };
   }).sort((a, b) => Number(b.verified) - Number(a.verified) || b.rating - a.rating);
+};
+
+/**
+ * Publishes how many assigned clients a coach has.
+ *
+ * Discovery needs this number, but a trainee browsing coaches cannot count it:
+ * the roster query is `selectedCoachId == me`, which only the coach can run.
+ * So the coach's own app publishes it onto their profile, where the public
+ * coach-profile read rule already exposes it.
+ *
+ * Written to `coachProfile.clientCount` specifically because `coachProfile` is
+ * already in `ownerCanUpdateProfile`'s allowed key list — this needs no rules
+ * change, and it stays a field the coach owns and writes about themselves.
+ *
+ * Skips the write when the number has not changed, so a roster listener firing
+ * on every client edit does not turn into a write per snapshot.
+ */
+export const publishCoachClientCount = async (coachId: string, count: number): Promise<void> => {
+  if (!coachId || !Number.isInteger(count) || count < 0) return;
+  try {
+    const ref = doc(db, usersCollection, coachId);
+    const snapshot = await getDoc(ref);
+    if (snapshot.exists() && snapshot.data()?.coachProfile?.clientCount === count) return;
+    await setDoc(ref, {
+      coachProfile: { clientCount: count },
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch (error) {
+    // Telemetry-grade. A coach's roster must not fail to render because a
+    // count could not be published.
+    console.error("[CoachService] Could not publish client count:", error);
+  }
 };
 
 // --- TRAINEE MANAGEMENT ---
@@ -243,7 +291,7 @@ export const updateCoachTemplate = async (coachId: string, templateId: string, u
   await setDoc(ref, updates, { merge: true });
 };
 
-export const subscribeToCoachTemplates = (coachId: string, type: "workout" | "meal" | null, callback: (templates: CoachTemplate[]) => void) => {
+export const subscribeToCoachTemplates = (coachId: string, type: "workout" | "meal" | "program" | null, callback: (templates: CoachTemplate[]) => void) => {
   const coll = collection(db, usersCollection, coachId, "templates");
   const q = type ? query(coll, where("type", "==", type), limit(50)) : query(coll, limit(50));
   return onSnapshot(

@@ -41,6 +41,20 @@ const SCRIM_HEIGHT = 28;
 /** Indicator travel: 280ms on the design's easing curve. */
 const INDICATOR_DURATION = 280;
 
+/**
+ * How much bottom space a scrolling screen must leave for this bar.
+ *
+ * The bar FLOATS over content, so anything a screen renders last sits
+ * underneath it. Screens were each guessing a padding — 120 here, 0 there —
+ * and the nutrition intake form guessed 0, which cropped its submit button
+ * behind the capsule with no way to scroll further.
+ *
+ * Exported so the number has ONE definition. Add `useSafeAreaInsets().bottom`
+ * on top: the bar itself pads by that, and on a gesture-nav device it is the
+ * difference between clearing the button and clipping it.
+ */
+export const TAB_BAR_CLEARANCE = BAR_HEIGHT + SCRIM_HEIGHT + CAPSULE_PADDING;
+
 const labelByRoute: Record<string, string> = {
   Home: "Today",
   Workouts: "Workout",

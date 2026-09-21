@@ -107,6 +107,16 @@ export const saveWorkoutLog = async (
   return docRef.id;
 };
 
+/**
+ * The client's most recent workouts, CAPPED AT 50.
+ *
+ * The cap makes this listener unsuitable for counting anything. A 12-week
+ * program at four sessions a week is 48 prescribed sessions, and manual logs
+ * share the same 50, so a completion total derived from here would quietly
+ * undercount the moment a client trained often enough to matter — an
+ * undercount presented as a fact is worse than no figure at all. Use it to
+ * SHOW recent workouts; derive counts from a bounded, complete read.
+ */
 export const subscribeToWorkouts = (uid: string, callback: (workouts: WorkoutLog[]) => void) => {
   const q = query(collection(db, usersCollection, uid, "workouts"), orderBy("createdAt", "desc"), limit(50));
   return onSnapshot(

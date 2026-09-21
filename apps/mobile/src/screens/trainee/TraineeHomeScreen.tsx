@@ -118,8 +118,11 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
 
   const quickActions = useMemo(() => [
     { key: "meal", label: "Log a meal", icon: "restaurant-outline" as const, onPress: () => navigation.navigate("Nutrition") },
-    { key: "weigh", label: "Weigh in", icon: "scale-outline" as const, onPress: () => navigation.navigate("Progress") },
-    { key: "photo", label: "Photo", icon: "camera-outline" as const, onPress: () => navigation.navigate("Progress") },
+    // Target the pane that actually holds the action: weight entry lives in
+    // Metrics, capture in Photos. Landing on Progress unqualified put both a
+    // tab-hunt away from what the label promised.
+    { key: "weigh", label: "Weigh in", icon: "scale-outline" as const, onPress: () => navigation.navigate("Progress", { tab: "Metrics" }) },
+    { key: "photo", label: "Photo", icon: "camera-outline" as const, onPress: () => navigation.navigate("Progress", { tab: "Photos" }) },
   ], [navigation]);
 
   const handleTodaySessionAction = () => {

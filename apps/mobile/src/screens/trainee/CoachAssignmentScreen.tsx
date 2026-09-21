@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
 import { fetchCoaches, type Coach, type CoachRequestPayload } from "../../services/userSession";
@@ -25,6 +26,13 @@ export function CoachAssignmentScreen({
   const [coachCode, setCoachCode] = useState("");
   const [coachEmail, setCoachEmail] = useState("");
   const [introMessage, setIntroMessage] = useState("");
+
+  /*
+   * The intro message is the last field on a long page, so on Android the
+   * keyboard opened straight over it: the window resizes, but nothing scrolls
+   * the focused input into what is left. Same fix as the workout logger.
+   */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
   const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [requestSentName, setRequestSentName] = useState<string | null>(null);
@@ -124,7 +132,14 @@ export function CoachAssignmentScreen({
           <Text style={styles.loaderText}>Curating top experts...</Text>
         </View>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ScrollView
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* ONBOARDING PROMO */}
           {!searchQuery && selectedCategory === "All" && mode === "discover" && (
             <View style={styles.promoCard}>
@@ -173,8 +188,7 @@ export function CoachAssignmentScreen({
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryScroll}
-              >
+                contentContainerStyle={styles.categoryScroll} keyboardShouldPersistTaps="handled">
                 {CATEGORIES.map(cat => (
                   <Pressable
                     key={cat}
@@ -232,10 +246,19 @@ export function CoachAssignmentScreen({
                               <Ionicons name="time-outline" size={14} color={colors.textMuted} />
                               <Text style={styles.metaText}>{coach.responseTime}</Text>
                             </View>
-                            <View style={styles.metaItem}>
-                              <Ionicons name="people-outline" size={14} color={colors.textMuted} />
-                              <Text style={styles.metaText}>{coach.clients}+ clients</Text>
-                            </View>
+                            {/*
+                              Omitted when the coach has not published a count.
+                              Rendering `null` as "0 clients" would state a fact
+                              about their practice that nobody measured.
+                            */}
+                            {coach.clients !== null ? (
+                              <View style={styles.metaItem}>
+                                <Ionicons name="people-outline" size={14} color={colors.textMuted} />
+                                <Text style={styles.metaText}>
+                                  {coach.clients === 1 ? "1 client" : `${coach.clients} clients`}
+                                </Text>
+                              </View>
+                            ) : null}
                           </View>
                         </View>
 
@@ -326,7 +349,14 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   scroll: {
-    paddingBottom: 40,
+    /*
+     * Room to scroll the last field clear of the keyboard.
+     *
+     * 40 was enough to see the send button at rest, but the intro message sits
+     * directly above it — with nothing below, there was nowhere to scroll to
+     * even once the focused field was measured.
+     */
+    paddingBottom: 220,
   },
   tabContainer: {
     flexDirection: "row",

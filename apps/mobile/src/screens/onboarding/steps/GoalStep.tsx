@@ -11,10 +11,12 @@ import { GoalOption } from '../../../types/onboarding';
 interface GoalStepProps {
   onNext: (goal: string) => void;
   onBack: () => void;
+  /** Restored when the user steps back. */
+  initialGoal?: string | null;
 }
 
-export function GoalStep({ onNext, onBack }: GoalStepProps) {
-  const [selected, setSelected] = useState<string | null>(null);
+export function GoalStep({ onNext, onBack, initialGoal = null }: GoalStepProps) {
+  const [selected, setSelected] = useState<string | null>(initialGoal);
 
   const goals: GoalOption[] = [
     { id: 'lose_weight', title: 'Lose Weight', subtitle: 'Burn fat and get leaner with personalized deficit plans.', icon: 'fire', iconType: 'mcm', color: '#FF5722' },

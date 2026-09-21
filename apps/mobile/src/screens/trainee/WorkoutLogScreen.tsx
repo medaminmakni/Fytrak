@@ -1,7 +1,10 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { I18nManager, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Alert, Platform, KeyboardAvoidingView } from "react-native";
+import { I18nManager, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Alert } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
+import { TAB_BAR_CLEARANCE } from "../../navigation/FytrakTabBar";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
+import { formatVolume } from "../../features/workouts/volumeFormat";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
 import { waitForPendingWrites } from "firebase/firestore";
@@ -106,7 +109,19 @@ export function WorkoutLogScreen() {
     isSearching,
     filteredExercises,
     findExerciseInfo,
+    searchFailure,
+    retry: retryExerciseSearch,
+    loadMore: loadMoreExercises,
+    hasMore: hasMoreExercises,
+    isLoadingMore: isLoadingMoreExercises,
   } = useExerciseSearch({ includeMuscleGroup: true });
+
+  /*
+   * Android shrinks the window for the keyboard but does not scroll the
+   * focused field into what is left, so a set row on the second exercise
+   * stayed hidden underneath it.
+   */
+  const { scrollRef, onScroll: onScrollPosition } = useScrollToFocusedInput();
 
   const applyExerciseSelection = useCallback((exercise: ExerciseLog) => {
     setExercises((current) => {
@@ -356,7 +371,8 @@ export function WorkoutLogScreen() {
 
   if (showIntake) {
     return (
-      <ScreenShell title="Workout" subtitle="Onboarding details" contentStyle={styles.shellContent}>
+      <ScreenShell
+            keyboardAvoiding={false} title="Workout" subtitle="Onboarding details" contentStyle={styles.shellContent}>
         <WorkoutIntakeView onComplete={() => setShowIntake(false)} />
       </ScreenShell>
     );
@@ -383,8 +399,17 @@ export function WorkoutLogScreen() {
 
   return (
     <ScreenShell title="Workout" subtitle="Track progress" contentStyle={styles.shellContent}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      {/* No KeyboardAvoidingView here: ScreenShell already provides one, and
+          nesting them made Android compensate twice. */}
+      <>
+        <ScrollView
+          ref={scrollRef}
+          onScroll={onScrollPosition}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {(profile?.isPremium || profile?.assignmentStatus === "assigned") && visiblePrescription && workoutName !== visiblePrescription.title && (
             <Pressable style={styles.prescribedBanner} onPress={() => initFromPrescribed(visiblePrescription)}>
               <Ionicons name="flash" size={18} color="#000" />
@@ -414,15 +439,32 @@ export function WorkoutLogScreen() {
             <View style={styles.liveStatsRow}>
               <View style={styles.liveStatBox}>
                 <Typography variant="label" color={colors.textMuted}>SETS</Typography>
-                <Typography variant="metric">{totalSetsCompleted}</Typography>
+                {/*
+                  numberOfLines={1} on all three.
+
+                  These are fixed-width thirds of the row, and "0:46" at 30pt
+                  did not fit — it wrapped to "0:4" over "6", which reads as a
+                  broken clock. Volume has the same exposure once it reaches
+                  four digits.
+                */}
+                <Typography variant="metric" numberOfLines={1}>{totalSetsCompleted}</Typography>
               </View>
               <View style={styles.liveStatBox}>
-                <Typography variant="label" color={colors.textMuted}>VOLUME</Typography>
-                <Typography variant="metric">{totalVolume} <Typography variant="label" color={colors.textDim}>kg</Typography></Typography>
+                {/*
+                  The unit lives in the LABEL, not beside the number.
+
+                  Rendering "300 kg" inside the metric meant the unit competed
+                  with the value for a fixed third of the row — so shortening
+                  the number to "300" did not help, it still truncated to
+                  "30…". A unit is constant; it belongs with the constant text.
+                */}
+                <Typography variant="label" color={colors.textMuted}>VOL (KG)</Typography>
+                {/* Compact above 1000: "4.5k". */}
+                <Typography variant="metric" numberOfLines={1}>{formatVolume(totalVolume)}</Typography>
               </View>
               <View style={styles.liveStatBox}>
                 <Typography variant="label" color={colors.textMuted}>REST</Typography>
-                <Typography variant="metric" style={styles.restMetric}>
+                <Typography variant="metric" numberOfLines={1} style={styles.restMetric}>
                   {timerActive && restTimeLeft > 0 ? `${Math.floor(restTimeLeft / 60)}:${String(restTimeLeft % 60).padStart(2, "0")}` : "--"}
                 </Typography>
               </View>
@@ -492,8 +534,16 @@ export function WorkoutLogScreen() {
             <Ionicons name="add-circle" size={22} color={colors.primary} />
             <Text style={styles.addExText}>ADD EXERCISE</Text>
           </Pressable>
-        </ScrollView>
-        <View style={styles.workoutActionDock}>
+          {/*
+            FINISH now scrolls with the content instead of floating over it.
+
+            As an absolute dock it covered the set rows underneath — visible in
+            the screenshot, sitting on top of the SET/KG/REPS header — and rose
+            above the keyboard while typing, which is the last place a
+            destructive-ish "finish" control should be while someone is
+            entering numbers. Ending the list is also where it belongs: you
+            reach it after the last exercise, not before the first.
+          */}
           <Pressable
             style={styles.dockFinishBtn}
             onPress={() => {
@@ -507,8 +557,8 @@ export function WorkoutLogScreen() {
             <Text style={styles.finishBtnText}>FINISH</Text>
             <Ionicons name="checkbox" size={20} color={colors.primaryText} />
           </Pressable>
-        </View>
-      </KeyboardAvoidingView>
+        </ScrollView>
+      </>
       {timerActive && restTimeLeft > 0 && (
         <RestTimer
           value={restTimeLeft}
@@ -526,6 +576,11 @@ export function WorkoutLogScreen() {
         onQueryChange={setExerciseSearchQuery}
         isSearching={isSearching}
         results={filteredExercises}
+        searchFailure={searchFailure}
+        onRetry={retryExerciseSearch}
+        onLoadMore={loadMoreExercises}
+        hasMore={hasMoreExercises}
+        isLoadingMore={isLoadingMoreExercises}
         onClose={() => setIsExerciseModalVisible(false)}
         onOpenDetails={openExerciseDetails}
         onSelectExercise={(exercise) => {
@@ -554,7 +609,9 @@ export function WorkoutLogScreen() {
 
 const styles = StyleSheet.create({
   shellContent: { paddingBottom: 0 },
-  scroll: { paddingBottom: 160, gap: spacing.md },
+  /* 160 covered the absolute dock. With FINISH inline the only thing left to
+     clear is the floating tab bar. */
+  scroll: { paddingBottom: TAB_BAR_CLEARANCE + spacing.lg, gap: spacing.md },
   prescribedBanner: { minHeight: touchTarget.comfortable, backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", padding: spacing.md, borderRadius: radius.md, gap: spacing.sm, marginTop: spacing.sm },
   bannerText: { color: colors.primaryText, ...typography.label },
   sessionFocusCard: { backgroundColor: colors.bgElevated, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: colors.borderSubtle, gap: spacing.lg },
@@ -563,7 +620,16 @@ const styles = StyleSheet.create({
   autosavePill: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: colors.surfaceMuted, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderSubtle },
   autosaveText: { color: colors.textMuted, ...typography.label },
   liveStatsRow: { flexDirection: "row", gap: spacing.md },
-  liveStatBox: { flex: 1, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderSubtle },
+  /*
+   * Horizontal padding is tighter than vertical on purpose.
+   *
+   * Three flexed thirds of a ~360dp screen leave roughly 98dp per box; at
+   * `spacing.lg` each side that is ~66dp of usable width, and "0:46" at the
+   * 30pt metric size needs ~68. Two points short is what wrapped the clock
+   * onto a second line. Vertical padding is untouched, so the cards keep
+   * their proportions.
+   */
+  liveStatBox: { flex: 1, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, paddingVertical: spacing.lg, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.borderSubtle },
   restMetric: { color: colors.text },
   undoLastSetBtn: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   undoLastSetText: { color: colors.textMuted, ...typography.label },
@@ -598,7 +664,7 @@ const styles = StyleSheet.create({
   addExBtn: { minHeight: 56, backgroundColor: colors.surface, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", borderStyle: "dashed", borderWidth: 1, borderColor: "#333", gap: 10, marginBottom: spacing.xl },
   addExText: { color: colors.primary, fontWeight: "900", fontSize: 13, letterSpacing: 0.5 },
   finishBtnText: { color: colors.primaryText, ...typography.button, fontSize: 16 },
-  workoutActionDock: { position: "absolute", left: spacing.lg, right: spacing.lg, bottom: 84, backgroundColor: "rgba(10,10,10,0.94)", borderRadius: radius.xl, padding: spacing.sm, borderWidth: 1, borderColor: colors.borderSubtle },
+  /* `workoutActionDock` removed with the absolute FINISH dock. */
   dockFinishBtn: { minHeight: 56, borderRadius: radius.lg, backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   videoIconBg: { width: 64, height: 64, borderRadius: 16, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   videoTitle: { color: "#fff", fontSize: 16, fontWeight: "800" },

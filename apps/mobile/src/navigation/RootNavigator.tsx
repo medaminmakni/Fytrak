@@ -17,12 +17,14 @@ import {
 import { CoachAssignmentScreen } from "../screens/trainee/CoachAssignmentScreen";
 import { PendingCoachScreen } from "../screens/trainee/PendingCoachScreen";
 import { TraineeTabs } from "./TraineeTabs";
+import { MyProgramScreen } from "../screens/trainee/MyProgramScreen";
 import { CoachTabs } from "./CoachTabs";
 import { ProfileScreen } from "../screens/trainee/ProfileScreen";
 import { AdjustPlanScreen } from "../screens/coach/AdjustPlanScreen";
 import { TraineeDetailScreen } from "../screens/coach/TraineeDetailScreen";
 import { PrescribeWorkoutScreen } from "../screens/coach/PrescribeWorkoutScreen";
 import { CreateProgramScreen } from "../screens/coach/CreateProgramScreen";
+import { TraineeProgramsScreen } from "../screens/coach/TraineeProgramsScreen";
 import { auth } from "../config/firebase";
 import { SplashScreen } from "../screens/onboarding/SplashScreen";
 import { WelcomeScreen } from "../screens/onboarding/WelcomeScreen";
@@ -222,6 +224,8 @@ export function RootNavigator() {
             <Stack.Screen name="TraineeDetail" component={TraineeDetailScreen} />
             <Stack.Screen name="AdjustPlan" component={AdjustPlanScreen} />
             <Stack.Screen name="PrescribeWorkout" component={PrescribeWorkoutScreen} />
+            <Stack.Screen name="TraineePrograms" component={TraineeProgramsScreen} />
+            <Stack.Screen name="MyProgram" component={MyProgramScreen} />
             <Stack.Screen name="CreateProgram" component={CreateProgramScreen} />
             <Stack.Screen name="PrescribeMeal" component={PrescribeMealScreen} />
             <Stack.Screen name="CreateTemplate" component={CreateTemplateScreen} />

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import React from "react";
 import { I18nManager, View, Text, Pressable, TextInput, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,7 +24,20 @@ interface WorkoutExerciseCardProps {
   onUpdateSet: (sIdx: number, field: keyof WorkoutSet, value: any) => void;
   onToggleSet: (sIdx: number) => void;
   onDuplicateSet: () => void;
-  onApplyPrevious: (sets: WorkoutSet[]) => void;
+  onApplyPrevious?: (sets: WorkoutSet[]) => void;
+  /**
+   * `log` is a trainee recording a session; `prescribe` is a coach authoring
+   * one. Prescribing drops what a plan has no notion of — last session's
+   * values, RPE, and completion — and keeps everything else identical, so both
+   * flows share one card instead of drifting apart.
+   *
+   * Defaults to `log`; every existing caller is unaffected.
+   */
+  mode?: "log" | "prescribe";
+  /** Which set types the segment offers. Logging's three unless told otherwise. */
+  setTypes?: WorkoutSetType[];
+  /** Rendered under the type segment. The program editor puts rest and notes here. */
+  headerExtra?: ReactNode;
 }
 
 export function WorkoutExerciseCard({
@@ -40,15 +54,51 @@ export function WorkoutExerciseCard({
   onToggleSet,
   onDuplicateSet,
   onApplyPrevious,
+  mode = "log",
+  setTypes,
+  headerExtra,
 }: WorkoutExerciseCardProps) {
+  const prescribing = mode === "prescribe";
+  const types = setTypes ?? (["WEIGHT_REPS", "TIME", "BODYWEIGHT"] as WorkoutSetType[]);
+  /*
+   * REPS_ONLY is no longer offered — it required the same single field as
+   * BODYWEIGHT. Older exercises still carry it, and they render identically,
+   * so it highlights BODYWEIGHT rather than leaving the segment blank.
+   */
+  const selectedType = ex.type === "REPS_ONLY" ? "BODYWEIGHT" : ex.type;
   return (
     <View style={styles.exerciseCard}>
       <View style={styles.exerciseHeader}>
         <View style={styles.exerciseNameRow}>
-          <Pressable style={styles.exerciseNameInput} onPress={onSearchExercise}>
-            <Text style={{ color: ex.name ? colors.primary : colors.textDim, ...typography.heading }}>
-              {ex.name || "Tap to select exercise..."}
-            </Text>
+          {/*
+            An UNCHOSEN exercise is the one thing on this card that must be
+            acted on, and it was the quietest thing on it — dim grey text with
+            no border, no icon and no background, sitting where a heading
+            normally just labels the card. It now looks like the button it is,
+            and drops back to a plain heading once a name exists.
+          */}
+          <Pressable
+            style={[styles.exerciseNameInput, !ex.name && styles.exerciseNameEmpty]}
+            onPress={onSearchExercise}
+            accessibilityRole="button"
+            accessibilityLabel={ex.name ? `${ex.name}. Change exercise.` : "Choose an exercise"}
+          >
+            {ex.name ? (
+              <Text style={[styles.exerciseNameText, { color: colors.primary }]} numberOfLines={2}>
+                {ex.name}
+              </Text>
+            ) : (
+              <>
+                <Ionicons name="search" size={16} color={colors.primary} />
+                {/*
+                  Body size and ONE line. At heading size this wrapped to three
+                  lines inside a box already sharing its row with two icons.
+                */}
+                <Text style={styles.exerciseNamePrompt} numberOfLines={1}>
+                  Choose an exercise
+                </Text>
+              </>
+            )}
           </Pressable>
           <View style={styles.exerciseActions}>
             <Pressable
@@ -75,20 +125,21 @@ export function WorkoutExerciseCard({
           </View>
         </View>
         <View style={styles.typeSelectorRow}>
-          {(["WEIGHT_REPS", "TIME", "BODYWEIGHT"] as WorkoutSetType[]).map((t) => (
+          {types.map((t) => (
             <Pressable
               key={t}
-              style={[styles.typePill, ex.type === t && styles.typePillActive]}
+              style={[styles.typePill, selectedType === t && styles.typePillActive]}
               onPress={() => onUpdateType(t)}
             >
-              <Text style={[styles.typePillText, ex.type === t && styles.typePillTextActive]}>{t.replace("_", " ")}</Text>
+              <Text style={[styles.typePillText, selectedType === t && styles.typePillTextActive]}>{t.replace("_", " ")}</Text>
             </Pressable>
           ))}
         </View>
+        {headerExtra}
       </View>
 
-      {previousSets && previousSets.length > 0 && previousSummary ? (
-        <Pressable style={styles.previousValuesCard} onPress={() => onApplyPrevious(previousSets)}>
+      {!prescribing && previousSets && previousSets.length > 0 && previousSummary ? (
+        <Pressable style={styles.previousValuesCard} onPress={() => onApplyPrevious?.(previousSets)}>
           <View style={styles.previousValuesIcon}>
             <Ionicons name="time-outline" size={16} color={colors.primary} />
           </View>
@@ -122,7 +173,7 @@ export function WorkoutExerciseCard({
           was wrong, and without it a session review can only compare weights.
         */}
         <Text style={styles.columnLabel}>RPE</Text>
-        <Text style={{ flex: 0.5 }} />
+        {prescribing ? null : <Text style={{ flex: 0.5 }} />}
       </View>
 
       {/*
@@ -135,6 +186,7 @@ export function WorkoutExerciseCard({
           set={set}
           sIdx={sIdx}
           type={ex.type!}
+          mode={mode}
           isActive={sIdx === ex.sets.findIndex((candidate) => !candidate.isCompleted)}
           onUpdateSet={(field, value) => onUpdateSet(sIdx, field, value)}
           onToggleSet={() => onToggleSet(sIdx)}
@@ -143,7 +195,7 @@ export function WorkoutExerciseCard({
 
       <Pressable style={styles.addSetBtn} onPress={onDuplicateSet}>
         <Ionicons name="copy-outline" size={18} color={colors.primary} />
-        <Text style={styles.addSetText}>DUPLICATE SET</Text>
+        <Text style={styles.addSetText}>{prescribing ? "ADD SET · COPIES THE LAST ONE" : "DUPLICATE SET"}</Text>
       </Pressable>
     </View>
   );
@@ -159,7 +211,22 @@ const styles = StyleSheet.create({
   },
   exerciseHeader: { gap: 16, marginBottom: 20 },
   exerciseNameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  exerciseNameInput: { flex: 1, paddingVertical: 8 },
+  exerciseNameInput: { flex: 1, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 8 },
+  /*
+   * Enough to read as tappable, and no more. The first attempt was a dashed
+   * accent border around a filled well at heading size — it shouted, and the
+   * text wrapped three ways inside it.
+   */
+  exerciseNameEmpty: {
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceInset,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  exerciseNameText: { flex: 1, ...typography.heading },
+  exerciseNamePrompt: { flex: 1, ...typography.body, color: colors.primary },
   exerciseActions: { flexDirection: "row", gap: 8 },
   infoIconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceInset, alignItems: "center", justifyContent: "center" },
   removeExerciseBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },

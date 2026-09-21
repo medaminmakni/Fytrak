@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { KeyboardAvoidingView, Platform, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
@@ -9,7 +9,18 @@ import { useExerciseSearch } from "../../../hooks/useExerciseSearch";
 import { t as tEx, type ExerciseLibraryItem } from "../../../constants/exercises";
 import type { ProgramSessionExercise, ProgramSuggestedSet } from "../../../services/programService";
 import type { WorkoutSetType } from "../../../types/domain";
-import { validateSuggestedSet } from "../programSchedule";
+import { RestField } from "../../../components/RestField";
+import { WorkoutExerciseCard } from "../../../components/WorkoutExerciseCard";
+import { asRowSet, TARGET_FIELD } from "../../workouts/prescriptionRow";
+import {
+  applySetType,
+  nextSetFrom,
+  openIndexAfterMove,
+  openIndexAfterRemoval,
+  withExerciseIds,
+  type EditorExercise,
+  type EditorSet,
+} from "../sessionEditor";
 
 type Props = {
   visible: boolean;
@@ -24,11 +35,20 @@ type Props = {
 const SET_TYPES: { value: WorkoutSetType; label: string }[] = [
   { value: "WEIGHT_REPS", label: "Weight × reps" },
   { value: "BODYWEIGHT", label: "Bodyweight" },
-  { value: "REPS_ONLY", label: "Reps only" },
   { value: "TIME", label: "Time" },
 ];
 
 const newSet = (type: WorkoutSetType): ProgramSuggestedSet => ({ type });
+
+/*
+ * `asRowSet` and `TARGET_FIELD` come from features/workouts/prescriptionRow.
+ *
+ * They existed identically here, in PrescribeWorkoutScreen and in the template
+ * editor — three copies of the same translation between a prescribed set and
+ * the shared row. Three copies is three chances for the program builder to
+ * disagree with the prescribe screen about what a set is, silently, in a
+ * direction nobody would notice until a coach's numbers came out wrong.
+ */
 
 /**
  * Where a coach actually writes the session.
@@ -50,7 +70,15 @@ export function SessionExerciseEditor({
   visible, sessionTitle, dateLabel, exercises, onChange, onClose,
 }: Props) {
   const [searchFor, setSearchFor] = useState<number | null>(null);
-  const { query, setQuery, filteredExercises, isSearching } = useExerciseSearch();
+  const { query, setQuery, filteredExercises, isSearching, searchFailure, retry, loadMore, hasMore, isLoadingMore } =
+    useExerciseSearch();
+
+  // Legacy program exercises predate the id field. Backfill as soon as the
+  // editor opens so merely reordering existing rows cannot change identity.
+  useEffect(() => {
+    if (!visible || !exercises.some((exercise) => !exercise.id)) return;
+    onChange(withExerciseIds(exercises as EditorExercise[]) as ProgramSessionExercise[]);
+  }, [visible, exercises, onChange]);
 
   const patch = (index: number, next: Partial<ProgramSessionExercise>) => {
     onChange(exercises.map((exercise, i) => (i === index ? { ...exercise, ...next } : exercise)));
@@ -71,17 +99,22 @@ export function SessionExerciseEditor({
     return Number.isFinite(value) && value > 0 ? value : undefined;
   };
 
-  const move = (index: number, direction: -1 | 1) => {
-    const target = index + direction;
-    if (target < 0 || target >= exercises.length) return;
-    const next = [...exercises];
-    [next[index], next[target]] = [next[target], next[index]];
-    onChange(next);
+
+  const removeExercise = (index: number) => {
+    onChange(exercises.filter((_, i) => i !== index));
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.screen}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={() => (searchFor !== null ? setSearchFor(null) : onClose())}
+    >
+      {/* Set inputs sit low in a long form; the keyboard covered them. */}
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
         <View style={styles.header}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Done" style={styles.headerBtn}>
             <Ionicons name="chevron-back" size={iconSize.lg} color={colors.text} />
@@ -105,157 +138,77 @@ export function SessionExerciseEditor({
             </Typography>
           ) : null}
 
-          {exercises.map((exercise, exIdx) => (
-            <View key={`${exercise.id ?? exercise.name}-${exIdx}`} style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Pressable
-                  style={styles.grow}
-                  onPress={() => { setSearchFor(exIdx); setQuery(""); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={exercise.name ? `Change ${exercise.name}` : "Choose an exercise"}
-                >
-                  <Typography variant="bodyStrong" color={exercise.name ? colors.text : colors.textTertiary}>
-                    {exercise.name || "Choose an exercise…"}
-                  </Typography>
-                </Pressable>
-                <Pressable onPress={() => move(exIdx, -1)} disabled={exIdx === 0} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Move up">
-                  <Ionicons name="chevron-up" size={iconSize.md} color={exIdx === 0 ? colors.textTertiary : colors.text} />
-                </Pressable>
-                <Pressable onPress={() => move(exIdx, 1)} disabled={exIdx === exercises.length - 1} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Move down">
-                  <Ionicons name="chevron-down" size={iconSize.md} color={exIdx === exercises.length - 1 ? colors.textTertiary : colors.text} />
-                </Pressable>
-                <Pressable
-                  onPress={() => onChange(exercises.filter((_, i) => i !== exIdx))}
-                  style={styles.iconBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${exercise.name || "exercise"}`}
-                >
-                  <Ionicons name="trash-outline" size={iconSize.md} color={colors.danger} />
-                </Pressable>
-              </View>
-
-              <TextInput
-                style={styles.input}
-                value={exercise.instructions ?? ""}
-                onChangeText={(v) => patch(exIdx, { instructions: v })}
-                placeholder="Instructions for this exercise (optional)"
-                placeholderTextColor={colors.textTertiary}
-                multiline
-                accessibilityLabel="Exercise instructions"
-              />
-              <TextInput
-                style={styles.input}
-                value={exercise.restTimeSec ? String(exercise.restTimeSec) : ""}
-                onChangeText={(v) => patch(exIdx, { restTimeSec: numeric(v) })}
-                placeholder="Rest between sets, in seconds"
-                placeholderTextColor={colors.textTertiary}
-                keyboardType="number-pad"
-                accessibilityLabel="Rest time in seconds"
-              />
-
-              <View style={styles.typeRow}>
-                {SET_TYPES.map(({ value, label }) => {
-                  const active = (exercise.suggestedSets[0]?.type ?? "WEIGHT_REPS") === value;
-                  return (
-                    <Pressable
-                      key={value}
-                      onPress={() => patch(exIdx, {
-                        // One type per exercise, matching the logger.
-                        suggestedSets: exercise.suggestedSets.map((set) => ({ ...set, type: value })),
-                      })}
-                      style={[styles.typePill, active && styles.typePillActive]}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: active }}
-                      accessibilityLabel={label}
-                    >
-                      <Typography variant="label" color={active ? colors.primaryText : colors.textSecondary}>
-                        {label}
-                      </Typography>
-                    </Pressable>
-                  );
+          {exercises.map((exercise, exIdx) => {
+            const type = (exercise.suggestedSets[0]?.type ?? "WEIGHT_REPS") as WorkoutSetType;
+            return (
+              <WorkoutExerciseCard
+                key={exercise.id ?? `${exercise.name}-${exIdx}`}
+                mode="prescribe"
+                /* Programs support all four; logging's segment offers three. */
+                setTypes={SET_TYPES.map((entry) => entry.value)}
+                ex={{
+                  name: exercise.name,
+                  type,
+                  sets: exercise.suggestedSets.map(asRowSet),
+                } as never}
+                exIdx={exIdx}
+                onSearchExercise={() => { setSearchFor(exIdx); setQuery(""); }}
+                onOpenDetails={() => {}}
+                onRemove={() => onChange(exercises.filter((_, i) => i !== exIdx))}
+                onUpdateType={(next) => patch(exIdx, {
+                  suggestedSets: applySetType(
+                    exercise.suggestedSets as EditorSet[], next as EditorSet["type"],
+                  ) as typeof exercise.suggestedSets,
                 })}
-              </View>
-
-              {exercise.suggestedSets.map((set, setIdx) => {
-                const problem = validateSuggestedSet(set);
-                return (
-                  <View key={setIdx} style={styles.setRow}>
-                    <Typography variant="label" color={colors.textSecondary} style={styles.setNumber}>
-                      {setIdx + 1}
-                    </Typography>
-                    {set.type === "TIME" ? (
-                      <TextInput
-                        style={styles.setInput}
-                        value={set.targetDurationSec ? String(set.targetDurationSec) : ""}
-                        onChangeText={(v) => patchSet(exIdx, setIdx, { targetDurationSec: numeric(v) })}
-                        placeholder="secs"
-                        placeholderTextColor={colors.textTertiary}
-                        keyboardType="number-pad"
-                        accessibilityLabel={`Set ${setIdx + 1} target duration`}
-                      />
-                    ) : (
-                      <>
-                        {set.type === "WEIGHT_REPS" ? (
-                          <TextInput
-                            style={styles.setInput}
-                            value={set.targetWeight ? String(set.targetWeight) : ""}
-                            onChangeText={(v) => patchSet(exIdx, setIdx, { targetWeight: numeric(v) })}
-                            placeholder="kg"
-                            placeholderTextColor={colors.textTertiary}
-                            keyboardType="decimal-pad"
-                            accessibilityLabel={`Set ${setIdx + 1} target weight`}
-                          />
-                        ) : null}
-                        <TextInput
-                          style={styles.setInput}
-                          value={set.targetReps ? String(set.targetReps) : ""}
-                          onChangeText={(v) => patchSet(exIdx, setIdx, { targetReps: numeric(v) })}
-                          placeholder="reps"
-                          placeholderTextColor={colors.textTertiary}
-                          keyboardType="number-pad"
-                          accessibilityLabel={`Set ${setIdx + 1} target reps`}
-                        />
-                      </>
-                    )}
-                    {/* The same rule the save path enforces, shown while typing. */}
-                    {problem ? (
-                      <Ionicons name="alert-circle-outline" size={iconSize.sm} color={colors.warning} />
-                    ) : null}
-                    <Pressable
-                      onPress={() => patch(exIdx, {
-                        suggestedSets: exercise.suggestedSets.filter((_, i) => i !== setIdx),
-                      })}
-                      style={styles.iconBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove set ${setIdx + 1}`}
-                    >
-                      <Ionicons name="close" size={iconSize.sm} color={colors.textSecondary} />
-                    </Pressable>
-                  </View>
-                );
-              })}
-
-              <Pressable
-                onPress={() => patch(exIdx, {
+                onUpdateSet={(setIdx, field, value) => {
+                  const target = TARGET_FIELD[field as string];
+                  if (!target) return;
+                  const numeric = Number(value);
+                  patchSet(exIdx, setIdx, {
+                    [target]: Number.isFinite(numeric) && numeric > 0 ? numeric : undefined,
+                  });
+                }}
+                onToggleSet={() => {}}
+                onDuplicateSet={() => patch(exIdx, {
                   suggestedSets: [
                     ...exercise.suggestedSets,
-                    newSet(exercise.suggestedSets[exercise.suggestedSets.length - 1]?.type ?? "WEIGHT_REPS"),
+                    nextSetFrom(exercise.suggestedSets as EditorSet[]) as ProgramSuggestedSet,
                   ],
                 })}
-                style={styles.ghostBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Add a set"
-              >
-                <Ionicons name="add" size={iconSize.sm} color={colors.primary} />
-                <Typography variant="label" color={colors.primary}>Add set</Typography>
-              </Pressable>
-            </View>
-          ))}
+                headerExtra={
+                  <>
+                    <TextInput
+                      style={styles.input}
+                      value={exercise.instructions ?? ""}
+                      onChangeText={(v) => patch(exIdx, { instructions: v })}
+                      placeholder="Instructions for this exercise (optional)"
+                      placeholderTextColor={colors.textTertiary}
+                      multiline
+                      accessibilityLabel="Exercise instructions"
+                    />
+                    <RestField
+                      value={exercise.restTimeSec}
+                      onChange={(seconds) => patch(exIdx, { restTimeSec: seconds })}
+                    />
+                  </>
+                }
+              />
+            );
+          })}
 
           <Pressable
             onPress={() => {
-              onChange([...exercises, { name: "", suggestedSets: [newSet("WEIGHT_REPS")] }]);
-              setSearchFor(exercises.length);
+              /*
+               * `id` is documented on ProgramSessionExercise as "Stable
+               * identity. Never array position" and nothing had ever written
+               * one. This editor reorders exercises, which is precisely when
+               * that identity has to already exist.
+               */
+              onChange(withExerciseIds([
+                ...(exercises as EditorExercise[]),
+                { name: "", suggestedSets: [newSet("WEIGHT_REPS")] },
+              ]) as ProgramSessionExercise[]);
+                        setSearchFor(exercises.length);
               setQuery("");
             }}
             style={styles.addExercise}
@@ -266,14 +219,20 @@ export function SessionExerciseEditor({
             <Typography variant="button" color={colors.primary}>Add exercise</Typography>
           </Pressable>
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
 
       <ExerciseSearchModal
         visible={searchFor !== null}
+        presentation="embedded"
         query={query}
         onQueryChange={setQuery}
         isSearching={isSearching}
         results={filteredExercises}
+        searchFailure={searchFailure}
+        onRetry={retry}
+        onLoadMore={loadMore}
+        hasMore={hasMore}
+        isLoadingMore={isLoadingMore}
         onClose={() => setSearchFor(null)}
         onOpenDetails={() => {}}
         onSelectExercise={(exercise: ExerciseLibraryItem) => {
@@ -301,27 +260,12 @@ const styles = StyleSheet.create({
   headerBtn: { minWidth: touchTarget.min, minHeight: touchTarget.min, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1 },
   scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing["4xl"] },
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  iconBtn: { minWidth: touchTarget.min, minHeight: touchTarget.min, alignItems: "center", justifyContent: "center" },
   input: {
     backgroundColor: colors.surfaceInset, borderRadius: radius.nested,
     minHeight: touchTarget.min, paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     color: colors.text, ...typography.body,
   },
-  typeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  typePill: {
-    paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center",
-    borderRadius: radius.pill, backgroundColor: colors.surfaceInset,
-  },
-  typePillActive: { backgroundColor: colors.primary },
-  setRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  setNumber: { width: 20, textAlign: "center" },
-  setInput: {
-    flex: 1, backgroundColor: colors.surfaceInset, borderRadius: radius.nested,
-    height: 44, textAlign: "center", color: colors.text, ...typography.bodyStrong,
-  },
-  ghostBtn: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: touchTarget.min },
+  setStatus: { width: iconSize.sm, alignItems: "center", justifyContent: "center" },
   addExercise: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
     minHeight: touchTarget.large, borderRadius: radius.card, backgroundColor: colors.surface,

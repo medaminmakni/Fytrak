@@ -7,11 +7,20 @@ import {
   Text,
   TextInput,
   View,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../theme/colors";
 import { Typography } from "../../../components/Typography";
 import { t as tEx, type ExerciseLibraryItem } from "../../../constants/exercises";
+import {
+  createCustomLabel,
+  groupByMuscleGroup,
+  resolveSearchStatus,
+  searchFailureMessage,
+  type SearchFailureScope,
+} from "../exerciseSearchState";
 
 type ExerciseSearchModalProps = {
   visible: boolean;
@@ -23,6 +32,29 @@ type ExerciseSearchModalProps = {
   onOpenDetails: (exercise: ExerciseLibraryItem) => void;
   onSelectExercise: (exercise: ExerciseLibraryItem) => void;
   onAddCustom: (name: string) => void;
+  /**
+   * Optional so existing callers are untouched.
+   *
+   * Without it an outage renders as "No matches found", and a coach who trusts
+   * that types a custom name — which then fails to match the library when their
+   * own session review tries to line the log up against the prescription.
+   */
+  searchFailure: SearchFailureScope | null;
+  onRetry: () => void;
+  /** Embedded avoids presenting a native Modal over another native Modal. */
+  presentation?: "modal" | "embedded";
+  /** How short a query is left unsearched. Matches the hook's own default. */
+  minQueryLength?: number;
+  /**
+   * Paging, all optional so the four existing callers are untouched.
+   *
+   * The list is capped at a page rather than rendered whole: the library runs
+   * past a thousand entries and this is a ScrollView, which mounts every row
+   * it is given.
+   */
+  onLoadMore?: () => void;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
 };
 
 export function ExerciseSearchModal({
@@ -35,16 +67,28 @@ export function ExerciseSearchModal({
   onOpenDetails,
   onSelectExercise,
   onAddCustom,
+  searchFailure,
+  onRetry,
+  presentation = "modal",
+  minQueryLength = 2,
+  onLoadMore,
+  hasMore = false,
+  isLoadingMore = false,
 }: ExerciseSearchModalProps) {
   const trimmedQuery = query.trim();
+  const status = resolveSearchStatus({
+    query,
+    minQueryLength,
+    isSearching,
+    resultCount: results.length,
+    failure: searchFailure,
+  });
+  const failureText = searchFailureMessage(searchFailure, results.length);
+  // Grouped by muscle group. There is no "Recent" row: no such data exists, and
+  // a heading claiming recency over library rows would be an invented fact.
+  const groups = groupByMuscleGroup(results);
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
-    >
+  const content = (
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
@@ -70,11 +114,44 @@ export function ExerciseSearchModal({
             </View>
           )}
 
-          <ScrollView style={{ flex: 1 }}>
-            {results.length === 0 ? (
+          {/*
+            Shown ABOVE the list, because a partial failure still has results
+            and the coach needs to know the list under it is incomplete.
+          */}
+          {failureText && status !== "error" ? (
+            <View style={styles.noticeRow}>
+              <Ionicons name="cloud-offline-outline" size={16} color={colors.warning} />
+              <Typography variant="label" color={colors.textSecondary} style={{ flex: 1 }}>
+                {failureText}
+              </Typography>
+            </View>
+          ) : null}
+
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+            {status === "error" ? (
+              /* An outage is not "no matches". It says so, and offers a way back. */
               <View style={styles.emptyResults}>
-                <Typography variant="label" color={colors.textDim}>
-                  No matches found
+                <Ionicons name="cloud-offline-outline" size={28} color={colors.danger} />
+                <Typography variant="label" color={colors.textSecondary} style={styles.centeredText}>
+                  {failureText ?? "Couldn't load exercises."}
+                </Typography>
+                <Pressable
+                  style={[styles.loadBtn, { marginTop: 12, backgroundColor: colors.surface }]}
+                  onPress={onRetry}
+                  accessibilityRole="button"
+                  accessibilityLabel="Try loading exercises again"
+                >
+                  <Ionicons name="refresh" size={18} color={colors.primary} />
+                  <Text style={styles.loadBtnText}>TRY AGAIN</Text>
+                </Pressable>
+              </View>
+            ) : status === "empty" ? (
+              <View style={styles.emptyResults}>
+                <Typography variant="label" color={colors.textDim} style={styles.centeredText}>
+                  {trimmedQuery ? `Nothing matches "${trimmedQuery}"` : "No matches found"}
+                </Typography>
+                <Typography variant="label" color={colors.textDim} style={styles.centeredText}>
+                  Try a shorter word, or add it as your own exercise.
                 </Typography>
                 <Pressable
                   style={[styles.loadBtn, { marginTop: 12, backgroundColor: colors.surface }]}
@@ -82,12 +159,18 @@ export function ExerciseSearchModal({
                 >
                   <Ionicons name="add" size={18} color={colors.primary} />
                   <Text style={styles.loadBtnText}>
-                    ADD "{(trimmedQuery || "CUSTOM").toUpperCase()}"
+                    {(createCustomLabel(trimmedQuery) ?? "Create custom exercise").toUpperCase()}
                   </Text>
                 </Pressable>
               </View>
             ) : (
-              results.map((exercise) => (
+              groups.flatMap((group) => [
+                <View key={`group-${group.title}`} style={styles.groupHeading}>
+                  <Typography variant="label" color={colors.textDim}>
+                    {group.title.toUpperCase()}
+                  </Typography>
+                </View>,
+                ...group.exercises.map((exercise) => (
                 <View key={exercise.id} style={styles.exerciseSelectItem}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.modalItemTitle}>{tEx(exercise.name)}</Text>
@@ -123,26 +206,74 @@ export function ExerciseSearchModal({
                     </Pressable>
                   </View>
                 </View>
-              ))
+                )),
+              ])
             )}
+
+            {/* Rendered only when a caller wired paging AND more exists, so
+                nothing appears at the end of a complete list. */}
+            {onLoadMore && hasMore && results.length > 0 ? (
+              <Pressable
+                style={styles.loadMoreBtn}
+                onPress={onLoadMore}
+                disabled={isLoadingMore}
+                accessibilityRole="button"
+                accessibilityLabel="Load more exercises"
+                accessibilityState={{ busy: isLoadingMore, disabled: isLoadingMore }}
+              >
+                {isLoadingMore ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="chevron-down" size={16} color={colors.primary} />
+                    {/* States the count so the tap has a knowable cost. */}
+                    <Text style={styles.loadMoreText}>Load more ({results.length} shown)</Text>
+                  </>
+                )}
+              </Pressable>
+            ) : null}
           </ScrollView>
 
-          {!trimmedQuery && (
-            <Pressable
-              style={[styles.addExBtn, { marginTop: 10, borderStyle: "solid" }]}
-              onPress={() => onAddCustom("Custom Exercise")}
-            >
-              <Ionicons name="create-outline" size={20} color="#fff" />
-              <Text style={styles.addExText}>ADD CUSTOM EXERCISE</Text>
-            </Pressable>
-          )}
+          {/*
+           * The permanent "ADD CUSTOM EXERCISE" button was removed.
+           *
+           * It sat below the list on every open, competing with the library
+           * before anyone had searched it, and offering to invent an entry
+           * from a picker holding well over a thousand. The escape hatch now
+           * lives only in the empty state, where not finding something is the
+           * problem actually being solved.
+           */}
         </View>
       </View>
+  );
+
+  if (presentation === "embedded") {
+    if (!visible) return null;
+    return (
+      <View style={styles.embeddedRoot} accessibilityViewIsModal>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      {/* The sheet lifts with the keyboard; without this it opens over the search field. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        {content}
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  embeddedRoot: { ...StyleSheet.absoluteFillObject, zIndex: 20, elevation: 20 },
+  noticeRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
+  centeredText: { textAlign: "center" },
+  groupHeading: { paddingTop: 12, paddingBottom: 6 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.8)", justifyContent: "flex-end" },
   modalContent: { backgroundColor: "#000", borderTopLeftRadius: 32, borderTopRightRadius: 32, height: "85%", padding: 24, borderWidth: 1, borderColor: colors.surfaceInset },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
@@ -161,6 +292,19 @@ const styles = StyleSheet.create({
   addIconCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   loadBtn: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.surfaceInset, gap: 12 },
   loadBtnText: { color: colors.primary, fontSize: 13, fontWeight: "900", letterSpacing: 0.5 },
-  addExBtn: { minHeight: 56, backgroundColor: colors.surface, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#333", gap: 10 },
-  addExText: { color: colors.primary, fontWeight: "900", fontSize: 13, letterSpacing: 0.5 },
+  /* `addExBtn` / `addExText` were dropped with the permanent custom-exercise
+     button. WorkoutLogScreen has its own same-named styles; these were local
+     to this file and are now unreferenced. */
+  /* Deliberately quiet: continuing a list is not an action worth the same
+     visual weight as adding an exercise. */
+  loadMoreBtn: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  loadMoreText: { color: colors.primary, fontWeight: "700", fontSize: 13 },
 });

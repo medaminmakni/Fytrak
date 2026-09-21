@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useScrollToFocusedInput } from "../../../hooks/useScrollToFocusedInput";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -30,6 +31,10 @@ const clamp = (value: number, min: number, max: number) => {
 };
 
 export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
   const [level, setLevel] = useState<ProfileLevel>("Beginner");
   const [lastTrainedDate, setLastTrainedDate] = useState(new Date());
   const [trainingExp, setTrainingExp] = useState("");
@@ -74,7 +79,11 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll}>
+    <ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.onboardCard}>
         <SectionTitle title="Experience" icon="fitness" />
         <View style={styles.groupRow}>

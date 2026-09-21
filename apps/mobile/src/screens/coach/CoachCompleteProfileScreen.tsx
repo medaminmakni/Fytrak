@@ -10,6 +10,7 @@ import {
     KeyboardAvoidingView,
     Platform
 } from "react-native";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,6 +26,10 @@ const SPECIALTIES = [
 ];
 
 export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileScreenProps) {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
     const [bio, setBio] = useState("");
     const [experience, setExperience] = useState("");
     const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
@@ -59,15 +64,21 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
 
     return (
         <ScreenShell
+            keyboardAvoiding={false}
             title="Professional setup"
             subtitle="Define your coaching profile to attract trainees"
             contentStyle={styles.shellContent}
         >
             <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                // See CompleteProfileScreen: "height" double-compensates on Android.
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
                 style={{ flex: 1 }}
             >
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+                <ScrollView
+                    ref={scrollRef}
+                    onScroll={onScroll}
+                    scrollEventThrottle={16}
+                    showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     <View style={styles.card}>
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>Professional Bio</Text>

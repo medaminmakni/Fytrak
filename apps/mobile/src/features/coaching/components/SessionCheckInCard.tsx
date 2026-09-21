@@ -27,8 +27,8 @@ export function SessionCheckInCard({ checkIn, sessionLabel }: SessionCheckInCard
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.title}>How it felt</Text>
-        {sessionLabel ? <Text style={styles.sessionLabel}>{sessionLabel}</Text> : null}
+        {/* The day owns the "How it felt" heading; this names its session. */}
+        <Text style={styles.title}>{sessionLabel ?? "How it felt"}</Text>
       </View>
 
       {!model.answered ? (

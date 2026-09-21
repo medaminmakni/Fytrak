@@ -1,5 +1,5 @@
 import { PropsWithChildren, ReactNode, useState } from "react";
-import { Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle, Image } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,6 +36,19 @@ type ScreenShellProps = PropsWithChildren<{
   rightActionImageUri?: string;
   onRightAction?: () => void;
   rightActionMenu?: ContextMenuItem[];
+  /**
+   * Lifts content clear of the keyboard. On by default.
+   *
+   * Every screen that took text had to remember this, and most did not — the
+   * keyboard opened straight over the field being typed into. Owning it here
+   * means a new screen gets it without anyone remembering.
+   *
+   * Set false only when the screen manages its own avoidance (a chat pinned to
+   * the bottom, for instance): nesting two of these fights over the same inset.
+   */
+  keyboardAvoiding?: boolean;
+  /** Extra offset when a header or tab bar sits above the content. */
+  keyboardVerticalOffset?: number;
 }>;
 
 export function ScreenShell({
@@ -52,6 +65,8 @@ export function ScreenShell({
   rightActionImageUri,
   onRightAction,
   rightActionMenu,
+  keyboardAvoiding = true,
+  keyboardVerticalOffset = 0,
   children,
 }: ScreenShellProps) {
   const [menuVisible, setMenuVisible] = useState(false);
@@ -132,7 +147,31 @@ export function ScreenShell({
           )}
         </View>
         ) : null}
-        <View style={[styles.content, centered && styles.contentCentered, contentStyle]}>{children}</View>
+        {keyboardAvoiding ? (
+          <KeyboardAvoidingView
+            style={styles.content}
+            /*
+             * iOS insets by padding. ANDROID DOES NOTHING HERE — deliberately.
+             *
+             * `softwareKeyboardLayoutMode: "resize"` already shrinks the window
+             * on Android, so the view is smaller before this component runs.
+             * `behavior="height"` then shrank it a SECOND time: the layout
+             * settled at roughly half the visible area, and a field near the
+             * bottom stayed under the keyboard no matter how far you scrolled.
+             *
+             * Letting the platform resize and leaving the scroll view to scroll
+             * is the supported Android path.
+             */
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            keyboardVerticalOffset={keyboardVerticalOffset}
+          >
+            <View style={[styles.contentInner, centered && styles.contentCentered, contentStyle]}>
+              {children}
+            </View>
+          </KeyboardAvoidingView>
+        ) : (
+          <View style={[styles.content, centered && styles.contentCentered, contentStyle]}>{children}</View>
+        )}
       </View>
       {rightActionMenu && (
         <ContextMenu
@@ -232,6 +271,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginTop: spacing.sm,
   },
+  contentInner: { flex: 1 },
   contentCentered: {
     flex: 0,
     marginTop: spacing.xl,

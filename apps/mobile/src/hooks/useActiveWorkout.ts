@@ -1,5 +1,7 @@
+import { prescriptionSets } from "../features/workouts/prescriptionSets";
 import { ToastService } from "../components/Toast";
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useIsFocused } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth } from "../config/firebase";
 import {
@@ -29,6 +31,37 @@ import {
 
 type ExerciseLog = ActiveWorkoutExerciseDraft;
 
+/** Beyond a day an unfinished session is litter, not an interruption. */
+const STALE_DRAFT_MINUTES = 24 * 60;
+
+/** "2 exercises, 3 sets logged · 15 minutes ago" — enough to decide on. */
+function describeWorkoutDraft(
+  draft: { exercises: ActiveWorkoutExerciseDraft[] },
+  ageMinutes: number
+): string {
+  // Falls back to the row count: a draft can hold logged sets on rows whose
+  // exercise was never named, and "0 exercises, 3 sets logged" is nonsense.
+  const namedCount = draft.exercises.filter((exercise) => exercise.name.trim() !== "").length;
+  const named = namedCount > 0 ? namedCount : draft.exercises.length;
+  const logged = draft.exercises.reduce(
+    (total, exercise) => total + exercise.sets.filter((set) => set.isCompleted).length,
+    0
+  );
+
+  const parts: string[] = [];
+  parts.push(named === 1 ? "1 exercise" : `${named} exercises`);
+  // Zero logged sets is stated, not omitted. It is the case where discarding
+  // costs nothing, and the reader deserves to know that before choosing.
+  parts.push(logged === 0 ? "no sets logged yet" : logged === 1 ? "1 set logged" : `${logged} sets logged`);
+
+  const age =
+    ageMinutes < 1 ? "just now"
+      : ageMinutes < 60 ? `${ageMinutes} min ago`
+      : `${Math.round(ageMinutes / 60)} h ago`;
+
+  return `${parts.join(", ")} · ${age}`;
+}
+
 export function useActiveWorkout(workouts: WorkoutLog[]) {
   const [workoutName, setWorkoutName] = useState("Today's Session");
   const [exercises, setExercises] = useState<ExerciseLog[]>([]);
@@ -52,12 +85,23 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // LOCAL ACTIVE WORKOUT DRAFT
+  /*
+   * ONLY ASK WHILE THIS SCREEN IS IN FRONT.
+   *
+   * The prompt used to fire on mount. This screen lives in a tab navigator
+   * that keeps screens mounted, so it appeared over whatever tab the reader
+   * was actually on — usually Today — and then "Resume" set state on a screen
+   * they could not see and "Discard" cleared storage silently. Both buttons
+   * worked; neither did anything visible, so the dialog read as broken.
+   *
+   * Asking only when focused means the answer lands where the question was.
+   */
+  const isFocused = useIsFocused();
+  const hasPromptedRef = useRef(false);
+
   useEffect(() => {
     const user = auth.currentUser;
-    if (!user) {
-      hasLoadedDraftRef.current = true;
-      return;
-    }
+    if (!user || !isFocused || hasPromptedRef.current) return;
 
     let isMounted = true;
 
@@ -65,16 +109,31 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
       if (!isMounted) return;
 
       hasLoadedDraftRef.current = true;
+      hasPromptedRef.current = true;
       if (!draft || !hasMeaningfulWorkoutDraft(draft)) return;
+
+      const ageMinutes = Math.max(0, Math.round((Date.now() - new Date(draft.updatedAt).getTime()) / 60000));
+
+      /*
+       * A draft older than a day is not an interrupted session, it is
+       * litter — and being asked about Tuesday's abandoned session on Friday
+       * is what made this feel like it appeared at random. Dropped without
+       * asking, because there is nothing to decide.
+       */
+      if (ageMinutes > STALE_DRAFT_MINUTES) {
+        void clearActiveWorkoutDraft(user.uid);
+        return;
+      }
 
       ToastService.confirm({
         title: "Resume your workout?",
-        message: "You have an unfinished session saved on this device.",
+        // Says WHAT is saved. "An unfinished session" gave the reader no way
+        // to judge whether discarding would lose anything.
+        message: describeWorkoutDraft(draft, ageMinutes),
         confirmLabel: "Resume",
         cancelLabel: "Discard",
         onCancel: () => void clearActiveWorkoutDraft(user.uid),
         onConfirm: () => {
-          const ageMinutes = Math.max(0, Math.round((Date.now() - new Date(draft.updatedAt).getTime()) / 60000));
           trackEvent("active_workout_resumed", {
             exerciseCount: draft.exercises.length,
             ageMinutes,
@@ -88,12 +147,23 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
           setExercises(draft.exercises.length > 0 ? draft.exercises : []);
         },
       });
+    }).catch((error) => {
+      /*
+       * Autosave is gated on `hasLoadedDraftRef`, so leaving it false after a
+       * failed read would silently disable saving for the whole session —
+       * every set logged afterwards would be lost on a crash. Better to lose
+       * the unread draft than the workout being performed right now.
+       */
+      console.warn("[ActiveWorkout] Could not read the saved draft:", error);
+      if (!isMounted) return;
+      hasLoadedDraftRef.current = true;
+      hasPromptedRef.current = true;
     });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isFocused]);
 
   useEffect(() => {
     const user = auth.currentUser;
@@ -167,11 +237,20 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
       return {
         name: ex.name,
         type: exType,
-        sets: Array(ex.targetSets).fill(0).map(() => ({
+        /*
+         * Reads per-set targets when the prescription has them and expands the
+         * legacy summary when it does not, so a document written before this
+         * still opens — then LOADS the coach's numbers into the fields the
+         * client edits. Sets are created incomplete, so a seeded value records
+         * nothing until it is ticked.
+         */
+        sets: prescriptionSets(ex).map((set) => ({
           type: exType,
-          reps: exType === "TIME" ? undefined : Number(ex.targetReps) || 0,
-          durationSec: exType === "TIME" ? parseInt(ex.targetReps) || 60 : undefined,
-          isCompleted: false
+          reps: set.targetReps,
+          weight: set.targetWeight,
+          durationSec: set.targetDurationSec,
+          rpe: set.targetRpe != null ? String(set.targetRpe) : undefined,
+          isCompleted: false,
         }))
       };
     }));

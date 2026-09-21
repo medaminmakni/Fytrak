@@ -14,8 +14,8 @@ export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <Ionicons name="barbell" size={18} color="#f87171" />
-        <Text style={[styles.sectionTitle, { color: "#f87171" }]}>TRAINING ACTIVITY</Text>
+        <Ionicons name="barbell" size={18} color={colors.primary} />
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Training</Text>
       </View>
       {workout ? (
         <View style={styles.card}>

@@ -26,6 +26,9 @@ export function PhotosTab() {
     handleCapture,
     handlePickPhoto,
     handleDeleteSelected: deleteSelected,
+    // `isShared` only — the grid still badges shared photos, but the decision
+    // itself is made in Progress > Daily.
+    isShared,
   } = useProgressPhotos();
 
   // Photo UI State
@@ -180,6 +183,7 @@ export function PhotosTab() {
             onView={setSelectedPhoto}
             onLongPress={handleLongPress}
             width={itemWidth}
+            isShared={isShared(item)}
           />
         )}
       />
@@ -217,6 +221,11 @@ export function PhotosTab() {
           />
           {selectedPhoto && (
             <View style={styles.viewerContent}>
+              {/*
+                Viewing only. Sharing is chosen in Progress > Daily, on the
+                visual check-in section that IS the report — one place to make
+                the decision rather than the same control in two.
+              */}
               <Image source={{ uri: selectedPhoto }} style={styles.viewerImage} resizeMode="contain" />
             </View>
           )}

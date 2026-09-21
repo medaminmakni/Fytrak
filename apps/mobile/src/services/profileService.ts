@@ -495,20 +495,24 @@ export const captureAccountTimezone = async (
 // --- PROGRESS PHOTOS ---
 
 /**
- * Saves the day's progress photo.
+ * Saves a progress photo.
  *
- * ONE PHOTO PER CLIENT-LOCAL DAY, enforced by document identity: the document
- * id IS the client date key, so a second save for the same day replaces the
- * first rather than accumulating. This is structural — there is no counter to
- * get out of step, and it holds without a trusted backend.
+ * SEVERAL PER DAY. The document id used to BE the client date key, which made
+ * one-per-day structural — and silently destroyed the morning's photo when
+ * someone took an afternoon one. Front, side and back are the normal way these
+ * are taken, so the old rule threw away exactly the comparison the feature is
+ * for. Ids are now auto-generated and the date is an ordinary field.
  *
- * Scope of that guarantee, stated precisely:
- *   - It applies to photos written by this function.
- *   - Photos saved before this change have auto-generated ids and are NOT
- *     covered; a legacy document and a new one can coexist for the same date.
- *   - It is a data-shape guarantee only. It is NOT the deferred privacy
- *     guarantee: V0 has no one-session viewing, no post-view locking, and no
- *     deletion of the uploaded bytes. Those need the custom backend.
+ * WHAT THIS DOES NOT CHANGE
+ *
+ * Coaches still cannot read this collection. The document holds a permanent
+ * public CDN URL and field-level read filtering does not exist in Firestore
+ * rules, so the whole document stays owner-only. A coach sees a photo only if
+ * the trainee explicitly shares one — see `setDailyReportPhoto`.
+ *
+ * Nor is this the deferred privacy guarantee: V0 still has no one-session
+ * viewing, no post-view locking, and no deletion of the uploaded bytes. Those
+ * need the custom backend.
  */
 export const saveProgressPhoto = async (uid: string, photo: Omit<ProgressPhoto, "id" | "createdAt">): Promise<void> => {
   if (!uid) throw new Error("User id is required.");
@@ -519,11 +523,67 @@ export const saveProgressPhoto = async (uid: string, photo: Omit<ProgressPhoto, 
   };
   if (!dateContext.dateKey) throw new Error("A client date is required for a progress photo.");
 
-  const photoRef = doc(db, usersCollection, uid, "photos", dateContext.dateKey);
+  // `doc(collection)` with no id generates one client-side, so the reference is
+  // known before the write and the batch still commits atomically with the
+  // daily-report flag.
+  const photoRef = doc(collection(db, usersCollection, uid, "photos"));
   const batch = writeBatch(db);
   batch.set(photoRef, { ...photo, createdAt: serverTimestamp() });
   batch.set(dailyReportRef(uid, dateContext.dateKey), dailyReportActivityPatch(uid, dateContext, "Photo"), { merge: true });
   await batch.commit();
+};
+
+/**
+ * Shares ONE of the day's photos with the coach, or withdraws it.
+ *
+ * The trainee's own choice, per day, off by default. Taking a photo does not
+ * show it to anyone; only this does.
+ *
+ * WHY THE URL IS COPIED ONTO THE REPORT
+ *
+ * The photo document is owner-only and must stay that way — it is the private
+ * archive. The daily report is the surface a coach is already allowed to read,
+ * so the shared image is the one URL deliberately placed there. That keeps
+ * "which photos exist" and "which photo I chose to show" as different
+ * questions with different answers.
+ *
+ * HONEST LIMIT
+ *
+ * The URL is a permanent public CDN link. `null` removes it from the report so
+ * the coach's app stops showing it, but it CANNOT unpublish the bytes —
+ * deleting those needs a backend V0 does not have. Anyone who kept the link
+ * keeps the image.
+ */
+export const setDailyReportPhoto = async (
+  uid: string,
+  clientDateKey: string,
+  photo: { id: string; url: string } | null
+): Promise<void> => {
+  if (!uid) throw new Error("User id is required.");
+  if (!clientDateKey) throw new Error("A client date is required.");
+
+  await setDoc(
+    dailyReportRef(uid, clientDateKey),
+    {
+      clientDateKey,
+      traineeId: uid,
+      sharedPhotoUrl: photo?.url ?? null,
+      sharedPhotoId: photo?.id ?? null,
+      sharedPhotoAt: photo ? serverTimestamp() : null,
+      /*
+       * Required by `ownerCanUpdateDailyActivity`, which asserts
+       * `lastActivityAt == request.time` on every owner write — omitting it
+       * would fail the rule with a bare permission error.
+       *
+       * It is also the right value: sharing is something the trainee did on
+       * that day, and bumping it moves the day back into the coach's
+       * needs-looking-at state, which is exactly what sharing is asking for.
+       */
+      lastActivityAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 };
 
 export const subscribeToProgressPhotos = (

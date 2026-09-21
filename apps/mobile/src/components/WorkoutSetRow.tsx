@@ -1,5 +1,14 @@
-import React from "react";
-import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  type TextInputProps,
+  type StyleProp,
+  type TextStyle,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
 import { radius, spacing, typography } from "../theme/tokens";
@@ -18,8 +27,19 @@ interface WorkoutSetRowProps {
    * to re-find their place after every rest. The design tints exactly one.
    */
   isActive?: boolean;
+  /**
+   * `log` is a trainee recording what they DID: it completes, it takes an RPE,
+   * and a finished set locks. `prescribe` is a coach writing what they are
+   * ASKING for: there is nothing to complete, nothing to rate, and no set is
+   * ever locked.
+   *
+   * One row for both so the geometry, the 52pt thumb target and the set-type
+   * columns are defined once. Defaults to `log`, so every existing caller —
+   * including the trainee's live logging screen — behaves exactly as before.
+   */
+  mode?: "log" | "prescribe";
   onUpdateSet: (field: keyof WorkoutSet, value: any) => void;
-  onToggleSet: () => void;
+  onToggleSet?: () => void;
 }
 
 /**
@@ -38,7 +58,67 @@ interface WorkoutSetRowProps {
  * leaves it blank and the cell shows an em dash — absence stated, not a zero
  * invented. Only weight, reps and duration gate the tick, exactly as before.
  */
-export function WorkoutSetRow({ set, sIdx, type, isActive = false, onUpdateSet, onToggleSet }: WorkoutSetRowProps) {
+/**
+ * A centred set input whose caret lands where the text will.
+ *
+ * THE INPUT HAS NO `placeholder` PROP. THAT IS THE FIX.
+ *
+ * React Native issue #27658 (open since 2016, reproduced in #10030, #28794,
+ * #38528): on Android a `TextInput` with `textAlign: "center"` positions the
+ * caret against the PLACEHOLDER's measured box rather than the value's, so an
+ * empty field puts the cursor at the right edge.
+ *
+ * The obvious dodge — swapping the hint for `""` while focused — does not
+ * work, and was tried here first. An empty string is still a hint as far as
+ * Android's EditText is concerned, and it does not re-measure. The hint has to
+ * not exist.
+ *
+ * So the dash is drawn as an overlaid `Text` instead, and the input is handed
+ * no placeholder at all. `pointerEvents="none"` keeps the whole cell tappable,
+ * which the alternative fixes in that thread (shrinking the input's width)
+ * give up.
+ */
+function SetInput({ style, placeholder, value, ...props }: TextInputProps & { style?: StyleProp<TextStyle> }) {
+  const [focused, setFocused] = useState(false);
+  const text = value ?? "";
+
+  /*
+   * Hidden on FOCUS, not merely when a value arrives.
+   *
+   * `value` is a prop, so a typed digit only clears the hint after the change
+   * has gone up to the parent's state and come back down. The native field
+   * shows the digit immediately, so for that one render the dash sat on top of
+   * the number the reader had just typed.
+   *
+   * Focus happens before any of that, so the cell is clear before there is
+   * anything to obscure. The dash returns on blur if the field is still empty.
+   */
+  const showHint = !focused && text.length === 0 && Boolean(placeholder);
+
+  return (
+    <View style={styles.inputCell}>
+      <TextInput
+        {...props}
+        value={text}
+        style={[style, styles.inputFill]}
+        onFocus={(event) => { setFocused(true); props.onFocus?.(event); }}
+        onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
+      />
+      {showHint ? (
+        <View pointerEvents="none" style={styles.hintOverlay}>
+          <Text style={styles.hintText}>{placeholder}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function WorkoutSetRow({
+  set, sIdx, type, isActive = false, mode = "log", onUpdateSet, onToggleSet,
+}: WorkoutSetRowProps) {
+  const prescribing = mode === "prescribe";
+  /* A prescription has no completed state, so nothing here ever locks. */
+  const locked = !prescribing && Boolean(set.isCompleted);
   const handleToggle = () => {
     // Unchanged. These are the only fields that gate completion.
     if (!set.isCompleted) {
@@ -55,7 +135,7 @@ export function WorkoutSetRow({ set, sIdx, type, isActive = false, onUpdateSet, 
         return;
       }
     }
-    onToggleSet();
+    onToggleSet?.();
   };
 
   /** The rule lives in `workoutPerformance` so it can be tested. */
@@ -68,8 +148,8 @@ export function WorkoutSetRow({ set, sIdx, type, isActive = false, onUpdateSet, 
     <View
       style={[
         styles.setRow,
-        set.isCompleted && styles.setRowCompleted,
-        isActive && !set.isCompleted && styles.setRowActive,
+        !prescribing && set.isCompleted && styles.setRowCompleted,
+        !prescribing && isActive && !set.isCompleted && styles.setRowActive,
       ]}
     >
       <Text style={[styles.setNumber, isActive && !set.isCompleted && styles.setNumberActive]}>
@@ -77,64 +157,62 @@ export function WorkoutSetRow({ set, sIdx, type, isActive = false, onUpdateSet, 
       </Text>
 
       {type === "TIME" ? (
-        <TextInput
+        <SetInput
           style={styles.setInput}
           value={set.durationSec?.toString()}
           keyboardType="number-pad"
           placeholder="—"
-          placeholderTextColor={colors.textTertiary}
           onChangeText={(v) => onUpdateSet("durationSec", Number(v))}
-          editable={!set.isCompleted}
+          editable={!locked}
           accessibilityLabel={`Set ${sIdx + 1} duration in seconds`}
         />
       ) : type === "BODYWEIGHT" || type === "REPS_ONLY" ? (
-        <TextInput
+        <SetInput
           style={styles.setInput}
           value={set.reps?.toString()}
           keyboardType="number-pad"
           placeholder="—"
-          placeholderTextColor={colors.textTertiary}
           onChangeText={(v) => onUpdateSet("reps", Number(v))}
-          editable={!set.isCompleted}
+          editable={!locked}
           accessibilityLabel={`Set ${sIdx + 1} reps`}
         />
       ) : (
         <>
-          <TextInput
+          <SetInput
             style={styles.setInput}
             value={set.weight?.toString()}
             keyboardType="decimal-pad"
             placeholder="—"
-            placeholderTextColor={colors.textTertiary}
             onChangeText={(v) => onUpdateSet("weight", Number(v))}
-            editable={!set.isCompleted}
+            editable={!locked}
             accessibilityLabel={`Set ${sIdx + 1} weight`}
           />
-          <TextInput
+          <SetInput
             style={styles.setInput}
             value={set.reps?.toString()}
             keyboardType="number-pad"
             placeholder="—"
-            placeholderTextColor={colors.textTertiary}
             onChangeText={(v) => onUpdateSet("reps", Number(v))}
-            editable={!set.isCompleted}
+            editable={!locked}
             accessibilityLabel={`Set ${sIdx + 1} reps`}
           />
         </>
       )}
 
-      <TextInput
+      <SetInput
         style={[styles.setInput, styles.rpeInput]}
         value={set.rpe ?? ""}
         keyboardType="number-pad"
         maxLength={2}
         placeholder="—"
-        placeholderTextColor={colors.textTertiary}
         onChangeText={handleRpe}
-        editable={!set.isCompleted}
-        accessibilityLabel={`Set ${sIdx + 1} rate of perceived exertion, 1 to 10, optional`}
+        editable={!locked}
+        accessibilityLabel={prescribing
+          ? `Set ${sIdx + 1} target rate of perceived exertion, 1 to 10, optional`
+          : `Set ${sIdx + 1} rate of perceived exertion, 1 to 10, optional`}
       />
 
+      {prescribing ? null : (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={set.isCompleted ? `Mark set ${sIdx + 1} incomplete` : `Complete set ${sIdx + 1}`}
@@ -149,6 +227,7 @@ export function WorkoutSetRow({ set, sIdx, type, isActive = false, onUpdateSet, 
           color={set.isCompleted ? colors.primary : colors.textTertiary}
         />
       </Pressable>
+      )}
     </View>
   );
 }
@@ -171,6 +250,23 @@ const styles = StyleSheet.create({
   setRowActive: { backgroundColor: colors.primaryMuted },
   setNumber: { ...typography.bodyStrong, color: colors.textSecondary, flex: 0.5, textAlign: "center" },
   setNumberActive: { color: colors.primary },
+  /*
+   * The CELL now owns the row's flex share, so the input must give it up.
+   *
+   * `setInput` still declares `flex: 1` for any caller that uses it directly.
+   * Inside this cell — a column — that flex would fight the input's own
+   * `height: 40` and can collapse it to nothing. `flex: 0` comes later in the
+   * style array, so it wins, and the explicit height governs.
+   */
+  inputCell: { flex: 1, justifyContent: "center" },
+  inputFill: { flex: 0, width: "100%" },
+  /* Absolutely positioned so the field itself carries no `placeholder`. */
+  hintOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  hintText: { ...typography.bodyStrong, color: colors.textTertiary },
   setInput: {
     flex: 1,
     backgroundColor: colors.bg,

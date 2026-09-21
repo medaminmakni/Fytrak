@@ -108,12 +108,25 @@ export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
   const renderStep = () => {
     const props = { onNext: handleNext, onBack: handleBack };
     switch (currentStep) {
-      case 'GENDER':   return <GenderStep {...props} />;
-      case 'BIRTHDAY': return <BirthdayStep {...props} />;
+      /*
+       * EVERY STEP IS SEEDED FROM `formData`. Each one used to hold its own
+       * hardcoded default, so stepping back re-mounted a blank screen and threw
+       * away what the user had already answered. The flow owns the values; the
+       * steps only edit them.
+       */
+      case 'GENDER':   return <GenderStep {...props} initialGender={formData.gender as 'male' | 'female' | null} />;
+      case 'BIRTHDAY': return <BirthdayStep {...props} initialBirthday={formData.birthday} />;
       // Gender is chosen two steps earlier; the figure needs it.
-      case 'METRICS':  return <BodyMetricsStep {...props} gender={formData.gender} />;
-      case 'GOAL':     return <GoalStep {...props} />;
-      case 'LEVEL':    return <LevelStep {...props} />;
+      case 'METRICS':  return (
+        <BodyMetricsStep
+          {...props}
+          gender={formData.gender}
+          initialHeight={formData.height}
+          initialWeight={formData.weight}
+        />
+      );
+      case 'GOAL':     return <GoalStep {...props} initialGoal={formData.goal} />;
+      case 'LEVEL':    return <LevelStep {...props} initialLevel={formData.level} />;
       case 'SUCCESS':  return <SuccessStep plan={calculateNutritionPlan(formData)} onFinish={() => handleNext()} isSaving={isCompleting} />;
     }
   };

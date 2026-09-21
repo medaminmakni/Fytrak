@@ -26,8 +26,11 @@ import { SessionCheckInCard } from "../../features/coaching/components/SessionCh
 import { ReviewStateBar } from "../../features/coaching/components/ReviewStateBar";
 import { BioMarkersCard } from "../../features/coaching/components/BioMarkersCard";
 import { Typography } from "../../components/Typography";
+import { DateField } from "../../components/DateField";
+import { parseScheduleDateInput } from "../../features/plans/scheduleInput";
+import { formatClientProgramDate } from "../../features/programs/programDateInput";
 import { Surface } from "../../components/Surface";
-import { describePlanSource, resolvePlanDimension } from "../../features/plans/planResolution";
+import { resolvePlanDimension } from "../../features/plans/planResolution";
 import {
     toMealCandidates,
     toActiveScheduledPrograms,
@@ -426,13 +429,12 @@ export function TraineeDetailScreen() {
         toProgramPayload: (session) => session.payload,
     }), [selectedDate, prescribedWorkouts, programs]);
 
-    const plannedNutrition = useMemo(() => resolvePlanDimension({
-        dateKey: selectedDate,
-        dailyCandidates: toMealCandidates(prescribedMeals),
-        // Programs carry training sessions, not macros, so nutrition has no
-        // program fallback. It resolves to "none" rather than borrowing the
-        // workout's source.
-    }), [selectedDate, prescribedMeals]);
+    /*
+     * `plannedNutrition` was derived here only to feed the removed "Planned for
+     * this day" card, so the memo went with it. The underlying subscription
+     * still runs in `useTraineeDetailData` — other screens read it — and
+     * `toMealCandidates` is still imported for that path.
+     */
 
       /*
      * Whether the SELECTED day is a programmed rest day.
@@ -512,7 +514,7 @@ export function TraineeDetailScreen() {
         }
         try {
             setIsSavingNote(true);
-            await saveCoachNote({ traineeId, text: noteDraft });
+            await saveCoachNote({ traineeId, text: noteDraft.trim() });
             setNoteDraft("");
             ToastService.success("Note saved", "Coach note added.");
         } catch (error) {
@@ -528,13 +530,27 @@ export function TraineeDetailScreen() {
             ToastService.info("Missing title", "Name the task before creating it.");
             return;
         }
+        /*
+         * The ONE date field in the app that reached Firestore unchecked.
+         * "next week" or 2026-13-40 saved happily and then showed on the
+         * client's task as a due date nothing could interpret. Blank stays
+         * valid — a task without a deadline is a normal thing to assign.
+         */
+        const dueDate = parseScheduleDateInput(taskDueDate);
+        if (!dueDate.ok) {
+            ToastService.error("Check the due date", dueDate.message);
+            return;
+        }
         try {
             setIsSavingTask(true);
             await createCheckInTask({
                 traineeId,
-                title: taskTitle,
-                description: taskDescription,
-                dueDate: taskDueDate.trim() || undefined,
+                // Trimmed on the way in. The guard above checks `.trim()` but
+                // the write sent the raw value, so "  Check knee  " was stored
+                // with its padding and sorted oddly against everything else.
+                title: taskTitle.trim(),
+                description: taskDescription.trim(),
+                dueDate: dueDate.scheduledDateKey ?? undefined,
             });
             setTaskTitle("");
             setTaskDescription("");
@@ -604,7 +620,7 @@ export function TraineeDetailScreen() {
             {/*
               * No whole-screen gate.
               *
-              * This was `isLoading ? <ActivityIndicator/> : <ScrollView/>`,
+              * This was `isLoading ? <ActivityIndicator/> : <ScrollView/ keyboardShouldPersistTaps="handled">`,
               * where `isLoading` is true while ANY of the seven dimensions is
               * still loading. So the entire report — including the six that had
               * already arrived, the date selector and the review bar — was
@@ -617,7 +633,7 @@ export function TraineeDetailScreen() {
               * immediately; each section states its own loading, empty or
               * failed condition inline.
               */}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
 
                     {/* DAY SELECTOR */}
                     <View style={styles.dayBar}>
@@ -747,10 +763,16 @@ export function TraineeDetailScreen() {
                         <AuthoringAction
                             icon="calendar-outline"
                             label="Program"
-                            onPress={() => navigation.navigate("CreateProgram" as any, {
+                            /*
+                             * Lands on read-only program management, not the
+                             * builder. A coach returning to a client who
+                             * already has a program was previously handed a
+                             * blank form with no way to see what was running.
+                             */
+                            onPress={() => navigation.navigate("TraineePrograms", {
                                 traineeId,
                                 traineeName,
-                                initialDateKey: selectedDate,
+                                traineeTimezone,
                             })}
                         />
                         <AuthoringAction
@@ -764,86 +786,21 @@ export function TraineeDetailScreen() {
                         />
                     </View>
 
-                    {/* PLANNED FOR THIS DAY — stated, never scored. */}
-                    <Surface tone="muted" style={styles.card}>
-                        <View style={styles.cardHeaderRow}>
-                            <Typography variant="h2">Planned for {isToday ? "today" : dayLabel}</Typography>
-                        </View>
+                    {/*
+                      "Planned for this day" was removed from this screen.
 
-                        <View style={styles.plannedRow}>
-                            <Ionicons name="barbell-outline" size={16} color={colors.textSecondary} />
-                            <View style={{ flex: 1 }}>
-                                <Typography variant="label" color={colors.textSecondary}>WORKOUT</Typography>
-                                {/*
-                                  A failed plan read rendered as "No workout plan
-                                  provided" — the resolver returns `sourceType:
-                                  "none"` when its inputs are empty, and an
-                                  errored subscription leaves them empty. The
-                                  coach was told this client had no plan when the
-                                  truth was that we could not find out.
-                                */}
-                                <DimensionValue
-                                    status={status.plannedWorkout}
-                                    isEmpty={plannedWorkout.sourceType === "none"}
-                                    emptyLabel="No workout planned for this day"
-                                >
-                                    {/* `payload` exists only on the non-"none"
-                                        arm of the union, so the narrowing check
-                                        stays even though `isEmpty` already
-                                        governs whether this renders. */}
-                                    {plannedWorkout.sourceType !== "none" ? (
-                                        <>
-                                            <Typography variant="body">
-                                                {(plannedWorkout.payload as { title?: string })?.title || "Planned session"}
-                                            </Typography>
-                                            <Typography variant="label" color={colors.textDim}>
-                                                {describePlanSource(plannedWorkout)}
-                                            </Typography>
-                                        </>
-                                    ) : null}
-                                </DimensionValue>
-                            </View>
-                        </View>
+                      It sat at the top of the report announcing what had NOT
+                      happened. On any day without a prescription — the common
+                      case — it was two lines of "no plan for this day", which
+                      pushed the actual check-in below the fold in order to
+                      state an absence the coach could already read from an
+                      empty Training section. The four authoring actions
+                      directly above are how a plan gets made, so the prompt
+                      was redundant as well as noisy.
 
-                        <View style={styles.plannedRow}>
-                            <Ionicons name="nutrition-outline" size={16} color={colors.textSecondary} />
-                            <View style={{ flex: 1 }}>
-                                <Typography variant="label" color={colors.textSecondary}>NUTRITION</Typography>
-                                {/*
-                                  Now loads and fails independently of the
-                                  workout plan. Nutrition has no program
-                                  fallback, so it was the third of three
-                                  subscriptions feeding one combined `plans`
-                                  status: a failed MEAL plan read marked the
-                                  workout plan unavailable too, and a slow
-                                  programs query held this section blank long
-                                  after its own data had arrived.
-                                */}
-                                <DimensionValue
-                                    status={status.plannedNutrition}
-                                    isEmpty={plannedNutrition.sourceType === "none"}
-                                    emptyLabel="No nutrition plan for this day"
-                                >
-                                    {plannedNutrition.sourceType !== "none" ? (
-                                        <>
-                                            <Typography variant="body">
-                                                {(plannedNutrition.payload as { title?: string })?.title || "Planned nutrition"}
-                                            </Typography>
-                                            <Typography variant="label" color={colors.textDim}>
-                                                {describePlanSource(plannedNutrition)}
-                                                {(() => {
-                                                    const macros = (plannedNutrition.payload as { macros?: { calories?: number; protein?: number } })?.macros;
-                                                    return macros?.calories
-                                                        ? ` · ${macros.calories} kcal, ${macros.protein ?? 0}g protein`
-                                                        : "";
-                                                })()}
-                                            </Typography>
-                                        </>
-                                    ) : null}
-                                </DimensionValue>
-                            </View>
-                        </View>
-                    </Surface>
+                      What IS planned still shows where it is acted on: the
+                      Program tab, and the session cards further down.
+                    */}
 
                     {/*
                       MEALS ACTUALS. `totals` is a reduce over `meals`, so a
@@ -926,6 +883,11 @@ export function TraineeDetailScreen() {
                       Summary depth — where the plan and the day diverged —
                       rather than a set-by-set dump that buries it.
                     */}
+                    {status.workouts === "loaded" && workouts.length > 0 ? (
+                      <Typography variant="label" color={colors.textSecondary} style={{ marginStart: 4 }}>
+                        How it went
+                      </Typography>
+                    ) : null}
                     {status.workouts === "loaded"
                         ? workouts.map((workout, index) => {
                             const reviewPlan = resolveWorkoutReviewPlan(
@@ -975,6 +937,11 @@ export function TraineeDetailScreen() {
                       The session label appears only when there is more than
                       one, so a normal day is not cluttered by "Session 1 of 1".
                     */}
+                    {status.workouts === "loaded" && workouts.some((workout) => workout.checkIn) ? (
+                      <Typography variant="label" color={colors.textSecondary} style={{ marginStart: 4 }}>
+                        How it felt
+                      </Typography>
+                    ) : null}
                     {status.workouts === "loaded"
                         ? workouts.map((workout, index) => (
                             <SessionCheckInCard
@@ -1029,6 +996,10 @@ export function TraineeDetailScreen() {
                             photo={report?.hasPhoto
                                 ? { createdAt: report.lastActivityAt, date: selectedDate }
                                 : null}
+                            /* Only what the client chose to share. Passed
+                               separately from `hasPhoto` so a logged-but-private
+                               photo can never render as a shared one. */
+                            sharedPhotoUrl={report?.sharedPhotoUrl ?? null}
                             dayLabel={isToday ? "today" : dayLabel}
                         />
                     </DimensionValue>
@@ -1121,13 +1092,24 @@ export function TraineeDetailScreen() {
                                 onChangeText={setTaskDescription}
                                 multiline
                             />
-                            <TextInput
-                                placeholder="Due date (YYYY-MM-DD)"
-                                placeholderTextColor={colors.textDim}
-                                style={styles.input}
+                            <DateField
+                                label="Due date · optional"
                                 value={taskDueDate}
-                                onChangeText={setTaskDueDate}
+                                onChange={setTaskDueDate}
+                                clearable
+                                placeholder="No deadline"
                             />
+                            {/* Reads the date back, so a typo is caught before sending. */}
+                            {taskDueDate.trim() ? (
+                                <Typography
+                                    variant="label"
+                                    color={formatClientProgramDate(taskDueDate.trim()) ? colors.textDim : colors.danger}
+                                >
+                                    {formatClientProgramDate(taskDueDate.trim())
+                                        ? `Due ${formatClientProgramDate(taskDueDate.trim())}.`
+                                        : "Enter a real date in YYYY-MM-DD format, or leave it blank."}
+                                </Typography>
+                            ) : null}
                             <Pressable
                                 style={[styles.primaryButton, !taskTitle.trim() && styles.primaryButtonDisabled]}
                                 onPress={handleCreateTask}
@@ -1272,7 +1254,7 @@ const styles = StyleSheet.create({
 
     // reviewBar / reviewStatusBox / reviewButton* moved into ReviewStateBar,
     // which owns all four states and the single action each one implies.
-    plannedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+    /* `plannedRow` removed with the "Planned for this day" card. */
 
     errorBanner: {
         flexDirection: 'row',

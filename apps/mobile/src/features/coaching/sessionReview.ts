@@ -19,11 +19,20 @@ import type { WorkoutSet } from "../../types/domain";
  * prescriptions this module gains the second column and nothing else changes.
  */
 
+export type PlannedSet = {
+  targetReps?: number | null;
+  targetWeight?: number | null;
+  targetDurationSec?: number | null;
+  targetRpe?: number | null;
+};
+
 export type PlannedExercise = {
   name: string;
   targetSets?: number | null;
   targetReps?: string | null;
   restTime?: string | null;
+  /** The ask, set by set, for the detail view. Summary lines cannot carry it. */
+  plannedSets?: PlannedSet[];
 };
 
 export type LoggedExercise = {
@@ -31,8 +40,33 @@ export type LoggedExercise = {
   sets: WorkoutSet[];
 };
 
+/**
+ * One set, asked beside performed.
+ *
+ * A coach opening an exercise is asking "did the third set hold up?" — a
+ * question no aggregate can answer. `topWeight` and an average hide exactly the
+ * set that went wrong, which is the one worth seeing.
+ */
+export type SetComparisonRow = {
+  setNumber: number;
+  plannedReps: number | null;
+  plannedWeight: number | null;
+  plannedDurationSec: number | null;
+  plannedRpe: number | null;
+  loggedReps: number | null;
+  loggedWeight: number | null;
+  loggedDurationSec: number | null;
+  loggedRpe: number | null;
+  /** True when the set was prescribed but never completed. */
+  missed: boolean;
+  /** True when nothing planned this set — the client added it. */
+  extra: boolean;
+};
+
 export type ExerciseReviewRow = {
   name: string;
+  /** Set by set, for the exercise detail. Empty only when nothing was logged. */
+  sets: SetComparisonRow[];
   /** Null when nothing planned this exercise — the trainee added it. */
   plannedSets: number | null;
   plannedReps: string | null;
@@ -64,7 +98,11 @@ export type SessionReview = {
 };
 
 type ProgramReviewSet = {
+  type?: string | null;
   targetReps?: number | null;
+  targetWeight?: number | null;
+  targetDurationSec?: number | null;
+  targetRpe?: number | null;
 };
 
 type ProgramReviewExercise = {
@@ -97,14 +135,32 @@ export type WorkoutReviewPlan = {
   sourceStatus: "unlinked" | "exact" | "unavailable";
 };
 
+/**
+ * What the coach asked for, WITH ITS UNIT.
+ *
+ * This read `targetReps` and nothing else, so it had two failures. A timed set
+ * keeps its ask in `targetDurationSec`, so a plank showed no ask at all. And a
+ * bare number — "asked 28" — does not say whether it means reps, seconds or
+ * kilos, which is how a wrong value survives being looked at.
+ */
 const plannedRepsLabel = (sets: ProgramReviewSet[]): string | null => {
-  const reps = sets
-    .map((set) => set.targetReps)
-    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  const values = (list: (number | null | undefined)[]) =>
+    list.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  const join = (list: number[]) =>
+    list.every((value) => value === list[0]) ? String(list[0]) : list.join(" / ");
+
+  const durations = values(sets.map((set) => set.targetDurationSec));
+  if (durations.length > 0) return `${join(durations)}s`;
+
+  const reps = values(sets.map((set) => set.targetReps));
   if (reps.length === 0) return null;
-  return reps.every((value) => value === reps[0])
-    ? String(reps[0])
-    : reps.join(" / ");
+
+  const weights = values(sets.map((set) => set.targetWeight));
+  // The load is part of the ask, so a coach reads "8 reps × 60kg" rather than
+  // having to hold the weight in their head from another line.
+  return weights.length === sets.length
+    ? `${join(reps)} reps × ${join(weights)}kg`
+    : `${join(reps)} reps`;
 };
 
 const toReviewExercises = (exercises: ProgramReviewExercise[]): PlannedExercise[] =>
@@ -114,6 +170,12 @@ const toReviewExercises = (exercises: ProgramReviewExercise[]): PlannedExercise[
       name: exercise.name,
       targetSets: sets.length > 0 ? sets.length : null,
       targetReps: plannedRepsLabel(sets),
+      plannedSets: sets.map((set) => ({
+        targetReps: set.targetReps ?? null,
+        targetWeight: set.targetWeight ?? null,
+        targetDurationSec: set.targetDurationSec ?? null,
+        targetRpe: set.targetRpe ?? null,
+      })),
       restTime: typeof exercise.restTimeSec === "number" && exercise.restTimeSec > 0
         ? `${exercise.restTimeSec}s`
         : null,
@@ -217,8 +279,34 @@ export const buildSessionReview = (
     if (!match) unplanned.push(exercise.name);
 
     const { average, rated } = meanRpe(done);
+    /*
+     * Asked and performed, paired by position. Position is the only honest
+     * pairing available: a log carries no set id, so set 3 of the log answers
+     * set 3 of the plan and nothing else can be claimed.
+     */
+    const planned = match?.plannedSets ?? [];
+    const pairCount = Math.max(planned.length, done.length);
+    const setRows: SetComparisonRow[] = Array.from({ length: pairCount }, (_, index) => {
+      const ask = planned[index];
+      const got = done[index];
+      return {
+        setNumber: index + 1,
+        plannedReps: ask?.targetReps ?? null,
+        plannedWeight: ask?.targetWeight ?? null,
+        plannedDurationSec: ask?.targetDurationSec ?? null,
+        plannedRpe: ask?.targetRpe ?? null,
+        loggedReps: typeof got?.reps === "number" ? got.reps : null,
+        loggedWeight: typeof got?.weight === "number" ? got.weight : null,
+        loggedDurationSec: typeof got?.durationSec === "number" ? got.durationSec : null,
+        loggedRpe: got?.rpe ? Number(got.rpe) : null,
+        missed: Boolean(ask) && !got,
+        extra: !ask && Boolean(got),
+      };
+    });
+
     rows.push({
       name: exercise.name,
+      sets: setRows,
       plannedSets: typeof match?.targetSets === "number" ? match.targetSets : null,
       plannedReps: typeof match?.targetReps === "string" && match.targetReps ? match.targetReps : null,
       completedSets: done.length,

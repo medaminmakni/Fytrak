@@ -8,6 +8,8 @@ import {
   TextInput,
   View,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../theme/colors";
@@ -42,6 +44,11 @@ export function FoodSearchModal({
       transparent={true}
       onRequestClose={onClose}
     >
+      {/* The sheet lifts with the keyboard; without this it opens over the field. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
@@ -73,7 +80,7 @@ export function FoodSearchModal({
             )}
           </View>
 
-          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             {results.length === 0 ? (
               trimmedQuery.length >= 2 ? (
                 <View style={styles.emptyResults}>
@@ -132,6 +139,7 @@ export function FoodSearchModal({
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

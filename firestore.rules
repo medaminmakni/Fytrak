@@ -306,11 +306,25 @@ service cloud.firestore {
     //
     // The review fields are absent from this list, so deletion reconciliation
     // can never erase the record that a coach reviewed the day.
+    /*
+     * `sharedPhoto*` is the ONLY channel by which a coach can see a progress
+     * photo, and it is writable here by the OWNER ALONE.
+     *
+     * The photo documents themselves stay owner-only: they carry a permanent
+     * public CDN URL and Firestore cannot filter fields on read, so a coach
+     * must never be granted access to that collection. Instead the trainee
+     * copies one chosen URL onto the daily report, which coaches already read.
+     *
+     * That the coach branch (`assignedCoachCanReviewDailyActivity`) does not
+     * list these keys is the point: a coach can review a day but cannot put a
+     * photo on it, so "shared" always means the trainee shared it.
+     */
     function ownerCanUpdateDailyActivity(userId) {
       return isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "timezone", "hasActivity", "hasWorkout", "hasMeals", "hasWater",
-          "hasMetrics", "hasPhoto", "lastActivityAt", "updatedAt", "schemaVersion"
+          "hasMetrics", "hasPhoto", "lastActivityAt", "updatedAt", "schemaVersion",
+          "sharedPhotoUrl", "sharedPhotoId", "sharedPhotoAt"
         ])
         && request.resource.data.clientDateKey == resource.data.clientDateKey
         && request.resource.data.traineeId == userId

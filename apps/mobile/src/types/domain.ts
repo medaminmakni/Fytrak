@@ -187,13 +187,36 @@ export interface PrescribedWorkout {
   exercises: {
     name: string;
     type?: WorkoutSetType;
-    targetSets: number;
-    targetReps: string;
+    /**
+     * Per-set targets, the same shape a program session carries.
+     *
+     * A prescription used to say only "4 sets of 10-12", which cannot express
+     * 8×80 · 8×80 · 6×90 — a coach could not prescribe a top set here at all,
+     * and `targetReps` being a STRING meant nothing downstream could compare it
+     * to what was actually lifted.
+     *
+     * Optional because documents written before this exist. Readers must fall
+     * back to the legacy pair below; nothing is migrated in place.
+     */
+    suggestedSets?: ProgramSuggestedSetShape[];
+    /** @deprecated Legacy summary. Read via `prescriptionSets`, never directly. */
+    targetSets?: number;
+    /** @deprecated Legacy summary, free text such as "10-12". */
+    targetReps?: string;
     restTime?: string;
   }[];
   isCompleted: boolean;
   assignedAt: any;
 }
+
+/** Mirrors `ProgramSuggestedSet`, declared here to avoid a service import. */
+export type ProgramSuggestedSetShape = {
+  type: WorkoutSetType;
+  targetReps?: number;
+  targetWeight?: number;
+  targetDurationSec?: number;
+  targetRpe?: number;
+};
 
 export interface BodyMetric extends ClientDateMetadata {
   id: string;

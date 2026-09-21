@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, ActivityIndicator, Alert, Image } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
+import { TAB_BAR_CLEARANCE } from "../../navigation/FytrakTabBar";
 import { colors } from "../../theme/colors";
 import { spacing, radius } from "../../theme/tokens";
 import { Ionicons } from "@expo/vector-icons";
@@ -368,7 +369,9 @@ function MacroStat({ val, label }: any) {
 const styles = StyleSheet.create({
   shellContent: { paddingBottom: 0 },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
-  scroll: { paddingBottom: 120, gap: spacing.lg },
+  /* Was a hand-picked 120. Same intent, now tied to the bar's real height so
+     it tracks any change to the capsule instead of drifting out of date. */
+  scroll: { paddingBottom: TAB_BAR_CLEARANCE + spacing.lg, gap: spacing.lg },
   
   // Geometry now comes from <Surface>; only the layout the card needs remains.
   summaryCard: { gap: 24, marginTop: 10 },

@@ -16,10 +16,12 @@ const ATHLETE_FEMALE = require('../../../../assets/branding/raster/female.png');
 interface GenderStepProps {
   onNext: (gender: string) => void;
   onBack: () => void;
+  /** What was chosen last time, so stepping back does not blank the answer. */
+  initialGender?: 'male' | 'female' | null;
 }
 
-export function GenderStep({ onNext, onBack }: GenderStepProps) {
-  const [selected, setSelected] = useState<'male' | 'female' | null>(null);
+export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepProps) {
+  const [selected, setSelected] = useState<'male' | 'female' | null>(initialGender);
   const scaleMale = useRef(new Animated.Value(1)).current;
   const scaleFemale = useRef(new Animated.Value(1)).current;
 

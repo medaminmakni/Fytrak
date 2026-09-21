@@ -1,3 +1,5 @@
+import type { ProgramSuggestedSetShape } from "../types/domain";
+import { legacySummaryFor } from "../features/workouts/prescriptionSets";
 import { ToastService } from "../components/Toast";
 import { useState, useEffect } from "react";
 import { auth } from "../config/firebase";
@@ -16,8 +18,8 @@ import type { PlanRevisionContext } from "../navigation/types";
 export type PrescribedExerciseInput = {
     name: string;
     type: WorkoutSetType;
-    targetSets: number;
-    targetReps: string;
+    /** Per-set targets, the same shape a program session carries. */
+    suggestedSets: ProgramSuggestedSetShape[];
     restTime: string;
 };
 
@@ -46,7 +48,12 @@ export function useWorkoutPrescriptionBuilder(
     );
     const isAdjustment = Boolean(revision);
     const [exercises, setExercises] = useState<PrescribedExerciseInput[]>([
-        { name: "", type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" }
+        /*
+         * ONE EMPTY SET, NO NUMBERS. This defaulted to 4 × 10-12 with 60s rest,
+         * so a coach who never touched the fields still shipped a prescription
+         * they had not written — and it looked deliberate to the client.
+         */
+        { name: "", type: "WEIGHT_REPS", suggestedSets: [{ type: "WEIGHT_REPS" }], restTime: "" }
     ]);
     const [templates, setTemplates] = useState<CoachTemplate[]>([]);
     const [libModalVisible, setLibModalVisible] = useState(false);
@@ -64,6 +71,11 @@ export function useWorkoutPrescriptionBuilder(
         isSearching,
         filteredExercises,
         findExerciseInfo,
+        searchFailure,
+        retry: retryExerciseSearch,
+        loadMore: loadMoreExercises,
+        hasMore: hasMoreExercises,
+        isLoadingMore: isLoadingMoreExercises,
     } = useExerciseSearch({ includeEquipment: true });
 
     const filteredTemplates = templates.filter(t =>
@@ -88,13 +100,16 @@ export function useWorkoutPrescriptionBuilder(
     };
 
     const applyExerciseSelection = (exercise: ExerciseLibraryItem) => {
-        const targetReps = exercise.defaultType === "TIME" ? "60" : "10-12";
+        /*
+         * Choosing an exercise names it and nothing else. It used to also set
+         * 4 sets of 10-12 with 60s rest, which the coach then had to notice and
+         * correct — a default is a prescription they did not write.
+         */
         const next = {
             name: tEx(exercise.name),
             type: exercise.defaultType,
-            targetSets: 4,
-            targetReps: targetReps,
-            restTime: "60s",
+            suggestedSets: [{ type: exercise.defaultType }],
+            restTime: "",
         };
 
         if (activeExerciseIndex === null) {
@@ -112,9 +127,8 @@ export function useWorkoutPrescriptionBuilder(
         const next = {
             name: customName,
             type: "WEIGHT_REPS" as WorkoutSetType,
-            targetSets: 4,
-            targetReps: "10-12",
-            restTime: "60s",
+            suggestedSets: [{ type: "WEIGHT_REPS" as WorkoutSetType }],
+            restTime: "",
         };
 
         if (activeExerciseIndex === null) {
@@ -128,7 +142,7 @@ export function useWorkoutPrescriptionBuilder(
     };
 
     const addExercise = () => {
-        setExercises([...exercises, { name: "", type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" }]);
+        setExercises([...exercises, { name: "", type: "WEIGHT_REPS", suggestedSets: [{ type: "WEIGHT_REPS" }], restTime: "" }]);
     };
 
     const updateExercise = (index: number, field: string, value: any) => {
@@ -139,7 +153,7 @@ export function useWorkoutPrescriptionBuilder(
 
     const removeExercise = (index: number) => {
         const newEx = exercises.filter((_, i) => i !== index);
-        setExercises(newEx.length ? newEx : [{ name: "", type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" }]);
+        setExercises(newEx.length ? newEx : [{ name: "", type: "WEIGHT_REPS", suggestedSets: [{ type: "WEIGHT_REPS" }], restTime: "" }]);
     };
 
     const handleSave = async () => {
@@ -180,7 +194,12 @@ export function useWorkoutPrescriptionBuilder(
                 coachId: user.uid,
                 coachName: user.displayName || "Your Coach",
                 title: title.trim(),
-                exercises: exercises,
+                exercises: exercises.map((exercise) => ({
+                    ...exercise,
+                    // Older clients read targetSets/targetReps; new ones read
+                    // suggestedSets. Both are written so neither breaks.
+                    ...legacySummaryFor(exercise.suggestedSets ?? []),
+                })),
                 isCompleted: false
             };
 
@@ -261,6 +280,11 @@ export function useWorkoutPrescriptionBuilder(
         setSelectedExerciseInfo,
         isSearching,
         filteredExercises,
+        searchFailure,
+        retryExerciseSearch,
+        loadMoreExercises,
+        hasMoreExercises,
+        isLoadingMoreExercises,
         applyTemplate,
         findExerciseInfo,
         applyExerciseSelection,

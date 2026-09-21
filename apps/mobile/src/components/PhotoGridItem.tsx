@@ -39,6 +39,8 @@ interface PhotoGridItemProps {
   onView: (url: string) => void;
   onLongPress: (p: ProgressPhoto) => void;
   width: number;
+  /** True when this photo is the one the coach can see for its day. */
+  isShared?: boolean;
 }
 
 export const PhotoGridItem = memo(({
@@ -50,7 +52,8 @@ export const PhotoGridItem = memo(({
   onSelect,
   onView,
   onLongPress,
-  width
+  width,
+  isShared = false,
 }: PhotoGridItemProps) => {
   return (
     <Pressable
@@ -81,6 +84,20 @@ export const PhotoGridItem = memo(({
         </View>
       )}
 
+      {/*
+        Shared photos are marked, unshared ones are not.
+
+        Only the positive state gets a badge: an unmarked thumbnail reads as
+        private, which is the safe default to assume. Badging both would make
+        the grid noisy and the important state harder to spot.
+      */}
+      {isShared && !isSelectionMode && !isCompareMode && (
+        <View style={styles.sharedBadge}>
+          <Ionicons name="eye" size={12} color="#000" />
+          <Text style={styles.sharedBadgeText}>COACH</Text>
+        </View>
+      )}
+
       {!isSelectionMode && !isCompareMode && (
         <View style={styles.gridDateTag}>
           <Text style={styles.gridDateText}>
@@ -98,6 +115,9 @@ export const PhotoGridItem = memo(({
     prev.isCompareMode === next.isCompareMode &&
     prev.isCompareSelected === next.isCompareSelected &&
     prev.photo.url === next.photo.url &&
+    // Without this the badge never appears: the comparator would report the
+    // item unchanged and memo would keep the stale render.
+    prev.isShared === next.isShared &&
     prev.width === next.width;
 });
 
@@ -151,9 +171,23 @@ const styles = StyleSheet.create({
     paddingVertical: 4, 
     borderRadius: 6 
   },
-  badgeText: { 
-    color: '#000', 
-    fontSize: 11, 
-    fontWeight: '900' 
+  badgeText: {
+    color: '#000',
+    fontSize: 11,
+    fontWeight: '900'
   },
+  /* Top-start, so it cannot collide with the COMPARE badge at top-end. */
+  sharedBadge: {
+    position: "absolute",
+    top: 6,
+    start: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  sharedBadgeText: { color: "#000", fontSize: 9, fontWeight: "900", letterSpacing: 0.3 },
 });

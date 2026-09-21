@@ -1,3 +1,4 @@
+import { parseBirthday } from "../../../features/onboarding/birthday";
 import React, { useState, useRef } from 'react';
 import { View, StyleSheet, Animated, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,13 +15,17 @@ const INDICATOR_TOP = (PICKER_HEIGHT - ITEM_HEIGHT) / 2;
 interface BirthdayStepProps {
   onNext: (date: string) => void;
   onBack: () => void;
+  /** The stored `YYYY-MM-DD`, so stepping back keeps the date already chosen. */
+  initialBirthday?: string | null;
 }
 
-export function BirthdayStep({ onNext, onBack }: BirthdayStepProps) {
+export function BirthdayStep({ onNext, onBack, initialBirthday }: BirthdayStepProps) {
   const currentYear = new Date().getFullYear();
-  const [day, setDay] = useState(1);
-  const [month, setMonth] = useState(1);
-  const [year, setYear] = useState(2000);
+  // Unreadable input falls back rather than applying a half-parsed date.
+  const restored = parseBirthday(initialBirthday);
+  const [day, setDay] = useState(restored?.day ?? 1);
+  const [month, setMonth] = useState(restored?.month ?? 1);
+  const [year, setYear] = useState(restored?.year ?? 2000);
 
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const daysInMonth = (m: number, y: number) => new Date(y, m, 0).getDate();

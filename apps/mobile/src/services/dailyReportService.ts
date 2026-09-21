@@ -51,6 +51,9 @@ export type DailyReport = {
   hasWater: boolean;
   hasMetrics: boolean;
   hasPhoto: boolean;
+  /** The one photo the trainee chose to show, or null. Never implied by `hasPhoto`. */
+  sharedPhotoUrl?: string | null;
+  sharedPhotoAt?: unknown;
   firstActivityAt?: unknown;
   lastActivityAt?: unknown;
   reviewStatus: DailyReportReviewStatus;
@@ -183,6 +186,18 @@ export const subscribeToDailyReport = (
         hasWater: data.hasWater === true,
         hasMetrics: data.hasMetrics === true,
         hasPhoto: data.hasPhoto === true,
+        /*
+         * Present ONLY when the trainee chose to share that day's photo.
+         *
+         * `hasPhoto` says a photo exists; this says one was shared. They are
+         * different facts and a coach must be able to tell them apart —
+         * treating a logged photo as a shared one would show an image the
+         * client never agreed to show.
+         */
+        sharedPhotoUrl: typeof data.sharedPhotoUrl === "string" && data.sharedPhotoUrl
+          ? data.sharedPhotoUrl
+          : null,
+        sharedPhotoAt: data.sharedPhotoAt ?? null,
         firstActivityAt: data.firstActivityAt ?? null,
         lastActivityAt: data.lastActivityAt ?? null,
         reviewStatus: deriveReviewStatus(resolvedDateKey, timezone, data.reviewedAt, data.lastActivityAt),
@@ -252,6 +267,56 @@ export const subscribeToDailyReportRange = (
     },
     (error) => {
       console.error("[DailyReportService] Range subscription failed:", error);
+      onError?.(error);
+    },
+  );
+};
+
+/**
+ * Which photo, if any, the trainee has shared for each day in a range.
+ *
+ * Needed because "shared" lives on the daily report while the photos live in
+ * their own collection — deliberately, so that the private archive and the
+ * one chosen image stay separately permissioned. The grid has to read both to
+ * show which thumbnail is the shared one.
+ *
+ * Returns a `dateKey -> photoId` map. Days with nothing shared are absent
+ * rather than present-and-null, so a caller cannot mistake "not shared" for
+ * "shared something I could not resolve".
+ */
+export const subscribeToSharedPhotoIds = (
+  traineeId: string,
+  startDateKey: string,
+  endDateKey: string,
+  callback: (sharedByDateKey: Record<string, string>) => void,
+  onError?: (error: Error) => void,
+  maxDays = 62,
+) => {
+  if (!traineeId || !startDateKey || !endDateKey) {
+    callback({});
+    return () => {};
+  }
+
+  const rangeQuery = query(
+    collection(db, usersCollection, traineeId, "dailyReports"),
+    orderBy(documentId()),
+    startAt(startDateKey),
+    endAt(endDateKey),
+    limit(maxDays),
+  );
+
+  return onSnapshot(
+    rangeQuery,
+    (snapshot) => {
+      const shared: Record<string, string> = {};
+      snapshot.docs.forEach((docSnapshot) => {
+        const photoId = docSnapshot.data()?.sharedPhotoId;
+        if (typeof photoId === "string" && photoId) shared[docSnapshot.id] = photoId;
+      });
+      callback(shared);
+    },
+    (error) => {
+      console.error("[DailyReportService] Shared photo subscription failed:", error);
       onError?.(error);
     },
   );

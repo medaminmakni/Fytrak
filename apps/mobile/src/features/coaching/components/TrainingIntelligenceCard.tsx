@@ -36,10 +36,10 @@ export function TrainingIntelligenceCard({
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <View style={[styles.iconBox, { backgroundColor: 'rgba(248, 113, 113, 0.1)' }]}>
-          <Ionicons name="barbell" size={14} color={colors.danger} />
+        <View style={[styles.iconBox, { backgroundColor: colors.primaryMuted }]}>
+          <Ionicons name="barbell" size={14} color={colors.primary} />
         </View>
-        <Typography variant="label" color={colors.danger} style={styles.title}>TRAINING ACTIVITY</Typography>
+        <Typography variant="label" color={colors.textSecondary} style={styles.title}>Training</Typography>
         {status === "loaded" && workouts.length > 1 && (
           <Typography variant="label" color={colors.textDim} style={styles.countBadge}>
             {workouts.length} SESSIONS
