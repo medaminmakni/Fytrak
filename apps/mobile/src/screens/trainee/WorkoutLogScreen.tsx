@@ -16,6 +16,7 @@ import {
   type ProfileLevel
 } from "../../services/userSession";
 import { ExerciseLibraryItem, t as tEx } from "../../constants/exercises";
+import { useTranslation } from "react-i18next";
 import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 
 // Shared Components
@@ -63,6 +64,7 @@ import {
 type ExerciseLog = ActiveWorkoutExerciseDraft;
 
 export function WorkoutLogScreen() {
+  const { t } = useTranslation();
   const workouts = useWorkouts();
   const prescribed = usePrescribedWorkouts();
   const { profile } = useUserProfile();
@@ -134,7 +136,7 @@ export function WorkoutLogScreen() {
   }, [activeExerciseIndex]);
 
   const addCustomExercise = useCallback((name: string) => {
-    const customName = name.trim() || "Custom Exercise";
+    const customName = name.trim() || t("workout.customExercise");
     applyExerciseSelection({
       name: customName,
       type: "WEIGHT_REPS",
@@ -160,7 +162,7 @@ export function WorkoutLogScreen() {
     });
     setSelectedExerciseInfo(null);
     setExerciseSearchQuery("");
-    ToastService.success("Added", `${tEx(exercise.name)} is ready to log.`);
+    ToastService.success(t("workout.toast.addedTitle"), t("workout.toast.addedMessage", { name: tEx(exercise.name) }));
   }, [applyExerciseSelection]);
 
 
@@ -200,10 +202,10 @@ export function WorkoutLogScreen() {
         if (totalSetsCompleted === 0 || isCheckingIn || showIntake) return;
         e.preventDefault();
         ToastService.confirm({
-          title: "Discard this workout?",
-          message: "Your active log will be lost.",
-          confirmLabel: "Discard",
-          cancelLabel: "Keep logging",
+          title: t("workout.toast.discardTitle"),
+          message: t("workout.toast.discardMessage"),
+          confirmLabel: t("workout.toast.discard"),
+          cancelLabel: t("workout.toast.keepLogging"),
           destructive: true,
           onConfirm: () => {
             const userId = auth.currentUser?.uid;
@@ -242,14 +244,14 @@ export function WorkoutLogScreen() {
       return;
     }
     ToastService.confirm({
-      title: "Replace your current workout?",
-      message: `Starting "${title}" discards the sets you have logged so far.`,
-      confirmLabel: "Replace",
-      cancelLabel: "Keep logging",
+      title: t("workout.toast.replaceTitle"),
+      message: t("workout.toast.replaceMessage", { title }),
+      confirmLabel: t("workout.toast.replace"),
+      cancelLabel: t("workout.toast.keepLogging"),
       destructive: true,
       onConfirm: open,
     });
-  }, []);
+  }, [t]);
 
   // AUTO-LOAD PRESCRIPTION
   useEffect(() => {
@@ -276,7 +278,7 @@ export function WorkoutLogScreen() {
      */
     if (!programId || !scheduledDateKey) {
       navigation.setParams({ programSession: undefined, programId: undefined, programScheduledDateKey: undefined });
-      ToastService.error("Could not open the session", "Its program details are missing. Open it from Today.");
+      ToastService.error(t("workout.toast.sessionMissingTitle"), t("workout.toast.sessionMissingMessage"));
       return;
     }
     navigation.setParams({ programSession: undefined, programId: undefined, programScheduledDateKey: undefined });
@@ -289,7 +291,7 @@ export function WorkoutLogScreen() {
       return;
     }
     replaceWorkoutAfterConfirm(
-      programSession.title?.trim() || "this session",
+      programSession.title?.trim() || t("workout.thisSession"),
       () => initFromProgramSession(programSession, programId, scheduledDateKey),
     );
   }, [initFromProgramSession, replaceWorkoutAfterConfirm, navigation, route.params?.programSession, route.params?.programId, route.params?.programScheduledDateKey]);
@@ -308,7 +310,7 @@ export function WorkoutLogScreen() {
      */
     const validation = validateCheckInDraft(checkInDraft);
     if (!validation.ok) {
-      ToastService.error("Almost there", validation.message);
+      ToastService.error(t("workout.toast.almostThere"), t("checkIn.painNoteRequired"));
       return;
     }
     // `undefined` when the client answered nothing at all.
@@ -330,7 +332,7 @@ export function WorkoutLogScreen() {
         savedWorkoutIdRef.current = await saveWorkoutLog(
           user.uid,
           {
-            name: workoutName.trim() || "Today's Session",
+            name: workoutName.trim() || t("workout.defaultName"),
             exercises: completedExercises,
             duration,
             totalVolume,
@@ -358,10 +360,13 @@ export function WorkoutLogScreen() {
       setIsCheckingIn(false);
       setExercises([]); // Clear local state so beforeRemove discard alert is bypassed
       ToastService.success(
-        personalRecords.length > 0 ? "New PR!" : "Workout Complete!",
+        personalRecords.length > 0 ? t("workout.toast.newPr") : t("workout.toast.complete"),
         personalRecords.length > 0
-          ? `${personalRecords[0].exerciseName}: ${personalRecords[0].estimatedOneRepMax}kg estimated 1RM`
-          : "Excellent work today."
+          ? t("workout.toast.prMessage", {
+              exercise: personalRecords[0].exerciseName,
+              kg: personalRecords[0].estimatedOneRepMax,
+            })
+          : t("workout.toast.completeMessage")
       );
       savedWorkoutIdRef.current = null;
       setIsSubmittingWorkout(false);
@@ -394,10 +399,10 @@ export function WorkoutLogScreen() {
       isCompletingWorkoutRef.current = false;
       setIsSubmittingWorkout(false);
       ToastService.error(
-        "Error",
+        t("workout.toast.errorTitle"),
         savedWorkoutIdRef.current
-          ? "Your workout was saved, but finishing touches failed. Tap Submit again to retry."
-          : "Could not save log. Your workout draft is still saved."
+          ? t("workout.toast.savedButFinishFailed")
+          : t("workout.toast.saveFailed")
       );
     }
   };
@@ -409,7 +414,7 @@ export function WorkoutLogScreen() {
   if (showIntake) {
     return (
       <ScreenShell
-            keyboardAvoiding={false} title="Workout" subtitle="Onboarding details" contentStyle={styles.shellContent}>
+            keyboardAvoiding={false} title={t("workout.screenTitle")} subtitle={t("workout.onboardingDetails")} contentStyle={styles.shellContent}>
         <WorkoutIntakeView onComplete={() => setShowIntake(false)} />
       </ScreenShell>
     );
@@ -417,7 +422,7 @@ export function WorkoutLogScreen() {
 
   if (isCheckingIn) {
     return (
-      <ScreenShell title="Check-in" subtitle="Feedback" contentStyle={styles.shellContent}>
+      <ScreenShell title={t("workout.checkInTitle")} subtitle={t("workout.feedback")} contentStyle={styles.shellContent}>
         <WorkoutCheckInView
           workoutName={workoutName}
           totalSetsCompleted={totalSetsCompleted}
@@ -435,7 +440,7 @@ export function WorkoutLogScreen() {
   }
 
   return (
-    <ScreenShell title="Workout" subtitle="Track progress" contentStyle={styles.shellContent}>
+    <ScreenShell title={t("workout.screenTitle")} subtitle={t("workout.trackProgress")} contentStyle={styles.shellContent}>
       {/* No KeyboardAvoidingView here: ScreenShell already provides one, and
           nesting them made Android compensate twice. */}
       <>
@@ -451,7 +456,7 @@ export function WorkoutLogScreen() {
             <Pressable style={styles.prescribedBanner} onPress={() => initFromPrescribed(visiblePrescription)}>
               <Ionicons name="flash" size={18} color="#000" />
               <Text style={styles.bannerText}>
-                {todayPrescription.sourceType === "daily" ? "LOAD TODAY'S PLAN" : "LOAD UNSCHEDULED PLAN"}: {visiblePrescription.title}
+                {todayPrescription.sourceType === "daily" ? t("workout.loadTodaysPlan") : t("workout.loadUnscheduledPlan")}: {visiblePrescription.title}
               </Text>
             </Pressable>
           )}
@@ -459,23 +464,23 @@ export function WorkoutLogScreen() {
           <View style={styles.sessionFocusCard}>
             <View style={styles.sessionFocusHeader}>
               <View style={{ flex: 1 }}>
-                <Typography variant="label" color={colors.primary}>ACTIVE SESSION</Typography>
+                <Typography variant="label" color={colors.primary}>{t("workout.activeSession")}</Typography>
                 <TextInput
                   style={styles.workoutNameInput}
                   value={workoutName}
                   onChangeText={setWorkoutName}
-                  placeholder="Workout Name"
+                  placeholder={t("workout.namePlaceholder")}
                   placeholderTextColor={colors.textDim}
                 />
               </View>
               <View style={styles.autosavePill}>
                 <Ionicons name="cloud-done-outline" size={14} color={colors.success} />
-                <Text style={styles.autosaveText}>Saved</Text>
+                <Text style={styles.autosaveText}>{t("workout.saved")}</Text>
               </View>
             </View>
             <View style={styles.liveStatsRow}>
               <View style={styles.liveStatBox}>
-                <Typography variant="label" color={colors.textMuted}>SETS</Typography>
+                <Typography variant="label" color={colors.textMuted}>{t("workout.statSets")}</Typography>
                 {/*
                   numberOfLines={1} on all three.
 
@@ -495,12 +500,12 @@ export function WorkoutLogScreen() {
                   the number to "300" did not help, it still truncated to
                   "30…". A unit is constant; it belongs with the constant text.
                 */}
-                <Typography variant="label" color={colors.textMuted}>VOL (KG)</Typography>
+                <Typography variant="label" color={colors.textMuted}>{t("workout.statVolumeKg")}</Typography>
                 {/* Compact above 1000: "4.5k". */}
                 <Typography variant="metric" numberOfLines={1}>{formatVolume(totalVolume)}</Typography>
               </View>
               <View style={styles.liveStatBox}>
-                <Typography variant="label" color={colors.textMuted}>REST</Typography>
+                <Typography variant="label" color={colors.textMuted}>{t("workout.statRest")}</Typography>
                 <Typography variant="metric" numberOfLines={1} style={styles.restMetric}>
                   {timerActive && restTimeLeft > 0 ? `${Math.floor(restTimeLeft / 60)}:${String(restTimeLeft % 60).padStart(2, "0")}` : "--"}
                 </Typography>
@@ -509,7 +514,7 @@ export function WorkoutLogScreen() {
             {totalSetsCompleted > 0 ? (
               <Pressable style={styles.undoLastSetBtn} onPress={undoLastCompletedSet}>
                 <Ionicons name="arrow-undo" size={16} color={colors.textMuted} />
-                <Text style={styles.undoLastSetText}>Undo last completed set</Text>
+                <Text style={styles.undoLastSetText}>{t("workout.undoLastSet")}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -517,8 +522,8 @@ export function WorkoutLogScreen() {
           {exercises.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="barbell-outline" size={48} color="#333" />
-              <Typography variant="h2" color={colors.textMuted}>Time to train</Typography>
-              <Typography variant="bodySmall" color={colors.textFaint}>Add your first exercise to start tracking.</Typography>
+              <Typography variant="h2" color={colors.textMuted}>{t("workout.emptyTitle")}</Typography>
+              <Typography variant="bodySmall" color={colors.textFaint}>{t("workout.emptyHint")}</Typography>
             </View>
           ) : (
             exercises.map((ex, exIdx) => {
@@ -526,9 +531,9 @@ export function WorkoutLogScreen() {
               const previousSummary = previousPerformance?.sets
                 .slice(0, 3)
                 .map((set) => {
-                  if (set.type === "TIME") return `${set.durationSec || 0}s`;
-                  if (set.type === "BODYWEIGHT" || set.type === "REPS_ONLY") return `${set.reps || 0} reps`;
-                  return `${set.weight || 0}kg x ${set.reps || 0}`;
+                  if (set.type === "TIME") return t("workout.prevSeconds", { value: set.durationSec || 0 });
+                  if (set.type === "BODYWEIGHT" || set.type === "REPS_ONLY") return t("workout.prevReps", { value: set.reps || 0 });
+                  return t("workout.prevWeightReps", { weight: set.weight || 0, reps: set.reps || 0 });
                 })
                 .join("  |  ");
 
@@ -569,7 +574,7 @@ export function WorkoutLogScreen() {
             }}
           >
             <Ionicons name="add-circle" size={22} color={colors.primary} />
-            <Text style={styles.addExText}>ADD EXERCISE</Text>
+            <Text style={styles.addExText}>{t("workout.addExercise")}</Text>
           </Pressable>
           {/*
             FINISH now scrolls with the content instead of floating over it.
@@ -585,13 +590,13 @@ export function WorkoutLogScreen() {
             style={styles.dockFinishBtn}
             onPress={() => {
               if (totalSetsCompleted === 0) {
-                ToastService.error("Empty Workout", "Please complete at least one set before checking in.");
+                ToastService.error(t("workout.toast.emptyWorkoutTitle"), t("workout.toast.emptyWorkoutMessage"));
                 return;
               }
               setIsCheckingIn(true);
             }}
           >
-            <Text style={styles.finishBtnText}>FINISH</Text>
+            <Text style={styles.finishBtnText}>{t("workout.finish")}</Text>
             <Ionicons name="checkbox" size={20} color={colors.primaryText} />
           </Pressable>
         </ScrollView>
@@ -635,7 +640,7 @@ export function WorkoutLogScreen() {
         exercise={selectedExerciseInfo}
         isVisible={!!selectedExerciseInfo}
         onClose={() => setSelectedExerciseInfo(null)}
-        primaryActionLabel="Add to workout"
+        primaryActionLabel={t("workout.addToWorkout")}
         onPrimaryAction={addLibraryExerciseToWorkout}
       />
     </ScreenShell>

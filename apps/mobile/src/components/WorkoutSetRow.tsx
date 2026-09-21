@@ -10,6 +10,7 @@ import {
   type TextStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../theme/colors";
 import { radius, spacing, typography } from "../theme/tokens";
 import { ToastService } from "./Toast";
@@ -116,6 +117,8 @@ function SetInput({ style, placeholder, value, ...props }: TextInputProps & { st
 export function WorkoutSetRow({
   set, sIdx, type, isActive = false, mode = "log", onUpdateSet, onToggleSet,
 }: WorkoutSetRowProps) {
+  const { t } = useTranslation();
+  const n = sIdx + 1;
   const prescribing = mode === "prescribe";
   /* A prescription has no completed state, so nothing here ever locks. */
   const locked = !prescribing && Boolean(set.isCompleted);
@@ -123,15 +126,15 @@ export function WorkoutSetRow({
     // Unchanged. These are the only fields that gate completion.
     if (!set.isCompleted) {
       if (type === "WEIGHT_REPS" && (!set.reps || !set.weight)) {
-        ToastService.info("Missing Data", "Please enter weight and reps.");
+        ToastService.info(t("workout.toast.missingDataTitle"), t("workout.toast.needWeightReps"));
         return;
       }
       if (type === "TIME" && !set.durationSec) {
-        ToastService.info("Missing Data", "Please enter a duration.");
+        ToastService.info(t("workout.toast.missingDataTitle"), t("workout.toast.needDuration"));
         return;
       }
       if ((type === "BODYWEIGHT" || type === "REPS_ONLY") && !set.reps) {
-        ToastService.info("Missing Data", "Please enter reps.");
+        ToastService.info(t("workout.toast.missingDataTitle"), t("workout.toast.needReps"));
         return;
       }
     }
@@ -164,7 +167,7 @@ export function WorkoutSetRow({
           placeholder="—"
           onChangeText={(v) => onUpdateSet("durationSec", Number(v))}
           editable={!locked}
-          accessibilityLabel={`Set ${sIdx + 1} duration in seconds`}
+          accessibilityLabel={t("exerciseCard.setDurationA11y", { n })}
         />
       ) : type === "BODYWEIGHT" || type === "REPS_ONLY" ? (
         <SetInput
@@ -174,7 +177,7 @@ export function WorkoutSetRow({
           placeholder="—"
           onChangeText={(v) => onUpdateSet("reps", Number(v))}
           editable={!locked}
-          accessibilityLabel={`Set ${sIdx + 1} reps`}
+          accessibilityLabel={t("exerciseCard.setRepsA11y", { n })}
         />
       ) : (
         <>
@@ -185,7 +188,7 @@ export function WorkoutSetRow({
             placeholder="—"
             onChangeText={(v) => onUpdateSet("weight", Number(v))}
             editable={!locked}
-            accessibilityLabel={`Set ${sIdx + 1} weight`}
+            accessibilityLabel={t("exerciseCard.setWeightA11y", { n })}
           />
           <SetInput
             style={styles.setInput}
@@ -194,7 +197,7 @@ export function WorkoutSetRow({
             placeholder="—"
             onChangeText={(v) => onUpdateSet("reps", Number(v))}
             editable={!locked}
-            accessibilityLabel={`Set ${sIdx + 1} reps`}
+            accessibilityLabel={t("exerciseCard.setRepsA11y", { n })}
           />
         </>
       )}
@@ -208,14 +211,14 @@ export function WorkoutSetRow({
         onChangeText={handleRpe}
         editable={!locked}
         accessibilityLabel={prescribing
-          ? `Set ${sIdx + 1} target rate of perceived exertion, 1 to 10, optional`
-          : `Set ${sIdx + 1} rate of perceived exertion, 1 to 10, optional`}
+          ? t("exerciseCard.setTargetRpeA11y", { n })
+          : t("exerciseCard.setRpeA11y", { n })}
       />
 
       {prescribing ? null : (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={set.isCompleted ? `Mark set ${sIdx + 1} incomplete` : `Complete set ${sIdx + 1}`}
+        accessibilityLabel={set.isCompleted ? t("exerciseCard.uncompleteSetA11y", { n }) : t("exerciseCard.completeSetA11y", { n })}
         accessibilityState={{ checked: set.isCompleted }}
         hitSlop={8}
         style={styles.checkBtn}

@@ -1,4 +1,5 @@
 import { programStrings } from "./programStrings";
+import { workoutStrings } from "./workoutStrings";
 
 export const resources = {
   en: {
@@ -38,6 +39,7 @@ export const resources = {
       exerciseGuide: "Exercise Guide",
       noInstructions: "No instructions provided yet.",
       ...programStrings.en,
+      ...workoutStrings.en,
     },
   },
   fr: {
@@ -73,6 +75,7 @@ export const resources = {
       exerciseGuide: "Guide d'exercice",
       noInstructions: "Aucune instruction disponible.",
       ...programStrings.fr,
+      ...workoutStrings.fr,
     },
   },
   ar: {
@@ -108,6 +111,7 @@ export const resources = {
       exerciseGuide: "دليل التمرين",
       noInstructions: "لا توجد تعليمات بعد.",
       ...programStrings.ar,
+      ...workoutStrings.ar,
     },
   },
 } as const;

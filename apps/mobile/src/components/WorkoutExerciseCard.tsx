@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import React from "react";
 import { I18nManager, View, Text, Pressable, TextInput, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../theme/colors";
 import { typography } from "../theme/tokens";
 import { ToastService } from "./Toast";
@@ -58,6 +59,7 @@ export function WorkoutExerciseCard({
   setTypes,
   headerExtra,
 }: WorkoutExerciseCardProps) {
+  const { t } = useTranslation();
   const prescribing = mode === "prescribe";
   const types = setTypes ?? (["WEIGHT_REPS", "TIME", "BODYWEIGHT"] as WorkoutSetType[]);
   /*
@@ -81,7 +83,7 @@ export function WorkoutExerciseCard({
             style={[styles.exerciseNameInput, !ex.name && styles.exerciseNameEmpty]}
             onPress={onSearchExercise}
             accessibilityRole="button"
-            accessibilityLabel={ex.name ? `${ex.name}. Change exercise.` : "Choose an exercise"}
+            accessibilityLabel={ex.name ? t("exerciseCard.changeA11y", { name: ex.name }) : t("exerciseCard.choose")}
           >
             {ex.name ? (
               <Text style={[styles.exerciseNameText, { color: colors.primary }]} numberOfLines={2}>
@@ -95,7 +97,7 @@ export function WorkoutExerciseCard({
                   lines inside a box already sharing its row with two icons.
                 */}
                 <Text style={styles.exerciseNamePrompt} numberOfLines={1}>
-                  Choose an exercise
+                  {t("exerciseCard.choose")}
                 </Text>
               </>
             )}
@@ -103,19 +105,19 @@ export function WorkoutExerciseCard({
           <View style={styles.exerciseActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Open details for ${ex.name || "exercise"}`}
+              accessibilityLabel={t("exerciseCard.detailsA11y", { name: ex.name || t("exerciseCard.exercise") })}
               hitSlop={8}
               style={styles.infoIconBtn}
               onPress={() => {
                 if (ex.name) onOpenDetails();
-                else ToastService.info("Not Found", "No detailed instructions available for this exercise.");
+                else ToastService.info(t("workout.toast.notFoundTitle"), t("workout.toast.noInstructions"));
               }}
             >
               <Ionicons name={hasVideoUrl ? "videocam" : "information-circle-outline"} size={22} color={colors.primary} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Remove ${ex.name || "exercise"}`}
+              accessibilityLabel={t("exerciseCard.removeA11y", { name: ex.name || t("exerciseCard.exercise") })}
               hitSlop={8}
               style={styles.removeExerciseBtn}
               onPress={onRemove}
@@ -125,13 +127,15 @@ export function WorkoutExerciseCard({
           </View>
         </View>
         <View style={styles.typeSelectorRow}>
-          {types.map((t) => (
+          {types.map((setType) => (
             <Pressable
-              key={t}
-              style={[styles.typePill, selectedType === t && styles.typePillActive]}
-              onPress={() => onUpdateType(t)}
+              key={setType}
+              style={[styles.typePill, selectedType === setType && styles.typePillActive]}
+              onPress={() => onUpdateType(setType)}
             >
-              <Text style={[styles.typePillText, selectedType === t && styles.typePillTextActive]}>{t.replace("_", " ")}</Text>
+              <Text style={[styles.typePillText, selectedType === setType && styles.typePillTextActive]}>
+                {t(`exerciseCard.type.${setType}`)}
+              </Text>
             </Pressable>
           ))}
         </View>
@@ -144,27 +148,27 @@ export function WorkoutExerciseCard({
             <Ionicons name="time-outline" size={16} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.previousValuesLabel}>LAST SESSION</Text>
+            <Text style={styles.previousValuesLabel}>{t("exerciseCard.lastSession")}</Text>
             <Text style={styles.previousValuesText} numberOfLines={1}>
               {previousSummary}
             </Text>
           </View>
           <View style={styles.previousValuesAction}>
-            <Text style={styles.previousValuesActionText}>USE</Text>
+            <Text style={styles.previousValuesActionText}>{t("exerciseCard.use")}</Text>
           </View>
         </Pressable>
       ) : null}
 
       <View style={styles.tableHeader}>
-        <Text style={[styles.columnLabel, styles.columnLabelStart, { flex: 0.5 }]}>SET</Text>
+        <Text style={[styles.columnLabel, styles.columnLabelStart, { flex: 0.5 }]}>{t("exerciseCard.colSet")}</Text>
         {ex.type === "TIME" ? (
-          <Text style={styles.columnLabel}>SECONDS</Text>
+          <Text style={styles.columnLabel}>{t("exerciseCard.colSeconds")}</Text>
         ) : ex.type === "BODYWEIGHT" || ex.type === "REPS_ONLY" ? (
-          <Text style={styles.columnLabel}>REPS</Text>
+          <Text style={styles.columnLabel}>{t("exerciseCard.colReps")}</Text>
         ) : (
           <>
-            <Text style={styles.columnLabel}>KG</Text>
-            <Text style={styles.columnLabel}>REPS</Text>
+            <Text style={styles.columnLabel}>{t("exerciseCard.colKg")}</Text>
+            <Text style={styles.columnLabel}>{t("exerciseCard.colReps")}</Text>
           </>
         )}
         {/*
@@ -172,7 +176,7 @@ export function WorkoutExerciseCard({
           and nothing ever wrote it — it is what later tells a coach the load
           was wrong, and without it a session review can only compare weights.
         */}
-        <Text style={styles.columnLabel}>RPE</Text>
+        <Text style={styles.columnLabel}>{t("exerciseCard.colRpe")}</Text>
         {prescribing ? null : <Text style={{ flex: 0.5 }} />}
       </View>
 
@@ -195,7 +199,7 @@ export function WorkoutExerciseCard({
 
       <Pressable style={styles.addSetBtn} onPress={onDuplicateSet}>
         <Ionicons name="copy-outline" size={18} color={colors.primary} />
-        <Text style={styles.addSetText}>{prescribing ? "ADD SET · COPIES THE LAST ONE" : "DUPLICATE SET"}</Text>
+        <Text style={styles.addSetText}>{prescribing ? t("exerciseCard.addSetPrescribe") : t("exerciseCard.duplicateSet")}</Text>
       </Pressable>
     </View>
   );

@@ -11,6 +11,7 @@ import {
   Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../../../theme/colors";
 import { Typography } from "../../../components/Typography";
 import { t as tEx, type ExerciseLibraryItem } from "../../../constants/exercises";
@@ -83,7 +84,13 @@ export function ExerciseSearchModal({
     resultCount: results.length,
     failure: searchFailure,
   });
-  const failureText = searchFailureMessage(searchFailure, results.length);
+  const { t } = useTranslation();
+  // Same rule as `searchFailureMessage`, in the reader's language.
+  const failureText = searchFailureMessage(searchFailure, results.length) === null
+    ? null
+    : searchFailure === "all" || results.length === 0
+      ? t("exerciseSearch.failedAll")
+      : t("exerciseSearch.failedPartial");
   // Grouped by muscle group. There is no "Recent" row: no such data exists, and
   // a heading claiming recency over library rows would be an invented fact.
   const groups = groupByMuscleGroup(results);
@@ -93,7 +100,7 @@ export function ExerciseSearchModal({
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
             <Typography variant="h2" style={styles.modalTitle}>
-              Add Exercise
+              {t("exerciseSearch.title")}
             </Typography>
             <Pressable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#fff" />
@@ -102,7 +109,7 @@ export function ExerciseSearchModal({
 
           <TextInput
             style={[styles.input, { marginTop: 20, marginBottom: 10 }]}
-            placeholder="Search 800+ exercises..."
+            placeholder={t("exerciseSearch.placeholder")}
             placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={onQueryChange}
@@ -133,33 +140,35 @@ export function ExerciseSearchModal({
               <View style={styles.emptyResults}>
                 <Ionicons name="cloud-offline-outline" size={28} color={colors.danger} />
                 <Typography variant="label" color={colors.textSecondary} style={styles.centeredText}>
-                  {failureText ?? "Couldn't load exercises."}
+                  {failureText ?? t("exerciseSearch.failedAll")}
                 </Typography>
                 <Pressable
                   style={[styles.loadBtn, { marginTop: 12, backgroundColor: colors.surface }]}
                   onPress={onRetry}
                   accessibilityRole="button"
-                  accessibilityLabel="Try loading exercises again"
+                  accessibilityLabel={t("exerciseSearch.retryA11y")}
                 >
                   <Ionicons name="refresh" size={18} color={colors.primary} />
-                  <Text style={styles.loadBtnText}>TRY AGAIN</Text>
+                  <Text style={styles.loadBtnText}>{t("exerciseSearch.tryAgain")}</Text>
                 </Pressable>
               </View>
             ) : status === "empty" ? (
               <View style={styles.emptyResults}>
                 <Typography variant="label" color={colors.textDim} style={styles.centeredText}>
-                  {trimmedQuery ? `Nothing matches "${trimmedQuery}"` : "No matches found"}
+                  {trimmedQuery ? t("exerciseSearch.nothingMatches", { query: trimmedQuery }) : t("exerciseSearch.noMatches")}
                 </Typography>
                 <Typography variant="label" color={colors.textDim} style={styles.centeredText}>
-                  Try a shorter word, or add it as your own exercise.
+                  {t("exerciseSearch.emptyHint")}
                 </Typography>
                 <Pressable
                   style={[styles.loadBtn, { marginTop: 12, backgroundColor: colors.surface }]}
-                  onPress={() => onAddCustom(trimmedQuery || "Custom Exercise")}
+                  onPress={() => onAddCustom(trimmedQuery || t("workout.customExercise"))}
                 >
                   <Ionicons name="add" size={18} color={colors.primary} />
                   <Text style={styles.loadBtnText}>
-                    {(createCustomLabel(trimmedQuery) ?? "Create custom exercise").toUpperCase()}
+                    {createCustomLabel(trimmedQuery)
+                      ? t("exerciseSearch.createNamed", { query: trimmedQuery.toUpperCase() })
+                      : t("exerciseSearch.createCustom")}
                   </Text>
                 </Pressable>
               </View>
@@ -177,12 +186,12 @@ export function ExerciseSearchModal({
                     <View style={styles.tagRow}>
                       <View style={styles.tag}>
                         <Text style={styles.tagText}>
-                          {(exercise.muscleGroup || "Unknown").toUpperCase()}
+                          {exercise.muscleGroup ? exercise.muscleGroup.toUpperCase() : t("exerciseSearch.unknown")}
                         </Text>
                       </View>
                       <View style={styles.tag}>
                         <Text style={styles.tagText}>
-                          {(exercise.equipment || "Unknown").toUpperCase()}
+                          {exercise.equipment ? exercise.equipment.toUpperCase() : t("exerciseSearch.unknown")}
                         </Text>
                       </View>
                     </View>
@@ -218,7 +227,7 @@ export function ExerciseSearchModal({
                 onPress={onLoadMore}
                 disabled={isLoadingMore}
                 accessibilityRole="button"
-                accessibilityLabel="Load more exercises"
+                accessibilityLabel={t("exerciseSearch.loadMoreA11y")}
                 accessibilityState={{ busy: isLoadingMore, disabled: isLoadingMore }}
               >
                 {isLoadingMore ? (
@@ -227,7 +236,7 @@ export function ExerciseSearchModal({
                   <>
                     <Ionicons name="chevron-down" size={16} color={colors.primary} />
                     {/* States the count so the tap has a knowable cost. */}
-                    <Text style={styles.loadMoreText}>Load more ({results.length} shown)</Text>
+                    <Text style={styles.loadMoreText}>{t("exerciseSearch.loadMore", { count: results.length })}</Text>
                   </>
                 )}
               </Pressable>

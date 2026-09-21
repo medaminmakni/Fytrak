@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../../theme/tokens";
@@ -20,7 +21,6 @@ import {
   SLEEP_MIN_HOURS,
   SLEEP_STEP_HOURS,
   SORE_AREAS,
-  SORE_AREA_LABEL,
   hasAnyAnswer,
   validateCheckInDraft,
   type CheckInDraft,
@@ -66,6 +66,7 @@ export function WorkoutCheckInView({
   onBack,
   isSubmitting,
 }: WorkoutCheckInViewProps) {
+  const { t } = useTranslation();
   const set = <K extends keyof CheckInDraft>(key: K, value: CheckInDraft[K]) =>
     onDraftChange({ ...draft, [key]: value });
 
@@ -86,7 +87,7 @@ export function WorkoutCheckInView({
         <View style={styles.completionHeader}>
           <View>
             <Typography variant="label" color={colors.primary}>
-              Session complete
+              {t("checkIn.sessionComplete")}
             </Typography>
             <Typography variant="h2" style={styles.completionTitle}>
               {workoutName}
@@ -95,37 +96,40 @@ export function WorkoutCheckInView({
           {personalRecords.length > 0 ? (
             <View style={styles.prPill}>
               <Ionicons name="trophy" size={iconSize.sm} color={colors.primaryText} />
-              <Text style={styles.prPillText}>{personalRecords.length} PR</Text>
+              <Text style={styles.prPillText}>{t("checkIn.prCount", { count: personalRecords.length })}</Text>
             </View>
           ) : null}
         </View>
         <View style={styles.completionStatsRow}>
-          <Stat value={String(totalSetsCompleted)} label="sets" />
-          <Stat value={String(totalVolume)} label="kg volume" />
-          <Stat value={String(durationMinutes)} label="minutes" />
+          <Stat value={String(totalSetsCompleted)} label={t("checkIn.statSets")} />
+          <Stat value={String(totalVolume)} label={t("checkIn.statVolume")} />
+          <Stat value={String(durationMinutes)} label={t("checkIn.statMinutes")} />
         </View>
         {personalRecords[0] ? (
           <View style={styles.prCallout}>
             <Ionicons name="flash" size={iconSize.sm} color={colors.primary} />
             <Text style={styles.prCalloutText}>
-              {personalRecords[0].exerciseName}: {personalRecords[0].estimatedOneRepMax}kg estimated 1RM
+              {t("checkIn.prCallout", {
+                exercise: personalRecords[0].exerciseName,
+                kg: personalRecords[0].estimatedOneRepMax,
+              })}
             </Text>
           </View>
         ) : null}
       </View>
 
       <Text style={styles.optionalNote}>
-        All optional — your coach sees anything you leave blank as “not answered”.
+        {t("checkIn.optionalNote")}
       </Text>
 
       <Rating
-        label="Energy"
+        label={t("checkIn.energy")}
         value={draft.energy}
         onSelect={(value) => set("energy", value)}
         onClear={() => set("energy", null)}
       />
       <Rating
-        label="Mood"
+        label={t("checkIn.mood")}
         value={draft.mood}
         onSelect={(value) => set("mood", value)}
         onClear={() => set("mood", null)}
@@ -134,7 +138,7 @@ export function WorkoutCheckInView({
       {/* Sleep has no default. Tapping either arrow is what answers it. */}
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle}>Sleep last night</Text>
+          <Text style={styles.cardTitle}>{t("checkIn.sleep")}</Text>
           {draft.sleepHours !== null ? (
             <ClearButton onPress={() => set("sleepHours", null)} />
           ) : null}
@@ -143,7 +147,7 @@ export function WorkoutCheckInView({
           <Pressable
             style={styles.stepperButton}
             accessibilityRole="button"
-            accessibilityLabel="Less sleep"
+            accessibilityLabel={t("checkIn.lessSleep")}
             onPress={() =>
               set(
                 "sleepHours",
@@ -157,18 +161,18 @@ export function WorkoutCheckInView({
           </Pressable>
           <View style={styles.stepperValueBox}>
             {draft.sleepHours === null ? (
-              <Text style={styles.notAnswered}>Not answered</Text>
+              <Text style={styles.notAnswered}>{t("checkIn.notAnswered")}</Text>
             ) : (
               <>
                 <Text style={styles.stepperValue}>{draft.sleepHours}</Text>
-                <Text style={styles.stepperUnit}>hours</Text>
+                <Text style={styles.stepperUnit}>{t("checkIn.hours")}</Text>
               </>
             )}
           </View>
           <Pressable
             style={styles.stepperButton}
             accessibilityRole="button"
-            accessibilityLabel="More sleep"
+            accessibilityLabel={t("checkIn.moreSleep")}
             onPress={() =>
               set(
                 "sleepHours",
@@ -190,7 +194,7 @@ export function WorkoutCheckInView({
       */}
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle}>Anything sore?</Text>
+          <Text style={styles.cardTitle}>{t("checkIn.sore")}</Text>
           {draft.soreAreas.length > 0 ? (
             <ClearButton onPress={() => set("soreAreas", [])} />
           ) : null}
@@ -204,11 +208,11 @@ export function WorkoutCheckInView({
                 style={[styles.areaChip, selected && styles.areaChipActive]}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: selected }}
-                accessibilityLabel={SORE_AREA_LABEL[area]}
+                accessibilityLabel={t(`checkIn.area.${area}`)}
                 onPress={() => toggleArea(area)}
               >
                 <Text style={[styles.areaLabel, selected && styles.areaLabelActive]}>
-                  {SORE_AREA_LABEL[area]}
+                  {t(`checkIn.area.${area}`)}
                 </Text>
               </Pressable>
             );
@@ -222,16 +226,16 @@ export function WorkoutCheckInView({
         "a bit high this week" and gets missed.
       */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Did anything hurt?</Text>
+        <Text style={styles.cardTitle}>{t("checkIn.hurt")}</Text>
         <Text style={styles.cardHint}>
-          Not normal muscle soreness — sharp, joint, or lasting pain.
+          {t("checkIn.hurtHint")}
         </Text>
         <View style={styles.painRow}>
           <Pressable
             style={[styles.painChoice, draft.painFlagged === false && styles.painChoiceActiveNo]}
             accessibilityRole="radio"
             accessibilityState={{ checked: draft.painFlagged === false }}
-            accessibilityLabel="No pain"
+            accessibilityLabel={t("checkIn.noPainA11y")}
             onPress={() => set("painFlagged", draft.painFlagged === false ? null : false)}
           >
             <Text
@@ -240,14 +244,14 @@ export function WorkoutCheckInView({
                 draft.painFlagged === false && styles.painChoiceTextActive,
               ]}
             >
-              No
+              {t("checkIn.no")}
             </Text>
           </Pressable>
           <Pressable
             style={[styles.painChoice, draft.painFlagged === true && styles.painChoiceActiveYes]}
             accessibilityRole="radio"
             accessibilityState={{ checked: draft.painFlagged === true }}
-            accessibilityLabel="Yes, something hurt"
+            accessibilityLabel={t("checkIn.yesPainA11y")}
             onPress={() => set("painFlagged", draft.painFlagged === true ? null : true)}
           >
             <Text
@@ -256,7 +260,7 @@ export function WorkoutCheckInView({
                 draft.painFlagged === true && styles.painChoiceTextActive,
               ]}
             >
-              Yes
+              {t("checkIn.yes")}
             </Text>
           </Pressable>
         </View>
@@ -267,15 +271,15 @@ export function WorkoutCheckInView({
               style={styles.painInput}
               value={draft.painNote}
               onChangeText={(value) => set("painNote", value)}
-              placeholder="Where, and what did it feel like?"
+              placeholder={t("checkIn.painPlaceholder")}
               placeholderTextColor={colors.textTertiary}
               multiline
               maxLength={PAIN_NOTE_MAX_LENGTH}
-              accessibilityLabel="Describe the pain"
+              accessibilityLabel={t("checkIn.painA11y")}
             />
             {!validation.ok ? (
               <Text style={styles.validationText} accessibilityLiveRegion="polite">
-                {validation.message}
+                {t("checkIn.painNoteRequired")}
               </Text>
             ) : null}
           </>
@@ -294,7 +298,7 @@ export function WorkoutCheckInView({
         ) : (
           <>
             <Text style={styles.finishBtnText}>
-              {answeredAnything ? "Save session" : "Save without check-in"}
+              {answeredAnything ? t("checkIn.save") : t("checkIn.saveWithout")}
             </Text>
             <Ionicons name="cloud-upload" size={iconSize.md} color={colors.primaryText} />
           </>
@@ -302,7 +306,7 @@ export function WorkoutCheckInView({
       </Pressable>
 
       <Pressable style={styles.cancelLink} onPress={onBack} disabled={isSubmitting}>
-        <Text style={styles.cancelLinkText}>Back to workout</Text>
+        <Text style={styles.cancelLinkText}>{t("checkIn.back")}</Text>
       </Pressable>
     </ScrollView>
   );
@@ -318,15 +322,16 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 function ClearButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel="Clear this answer"
+      accessibilityLabel={t("checkIn.clearA11y")}
       style={styles.clearButton}
     >
-      <Text style={styles.clearButtonText}>Clear</Text>
+      <Text style={styles.clearButtonText}>{t("checkIn.clear")}</Text>
     </Pressable>
   );
 }
@@ -339,6 +344,7 @@ type RatingProps = {
 };
 
 function Rating({ label, value, onSelect, onClear }: RatingProps) {
+  const { t } = useTranslation();
   const scale = Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => RATING_MIN + i);
   return (
     <View style={styles.card}>
@@ -353,7 +359,7 @@ function Rating({ label, value, onSelect, onClear }: RatingProps) {
             style={[styles.ratingCircle, value === rating && styles.ratingCircleActive]}
             accessibilityRole="radio"
             accessibilityState={{ checked: value === rating }}
-            accessibilityLabel={`${label} ${rating} of ${RATING_MAX}`}
+            accessibilityLabel={t("checkIn.ratingA11y", { label, value: rating, max: RATING_MAX })}
             onPress={() => onSelect(rating)}
           >
             <Text style={[styles.ratingText, value === rating && styles.ratingTextActive]}>
@@ -362,7 +368,7 @@ function Rating({ label, value, onSelect, onClear }: RatingProps) {
           </Pressable>
         ))}
       </View>
-      {value === null ? <Text style={styles.notAnsweredInline}>Not answered</Text> : null}
+      {value === null ? <Text style={styles.notAnsweredInline}>{t("checkIn.notAnswered")}</Text> : null}
     </View>
   );
 }

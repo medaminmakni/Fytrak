@@ -4244,10 +4244,17 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
 }
 
 // ---------------------------------------------------------------------------
-// Program-flow translations — every key a screen asks for exists in EN/FR/AR
+// Translations — every key a translated screen asks for exists in EN/FR/AR
 // ---------------------------------------------------------------------------
 {
-  const { programStrings } = require(path.join(src, "i18n", "programStrings.ts"));
+  const { programStrings: programOnly } = require(path.join(src, "i18n", "programStrings.ts"));
+  const { workoutStrings } = require(path.join(src, "i18n", "workoutStrings.ts"));
+  // The tables share one namespace at runtime, so they must never collide.
+  Object.keys(workoutStrings.en).forEach((key) =>
+    assert.equal(key in programOnly.en, false, `duplicate top-level i18n key: ${key}`));
+  const programStrings = Object.fromEntries(
+    ["en", "fr", "ar"].map((lang) => [lang, { ...programOnly[lang], ...workoutStrings[lang] }]),
+  );
   const {
     formatClientProgramDate: fmtDate,
     programDateRangeLabel: fmtRange,
@@ -4258,6 +4265,12 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     "features/today/components/TodaySessionCard.tsx",
     "features/programs/components/ProgramEntryRow.tsx",
     "screens/coach/TraineeProgramsScreen.tsx",
+    "screens/trainee/WorkoutLogScreen.tsx",
+    "features/workouts/components/WorkoutCheckInView.tsx",
+    "features/workouts/components/WorkoutIntakeView.tsx",
+    "features/workouts/components/ExerciseSearchModal.tsx",
+    "components/WorkoutExerciseCard.tsx",
+    "components/WorkoutSetRow.tsx",
   ];
   // TypeScript types the string tables, but not the key passed to t(). A typo
   // there renders the raw key on screen, in every language, with no error.
@@ -4277,6 +4290,13 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     ["active", "upcoming", "completed", "superseded", "unscheduled"].forEach((lifecycle) =>
       ["en", "fr", "ar"].forEach((lang) =>
         assert.equal(typeof programStrings[lang].coachPrograms.lifecycle[lifecycle], "string")));
+    ["neck", "shoulders", "chest", "upper_back", "lower_back", "arms", "core", "glutes", "quads", "hamstrings", "calves"]
+      .forEach((area) => ["en", "fr", "ar"].forEach((lang) =>
+        assert.equal(typeof programStrings[lang].checkIn.area[area], "string", `${lang}: checkIn.area.${area}`)));
+    ["WEIGHT_REPS", "TIME", "BODYWEIGHT", "REPS_ONLY"].forEach((type) => ["en", "fr", "ar"].forEach((lang) =>
+      assert.equal(typeof programStrings[lang].exerciseCard.type[type], "string")));
+    ["Beginner", "Intermediate", "Advanced"].forEach((level) => ["en", "fr", "ar"].forEach((lang) =>
+      assert.equal(typeof programStrings[lang].intake.level[level], "string")));
   });
 
   // English dates are unchanged by the locale parameter.
