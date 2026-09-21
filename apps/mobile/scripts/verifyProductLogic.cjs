@@ -76,6 +76,7 @@ const {
   buildProgramEntryModel,
   programWeekNumber,
   countLoggedSessions,
+  countDueSessions,
   nextScheduledSession,
   scheduledSessionsOf,
   unscheduledSessionCount,
@@ -2812,6 +2813,34 @@ const doneModel = buildProgramEntryModel([entryProgram()], "2026-08-31", goodLog
 assert.equal(doneModel.active, null);
 assert.equal(doneModel.history[0].lifecycle, "completed");
 assert.equal(doneModel.history[0].loggedSessions, 2, "history keeps what was logged");
+assert.equal(doneModel.history[0].dueSessions, 4, "every session came due");
+
+// --- Sessions due so far: the denominator a coach reads "logged X of Y" against ---
+// Past days are due; today's session is pending until logged, never owed.
+assert.equal(countDueSessions(entryProgram(), "2026-08-17", []), 0, "today, unlogged: not yet due");
+assert.equal(countDueSessions(entryProgram(), "2026-08-17", [sourceLog("s1", "2026-08-17")]), 1);
+assert.equal(countDueSessions(entryProgram(), "2026-08-18", []), 1, "yesterday's session is due");
+assert.equal(countDueSessions(entryProgram(), "2026-08-25", []), 3);
+assert.equal(countDueSessions(entryProgram(), "2026-08-16", []), 0, "before the start");
+assert.equal(countDueSessions(entryProgram(), "", []), 0);
+// Due is null exactly when logged is: unknown logs give no denominator either.
+assert.equal(blindModel.active.dueSessions, null);
+
+// Logs are read ONE PROGRAM AT A TIME, so availability is per program. The
+// active program's complete read must not lend a count to a program whose
+// logs were never fetched — that one stays unknown.
+const perProgram = buildProgramEntryModel(
+  [entryProgram(), supersededProgram],
+  "2026-08-25",
+  [sourceLog("s1", "2026-08-17")],
+  (programId) => programId === "p1",
+);
+assert.equal(perProgram.active.id, "p1");
+assert.equal(perProgram.active.loggedSessions, 1);
+assert.equal(perProgram.active.dueSessions, 3);
+assert.equal(perProgram.history[0].id, "p0");
+assert.equal(perProgram.history[0].loggedSessions, null, "never read, so unknown");
+assert.equal(perProgram.history[0].dueSessions, null);
 
 // ---------------------------------------------------------------------------
 // Schedule builder — weeks, sessions, copy week

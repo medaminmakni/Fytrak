@@ -23,7 +23,7 @@ import { findSessionCompletions, type CompletionCandidate } from "./programWorko
  * prescribe next. `logsAvailable: false` therefore yields `loggedSessions:
  * null`, and the view renders the absence rather than a number.
  *
- * `logsAvailable` IS CURRENTLY ALWAYS FALSE, ON PURPOSE
+ * NEVER FEED IT THE CAPPED LISTENER
  *
  * A failed read is not the only way to get a number you cannot defend. The one
  * general workout listener, `subscribeToWorkouts`, is capped at 50 documents.
@@ -32,9 +32,10 @@ import { findSessionCompletions, type CompletionCandidate } from "./programWorko
  * silently undercounting exactly for the clients who train most — and it would
  * do so while looking completely plausible.
  *
- * So `countLoggedSessions` is correct and tested, and nothing passes it real
- * logs yet. Do NOT wire it to the capped listener. It needs a bounded read of
- * the logs carrying this program's `sourceProgramId`, which does not exist.
+ * The logs passed here come from `subscribeToProgramLogs`: only the logs that
+ * carry one program's `sourceProgramId`, with a limit sized to that program and
+ * a truncation flag. A truncated read is reported as unavailable, per program,
+ * through `logsAvailable`.
  *
  * WHY THE DENOMINATOR EXCLUDES UNSCHEDULED SESSIONS
  *
@@ -96,6 +97,12 @@ export type ProgramEntryCard<P extends EntryProgram> = ManagedProgram<P> & {
   unscheduledSessions: number;
   /** Null when the logs could not be read. Never 0 as a stand-in for unknown. */
   loggedSessions: number | null;
+  /**
+   * Sessions the client could have logged by now: every one dated before the
+   * client's today, plus today's once it is logged. Today's unlogged session is
+   * still open, so it is not yet owed. Null exactly when `loggedSessions` is.
+   */
+  dueSessions: number | null;
   /** Earliest session dated on or after today. Purely schedule-derived. */
   nextSession: ScheduledEntrySession | null;
 };
@@ -178,6 +185,27 @@ export const countLoggedSessions = (
     (session) => findSessionCompletions(logs, program.id, session.id, session.dateKey).length > 0,
   ).length;
 
+/**
+ * How many scheduled sessions have come due by `clientDateKey`.
+ *
+ * Past days count; today counts only once logged, because an unlogged session
+ * on the client's own today is pending, not owed. This keeps `logged <= due`
+ * and stops "3 of 4" from being read as a miss while the client is still
+ * getting changed for the gym.
+ */
+export const countDueSessions = (
+  program: EntryProgram,
+  clientDateKey: string,
+  logs: CompletionCandidate[],
+): number => {
+  if (!isValidDateKey(clientDateKey)) return 0;
+  return scheduledSessionsOf(program).filter((session) =>
+    session.dateKey < clientDateKey
+    || (session.dateKey === clientDateKey
+      && findSessionCompletions(logs, program.id, session.id, session.dateKey).length > 0),
+  ).length;
+};
+
 /** The earliest session dated on or after today, or null once the schedule is exhausted. */
 export const nextScheduledSession = (
   program: EntryProgram,
@@ -202,6 +230,7 @@ const toCard = <P extends EntryProgram>(
     unscheduledSessions: unscheduledSessionCount(managed),
     // Unknown, not zero.
     loggedSessions: logsAvailable ? countLoggedSessions(managed, logs) : null,
+    dueSessions: logsAvailable ? countDueSessions(managed, clientDateKey, logs) : null,
     nextSession: nextScheduledSession(managed, clientDateKey),
   };
 };
@@ -219,10 +248,17 @@ export const buildProgramEntryModel = <P extends EntryProgram>(
   programs: P[],
   clientDateKey: string,
   logs: CompletionCandidate[] = [],
-  logsAvailable = true,
+  /**
+   * Per program when a function: logs are read one program at a time, so one
+   * program's logs can be complete while another's were never read.
+   */
+  logsAvailable: boolean | ((programId: string) => boolean) = true,
 ): ProgramEntryModel<P> => {
   const classified = classifyProgramsForDate(programs ?? [], clientDateKey);
-  const cards = classified.map((managed) => toCard(managed, clientDateKey, logs, logsAvailable));
+  const isAvailable = (programId: string) =>
+    typeof logsAvailable === "function" ? logsAvailable(programId) : logsAvailable;
+  const cards = classified.map((managed) =>
+    toCard(managed, clientDateKey, logs, isAvailable(managed.id)));
 
   const active = cards.find((card) => card.lifecycle === "active") ?? null;
   const upcoming = cards

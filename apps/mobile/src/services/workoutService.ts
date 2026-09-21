@@ -169,6 +169,48 @@ export const subscribeToDailyWorkouts = (
   );
 };
 
+/**
+ * Every log that claims to satisfy a session of ONE program.
+ *
+ * This is the complete, bounded read the coach's completion count needs — the
+ * general `subscribeToWorkouts` listener is capped at 50 and mixes in manual
+ * logs, so it can only ever undercount. Here the query itself selects the
+ * program, and `maxDocs` is sized by the caller to the program's session count.
+ *
+ * `truncated` is true when the limit was reached. The caller must then treat
+ * the count as unknown: a result at the limit may be missing logs, and a floor
+ * shown as a total is the exact lie the null count exists to prevent.
+ *
+ * Single-field equality with no orderBy, so no composite index is needed.
+ */
+export const subscribeToProgramLogs = (
+  traineeId: string,
+  programId: string,
+  maxDocs: number,
+  callback: (logs: WorkoutLog[], truncated: boolean) => void,
+  onError?: (error: Error) => void,
+) => {
+  const resultLimit = Math.max(1, Math.min(500, Math.floor(maxDocs))) + 1;
+  const q = query(
+    collection(db, usersCollection, traineeId, "workouts"),
+    where("sourceProgramId", "==", programId),
+    limit(resultLimit),
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const logs = snapshot.docs
+        .slice(0, resultLimit - 1)
+        .map((logDoc) => ({ id: logDoc.id, ...logDoc.data() } as WorkoutLog));
+      callback(logs, snapshot.size >= resultLimit);
+    },
+    (error) => {
+      console.error("[WorkoutService] Program logs subscription failed:", error);
+      onError?.(error);
+    },
+  );
+};
+
 // --- PRESCRIBED WORKOUTS ---
 
 /**

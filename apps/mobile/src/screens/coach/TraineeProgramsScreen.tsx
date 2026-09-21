@@ -12,6 +12,7 @@ import { colors } from "../../theme/colors";
 import { radius, spacing } from "../../theme/tokens";
 import { getForeignClientTodayDateKey } from "../../utils/dateKeys";
 import { subscribeToTraineePrograms, type Program } from "../../services/programService";
+import { subscribeToProgramLogs, type WorkoutLog } from "../../services/workoutService";
 import { LOAD_TIMEOUT_MS } from "../../hooks/useTraineeDetailData";
 import type { RootStackParamList } from "../../navigation/types";
 import { programLevelLabel } from "../../features/programs/programSchedule";
@@ -75,7 +76,7 @@ function ProgramCard({
   card,
   showNext,
 }: {
-  card: ProgramEntryCard<Program>;
+  card: ProgramEntryCard<Program> & { logsNotice?: string | null };
   showNext?: boolean;
 }) {
   const range = programDateRangeLabel(card.startDateKey, card.endDateKey);
@@ -106,6 +107,20 @@ function ProgramCard({
         </Typography>
       ) : null}
 
+      {/*
+        Only when the count is provable. Null — logs unread, failed or
+        truncated — renders nothing rather than a zero or a floor.
+      */}
+      {card.loggedSessions !== null && card.dueSessions !== null && card.dueSessions > 0 ? (
+        <Typography variant="label" color={colors.textSecondary}>
+          {card.lifecycle === "active"
+            ? `Logged ${card.loggedSessions} of ${card.dueSessions} session${card.dueSessions === 1 ? "" : "s"} so far · ${card.scheduledSessions} scheduled`
+            : `Logged ${card.loggedSessions} of ${card.dueSessions} session${card.dueSessions === 1 ? "" : "s"}`}
+        </Typography>
+      ) : null}
+      {card.logsNotice ? (
+        <Typography variant="label" color={colors.textTertiary}>{card.logsNotice}</Typography>
+      ) : null}
       {showNext && card.nextSession ? (
         <View style={styles.nextBlock}>
           <Typography variant="label" color={colors.textSecondary}>NEXT SCHEDULED</Typography>
@@ -194,26 +209,83 @@ export function TraineeProgramsScreen() {
   /** Empty string when the client never captured a zone — never the coach's. */
   const clientDateKey = getForeignClientTodayDateKey(traineeTimezone);
 
-  const model = useMemo(() => {
-    if (!programs || !clientDateKey) return null;
-    /*
-     * `assignedAtMillis` is not a stored field. The resolver's tiebreak reads
-     * it, so a raw Firestore document would silently lose the tiebreak and fall
-     * through to comparing document ids. Mapped here, as `planAdapters` already
-     * does at the other resolution sites.
-     */
-    const withMillis = programs.map((program) => ({
+  /*
+   * `assignedAtMillis` is not a stored field. The resolver's tiebreak reads
+   * it, so a raw Firestore document would silently lose the tiebreak and fall
+   * through to comparing document ids. Mapped here, as `planAdapters` already
+   * does at the other resolution sites.
+   */
+  const withMillis = useMemo(
+    () => (programs ?? []).map((program) => ({
       ...program,
       assignedAtMillis:
         program.assignedAt && typeof program.assignedAt?.toMillis === "function"
           ? program.assignedAt.toMillis()
           : 0,
-    }));
-    // The general workout listener is capped at 50 logs, so it cannot prove a
-    // complete 12-week total. Keep completion unknown until a bounded,
-    // complete program-log read exists.
-    return buildProgramEntryModel(withMillis, clientDateKey, [], false);
-  }, [programs, clientDateKey]);
+    })),
+    [programs],
+  );
+
+  /*
+   * Which program is running, decided WITHOUT logs — so the log read below can
+   * key off it without a loop between the two.
+   */
+  const activeProgram = useMemo(() => {
+    if (!programs || !clientDateKey) return null;
+    return buildProgramEntryModel(withMillis, clientDateKey, [], false).active;
+  }, [programs, withMillis, clientDateKey]);
+  const activeProgramId = activeProgram?.id ?? null;
+  const activeSessionCount = activeProgram?.scheduledSessions ?? 0;
+
+  /*
+   * The bounded, complete read of the running program's logs. Only the active
+   * program: it is the one a coach is deciding about, and one listener per
+   * history card would multiply reads for figures nobody acts on.
+   */
+  const [programLogs, setProgramLogs] = useState<{
+    programId: string;
+    logs: WorkoutLog[];
+    status: "loaded" | "truncated" | "error";
+  } | null>(null);
+  useEffect(() => {
+    setProgramLogs(null);
+    if (!traineeId || !activeProgramId) return;
+    // A session can carry more than one log (a retried save, a second go), so
+    // the ceiling sits well above one per session.
+    const maxDocs = activeSessionCount * 3 + 10;
+    return subscribeToProgramLogs(
+      traineeId,
+      activeProgramId,
+      maxDocs,
+      (logs, truncated) =>
+        setProgramLogs({ programId: activeProgramId, logs, status: truncated ? "truncated" : "loaded" }),
+      () => setProgramLogs({ programId: activeProgramId, logs: [], status: "error" }),
+    );
+  }, [traineeId, activeProgramId, activeSessionCount, retryToken]);
+
+  const model = useMemo(() => {
+    if (!programs || !clientDateKey) return null;
+    // Available only for the program whose logs were read completely.
+    const logsReady = programLogs?.status === "loaded";
+    const built = buildProgramEntryModel(
+      withMillis,
+      clientDateKey,
+      logsReady ? programLogs.logs : [],
+      (programId) => logsReady && programLogs.programId === programId,
+    );
+    if (built.active && programLogs?.programId === built.active.id && programLogs.status !== "loaded") {
+      return {
+        ...built,
+        active: {
+          ...built.active,
+          logsNotice: programLogs.status === "error"
+            ? "Couldn't check which sessions were logged."
+            : "Too many logs to count reliably here.",
+        },
+      };
+    }
+    return built;
+  }, [programs, withMillis, clientDateKey, programLogs]);
 
   const openBuilder = () =>
     navigation.navigate("CreateProgram", { traineeId, traineeName, initialDateKey: clientDateKey });
