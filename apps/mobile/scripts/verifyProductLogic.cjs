@@ -3631,6 +3631,9 @@ const {
   dayRowLabel,
   traineeProgramState,
   nextTraineeSession,
+  selectTraineeProgram,
+  programSessionOn,
+  COMPLETED_PROGRAM_VISIBLE_DAYS,
 } = require(path.join(src, "features", "programs", "traineeProgramView.ts"));
 
 // 2 weeks from Mon 17 Aug 2026. Sessions Mon/Wed/Fri.
@@ -3734,6 +3737,42 @@ assert.deepEqual(nextTraineeSession(tvProgram(), "2026-08-18"), {
 });
 assert.equal(nextTraineeSession(tvProgram(), "2026-08-30"), null, "schedule exhausted");
 assert.equal(nextTraineeSession(null, "2026-08-18"), null);
+
+// --- Which program the trainee's view is about ---
+// The program covering today wins.
+assert.equal(selectTraineeProgram([tvProgram()], "2026-08-19").id, "p1");
+// A program that has not started yet is still THEIR program. Selecting only
+// what covers today made "Starts Mon 17 Aug" unreachable: it read as none.
+const notYet = selectTraineeProgram([tvProgram()], "2026-08-10");
+assert.equal(notYet.id, "p1");
+assert.equal(traineeProgramState(notYet, "2026-08-10").kind, "upcoming");
+// Active beats upcoming, even when the upcoming one was assigned later.
+const nextBlock = tvProgram({ id: "p2", startDateKey: "2026-08-31", assignedAtMillis: 99 });
+assert.equal(selectTraineeProgram([nextBlock, tvProgram({ assignedAtMillis: 1 })], "2026-08-19").id, "p1");
+// With nothing active, the NEAREST upcoming start wins, not the newest assignment.
+const farBlock = tvProgram({ id: "p3", startDateKey: "2026-10-05", assignedAtMillis: 500 });
+assert.equal(selectTraineeProgram([farBlock, nextBlock], "2026-08-10").id, "p2");
+// Upcoming beats a finished block.
+assert.equal(selectTraineeProgram([tvProgram(), farBlock], "2026-09-01").id, "p3");
+// A finished block stays visible briefly, then stops being "your program".
+assert.equal(selectTraineeProgram([tvProgram()], "2026-08-31").id, "p1");
+assert.equal(traineeProgramState(selectTraineeProgram([tvProgram()], "2026-08-31"), "2026-08-31").kind, "completed");
+assert.equal(COMPLETED_PROGRAM_VISIBLE_DAYS, 14);
+assert.equal(selectTraineeProgram([tvProgram()], "2026-09-13").id, "p1", "14 days after the 30 Aug end");
+assert.equal(selectTraineeProgram([tvProgram()], "2026-09-14"), null, "15 days after: history");
+// Drafts, undated and zero-length programs are never selected.
+assert.equal(selectTraineeProgram([tvProgram({ status: "draft", startDateKey: "2026-08-31" })], "2026-08-19"), null);
+assert.equal(selectTraineeProgram([tvProgram({ startDateKey: null })], "2026-08-19"), null);
+assert.equal(selectTraineeProgram([tvProgram({ durationWeeks: 0 })], "2026-08-10"), null);
+assert.equal(selectTraineeProgram([], "2026-08-19"), null);
+assert.equal(selectTraineeProgram([tvProgram()], "nope"), null);
+
+// The session a date holds — what the "start today" row opens.
+assert.equal(programSessionOn(tvProgram(), "2026-08-19").id, "s2");
+assert.equal(programSessionOn(tvProgram(), "2026-08-24").id, "s4", "week two, by dayOffset");
+assert.equal(programSessionOn(tvProgram(), "2026-08-18"), null, "a rest day holds none");
+assert.equal(programSessionOn(null, "2026-08-19"), null);
+assert.equal(programSessionOn(tvProgram(), "bad"), null);
 
 // Target RPE survives every set-type switch. Effort is effort — a coach who
 // asked for an 8 on a timed plank must not lose it by retyping the set.

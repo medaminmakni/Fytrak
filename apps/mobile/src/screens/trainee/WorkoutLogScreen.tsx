@@ -225,14 +225,40 @@ export function WorkoutLogScreen() {
     if (profile && profile.workoutProfileCompleted !== true) setShowIntake(true);
   }, [profile]);
 
+  /*
+   * Opening a planned session REPLACES whatever is in the logger. Both entry
+   * points (Today, and today's row in My program) used to do that silently, so
+   * a trainee mid-workout who tapped "Start the session" lost every set they
+   * had ticked. With progress on screen, ask first; with none, just open it.
+   *
+   * Read through a ref so the navigation-param effects below do not re-run on
+   * every set toggle.
+   */
+  const totalSetsCompletedRef = useRef(totalSetsCompleted);
+  totalSetsCompletedRef.current = totalSetsCompleted;
+  const replaceWorkoutAfterConfirm = useCallback((title: string, open: () => void) => {
+    if (totalSetsCompletedRef.current === 0) {
+      open();
+      return;
+    }
+    ToastService.confirm({
+      title: "Replace your current workout?",
+      message: `Starting "${title}" discards the sets you have logged so far.`,
+      confirmLabel: "Replace",
+      cancelLabel: "Keep logging",
+      destructive: true,
+      onConfirm: open,
+    });
+  }, []);
+
   // AUTO-LOAD PRESCRIPTION
   useEffect(() => {
     const targetId = route.params?.autoLoadPrescriptionId;
     if (targetId && prescribed.length > 0) {
       const found = prescribed.find(p => p.id === targetId);
       if (found) {
-        initFromPrescribed(found);
         navigation.setParams({ autoLoadPrescriptionId: undefined });
+        replaceWorkoutAfterConfirm(found.title, () => initFromPrescribed(found));
       }
     }
   }, [route.params?.autoLoadPrescriptionId, prescribed]);
@@ -253,9 +279,20 @@ export function WorkoutLogScreen() {
       ToastService.error("Could not open the session", "Its program details are missing. Open it from Today.");
       return;
     }
-    initFromProgramSession(programSession, programId, scheduledDateKey);
     navigation.setParams({ programSession: undefined, programId: undefined, programScheduledDateKey: undefined });
-  }, [initFromProgramSession, navigation, route.params?.programSession, route.params?.programId, route.params?.programScheduledDateKey]);
+    // Already logging exactly this session: returning to it is the intent.
+    if (
+      programSource?.sourceProgramId === programId
+      && programSource?.sourceProgramSessionId === programSession.id
+      && programSource?.sourceScheduledDateKey === scheduledDateKey
+    ) {
+      return;
+    }
+    replaceWorkoutAfterConfirm(
+      programSession.title?.trim() || "this session",
+      () => initFromProgramSession(programSession, programId, scheduledDateKey),
+    );
+  }, [initFromProgramSession, replaceWorkoutAfterConfirm, navigation, route.params?.programSession, route.params?.programId, route.params?.programScheduledDateKey]);
 
 
 

@@ -20,6 +20,8 @@ import { toSafeDate } from "../../utils/chartFilters";
 import { auth } from "../../config/firebase";
 import type { ProgramSession } from "../../services/programService";
 import { ErrorState } from "../../components/ErrorState";
+import { ProgramEntryRow } from "../../features/programs/components/ProgramEntryRow";
+import { selectTraineeProgram, traineeProgramState } from "../../features/programs/traineeProgramView";
 
 type TraineeHomeScreenProps = {
   onQuickAskCoach: () => void;
@@ -45,6 +47,7 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
     isPremium,
     nutritionStats,
     greeting,
+    programs,
   } = useTraineeDashboard();
   const hasAssignedCoach = profile?.assignmentStatus === "assigned" && !!profile?.selectedCoachId;
 
@@ -102,6 +105,21 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
     }),
     [planStatus, workouts.length, todayWorkoutPlan, hasProgramCoveringToday, isTodayProgramSessionCompleted]
   );
+
+  /*
+   * The same program the My program screen will open, so the row and the
+   * screen behind it can never describe two different blocks.
+   */
+  const programEntryState = useMemo(() => {
+    const program = selectTraineeProgram(
+      programs.map((item) => ({
+        ...item,
+        assignedAtMillis: typeof item.assignedAt?.toMillis === "function" ? item.assignedAt.toMillis() : 0,
+      })),
+      dateKey,
+    );
+    return traineeProgramState(program, dateKey);
+  }, [programs, dateKey]);
 
   /** The client's own day, spelled out. Their calendar, not the device's. */
   const todayLabel = useMemo(() => {
@@ -239,6 +257,11 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
               coachName={profile?.selectedCoachName ?? null}
               onStart={handleTodaySessionAction}
               onRetry={retryProfile}
+            />
+
+            <ProgramEntryRow
+              state={programEntryState}
+              onPress={() => navigation.navigate("MyProgram")}
             />
 
             {/* Profile targets have no persisted author provenance. */}

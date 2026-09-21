@@ -1,5 +1,5 @@
 import { addDaysToDateKey, isValidDateKey } from "../../utils/dateKeys";
-import { programDayCount, sessionDateKey } from "./programSchedule";
+import { programDayCount, selectActiveProgram, sessionDateKey } from "./programSchedule";
 import { formatClientProgramDate } from "./programDateInput";
 import { findSessionCompletions, type CompletionCandidate } from "./programWorkout";
 
@@ -200,6 +200,65 @@ export const traineeProgramState = (
     totalWeeks: program.durationWeeks,
     title,
   };
+};
+
+/** How long a finished program stays visible to the trainee, in days. */
+export const COMPLETED_PROGRAM_VISIBLE_DAYS = 14;
+
+/**
+ * Which program the trainee's program view is about.
+ *
+ * `selectActiveProgram` answers "what covers today", which is right for
+ * resolving today's session but wrong here: used alone, a program starting
+ * next Monday and one that finished yesterday both read as "No program yet",
+ * and the `upcoming` / `completed` states above could never be reached.
+ *
+ * Order: the program covering today; else the nearest one yet to start; else
+ * the most recently finished one, for a short window — a block that ended
+ * months ago is history, not "your program".
+ */
+export const selectTraineeProgram = <
+  P extends TraineeProgram & { assignedAtMillis?: number | null },
+>(
+  programs: P[],
+  todayDateKey: string,
+): P | null => {
+  if (!isValidDateKey(todayDateKey)) return null;
+  const active = selectActiveProgram(programs ?? [], todayDateKey);
+  if (active) return active;
+
+  const dated = (programs ?? []).filter((program) =>
+    program.status !== "draft"
+    && isValidDateKey(program.startDateKey)
+    && programDayCount(program.durationWeeks) > 0,
+  );
+  const newestFirst = (a: P, b: P) =>
+    (b.assignedAtMillis ?? 0) - (a.assignedAtMillis ?? 0) || b.id.localeCompare(a.id);
+
+  const upcoming = dated
+    .filter((program) => (program.startDateKey as string) > todayDateKey)
+    .sort((a, b) => (a.startDateKey as string).localeCompare(b.startDateKey as string) || newestFirst(a, b));
+  if (upcoming.length > 0) return upcoming[0];
+
+  const endOf = (program: P) =>
+    addDaysToDateKey(program.startDateKey as string, programDayCount(program.durationWeeks) - 1);
+  const oldestVisibleEnd = addDaysToDateKey(todayDateKey, -COMPLETED_PROGRAM_VISIBLE_DAYS);
+  const finished = dated
+    .filter((program) => endOf(program) < todayDateKey && endOf(program) >= oldestVisibleEnd)
+    .sort((a, b) => endOf(b).localeCompare(endOf(a)) || newestFirst(a, b));
+  return finished[0] ?? null;
+};
+
+/** The session a program schedules on one date, or null on a rest day. */
+export const programSessionOn = <S extends TraineeProgramSession>(
+  program: (TraineeProgram & { weeks?: { sessions?: S[] | null }[] | null }) | null,
+  dateKey: string,
+): S | null => {
+  if (!program || !isValidDateKey(dateKey)) return null;
+  const sessions = (program.weeks ?? []).flatMap((week) => week?.sessions ?? []) as S[];
+  return sessions.find((session) =>
+    Boolean(session?.id) && sessionDateKey(program.startDateKey, session.dayOffset) === dateKey,
+  ) ?? null;
 };
 
 /** The next session on or after today, so a rest day can name what follows. */

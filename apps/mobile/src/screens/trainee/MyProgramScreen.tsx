@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { I18nManager, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenShell } from "../../components/ScreenShell";
 import { Surface } from "../../components/Surface";
@@ -10,16 +11,18 @@ import { ErrorState } from "../../components/ErrorState";
 import { colors } from "../../theme/colors";
 import { iconSize, radius, spacing } from "../../theme/tokens";
 import { auth } from "../../config/firebase";
-import { subscribeToTraineePrograms, type Program } from "../../services/programService";
+import { subscribeToTraineePrograms, type Program, type ProgramSession } from "../../services/programService";
+import type { RootStackNavigation } from "../../navigation/types";
 import { subscribeToWorkouts } from "../../services/workoutService";
 import type { WorkoutLog } from "../../types/domain";
 import { useClientDateKey } from "../../hooks/useClientDateKey";
 import { useUserProfile } from "../../hooks/useUserProfile";
-import { selectActiveProgram } from "../../features/programs/programSchedule";
 import { programDateRangeLabel } from "../../features/programs/programDateInput";
 import {
   dayRowLabel,
   nextTraineeSession,
+  programSessionOn,
+  selectTraineeProgram,
   traineeProgramState,
   traineeWeekRows,
   type DayRowState,
@@ -47,7 +50,8 @@ const STATE_TONE: Record<DayRowState, { color: string; icon: keyof typeof Ionico
 };
 
 export function MyProgramScreen() {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<RootStackNavigation>();
+  const { t } = useTranslation();
   const uid = auth.currentUser?.uid ?? "";
   const { profile } = useUserProfile();
   /*
@@ -88,7 +92,12 @@ export function MyProgramScreen() {
 
   const program = useMemo(() => {
     if (!programs || !todayDateKey) return null;
-    return selectActiveProgram(
+    /*
+     * Not `selectActiveProgram`: that only returns a program covering today,
+     * so a block starting next week — or one that just finished — showed
+     * "No program yet" and the upcoming/completed states were unreachable.
+     */
+    return selectTraineeProgram(
       programs.map((item) => ({
         ...item,
         assignedAtMillis: typeof item.assignedAt?.toMillis === "function" ? item.assignedAt.toMillis() : 0,
@@ -115,6 +124,26 @@ export function MyProgramScreen() {
     [program, weekStart, todayDateKey, logs, logsFailed],
   );
   const next = useMemo(() => nextTraineeSession(program as never, todayDateKey), [program, todayDateKey]);
+
+  /*
+   * Today's row starts the session, carrying the same three source fields Home
+   * sends so the finished log matches back to this program session. Only
+   * today: a past session logged now would be dated today while claiming an
+   * earlier scheduled day, and a future one has not been reached yet.
+   */
+  const startTodaySession = () => {
+    if (!program) return;
+    const session = programSessionOn(program as never, todayDateKey) as ProgramSession | null;
+    if (!session) return;
+    navigation.navigate("TraineeTabs", {
+      screen: "Workouts",
+      params: {
+        programSession: session,
+        programId: program.id,
+        programScheduledDateKey: todayDateKey,
+      },
+    });
+  };
 
   const body = () => {
     if (state.kind === "loading") {
@@ -191,11 +220,13 @@ export function MyProgramScreen() {
           </View>
         ) : null}
 
-        <Typography variant="label" color={colors.textSecondary}>THIS WEEK</Typography>
+        {rows.length > 0 ? (
+          <Typography variant="label" color={colors.textSecondary}>THIS WEEK</Typography>
+        ) : null}
         {rows.map((row) => {
           const tone = STATE_TONE[row.state];
-          return (
-            <Surface key={row.dateKey} level="inset" style={styles.dayRow}>
+          const content = (
+            <Surface level="inset" style={styles.dayRow}>
               <Ionicons name={tone.icon} size={iconSize.sm} color={tone.color} />
               <View style={styles.grow}>
                 {/* A rest day names itself rather than leaving a blank line. */}
@@ -213,7 +244,26 @@ export function MyProgramScreen() {
               </View>
               {/* Status carried by a word, never colour alone. */}
               <Typography variant="label" color={tone.color}>{dayRowLabel(row.state)}</Typography>
+              {row.state === "today" ? (
+                <Ionicons
+                  name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"}
+                  size={iconSize.sm}
+                  color={colors.primary}
+                />
+              ) : null}
             </Surface>
+          );
+          if (row.state !== "today") return <View key={row.dateKey}>{content}</View>;
+          return (
+            <Pressable
+              key={row.dateKey}
+              onPress={startTodaySession}
+              accessibilityRole="button"
+              accessibilityLabel={`${t("myProgram.startToday")}: ${row.title ?? ""}`}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              {content}
+            </Pressable>
           );
         })}
 
@@ -254,4 +304,5 @@ const styles = StyleSheet.create({
     padding: spacing.md, borderRadius: radius.nested, backgroundColor: colors.warningMuted,
   },
   skeleton: { backgroundColor: colors.surfaceInset, borderRadius: radius.nested },
+  pressed: { opacity: 0.7 },
 });

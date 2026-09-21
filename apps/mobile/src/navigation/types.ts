@@ -31,7 +31,8 @@ export type RootStackParamList = {
   CompleteProfile: undefined;
   CoachAssignment: undefined;
   PendingCoach: undefined;
-  TraineeTabs: undefined;
+  /** Nested params let stack screens (e.g. MyProgram) open a specific tab. */
+  TraineeTabs: NavigatorScreenParams<TraineeTabsParamList> | undefined;
   CoachTabs: NavigatorScreenParams<CoachTabsParamList> | undefined;
   Profile: undefined;
   TraineeDetail: { traineeId: string; traineeName: string; traineeTimezone?: string | null };
