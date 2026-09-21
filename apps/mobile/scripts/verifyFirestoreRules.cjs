@@ -1072,6 +1072,17 @@ async function main() {
     // The coach can READ the log — that is how completion is reviewed — but
     // cannot write one on the trainee's behalf.
     await assertSucceeds(getDoc(doc(progCoachDb, "users", "trainee_1", "workouts", "w_program")));
+    // The completion count's bounded query (subscribeToProgramLogs): the
+    // assigned coach may list one program's logs; an unrelated coach may not.
+    const programLogsQuery = (db) => query(
+      collection(db, "users", "trainee_1", "workouts"),
+      where("sourceProgramId", "==", "prog_live"),
+      limit(31),
+    );
+    const listedLogs = await assertSucceeds(getDocs(programLogsQuery(progCoachDb)));
+    assert.deepEqual(listedLogs.docs.map((logDoc) => logDoc.id), ["w_program"]);
+    await assertFails(getDocs(programLogsQuery(progOtherCoachDb)));
+    await assertSucceeds(getDocs(programLogsQuery(progTraineeDb)));
     await assertFails(setDoc(
       doc(progCoachDb, "users", "trainee_1", "workouts", "w_by_coach"),
       { ...logBody, ...validSource }
