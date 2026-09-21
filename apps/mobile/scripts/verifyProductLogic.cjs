@@ -4249,11 +4249,16 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
 {
   const { programStrings: programOnly } = require(path.join(src, "i18n", "programStrings.ts"));
   const { workoutStrings } = require(path.join(src, "i18n", "workoutStrings.ts"));
+  const { nutritionStrings } = require(path.join(src, "i18n", "nutritionStrings.ts"));
   // The tables share one namespace at runtime, so they must never collide.
-  Object.keys(workoutStrings.en).forEach((key) =>
-    assert.equal(key in programOnly.en, false, `duplicate top-level i18n key: ${key}`));
+  const tables = [programOnly, workoutStrings, nutritionStrings];
+  const seenKeys = new Set();
+  tables.forEach((table) => Object.keys(table.en).forEach((key) => {
+    assert.equal(seenKeys.has(key), false, `duplicate top-level i18n key: ${key}`);
+    seenKeys.add(key);
+  }));
   const programStrings = Object.fromEntries(
-    ["en", "fr", "ar"].map((lang) => [lang, { ...programOnly[lang], ...workoutStrings[lang] }]),
+    ["en", "fr", "ar"].map((lang) => [lang, Object.assign({}, ...tables.map((table) => table[lang]))]),
   );
   const {
     formatClientProgramDate: fmtDate,
@@ -4271,6 +4276,12 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     "features/workouts/components/ExerciseSearchModal.tsx",
     "components/WorkoutExerciseCard.tsx",
     "components/WorkoutSetRow.tsx",
+    "screens/trainee/NutritionScreen.tsx",
+    "components/MacroItem.tsx",
+    "components/WaterTracker.tsx",
+    "features/nutrition/components/LogMealModal.tsx",
+    "features/nutrition/components/MealDetailsForm.tsx",
+    "features/nutrition/components/NutritionIntakeForm.tsx",
   ];
   // TypeScript types the string tables, but not the key passed to t(). A typo
   // there renders the raw key on screen, in every language, with no error.
@@ -4297,6 +4308,8 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
       assert.equal(typeof programStrings[lang].exerciseCard.type[type], "string")));
     ["Beginner", "Intermediate", "Advanced"].forEach((level) => ["en", "fr", "ar"].forEach((lang) =>
       assert.equal(typeof programStrings[lang].intake.level[level], "string")));
+    ["Sedentary", "Moderate", "Active"].forEach((level) => ["en", "fr", "ar"].forEach((lang) =>
+      assert.equal(typeof programStrings[lang].nutritionIntake.activity[level], "string")));
   });
 
   // English dates are unchanged by the locale parameter.

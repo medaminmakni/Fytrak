@@ -11,6 +11,7 @@ import {
   Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
 import { colors } from "../../../theme/colors";
 import { Typography } from "../../../components/Typography";
@@ -25,6 +26,7 @@ type LogMealModalProps = {
 };
 
 export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModalProps) {
+  const { t } = useTranslation();
   // Food search lives inside MealDetailsForm — searching is not state this
   // modal needs to know about.
 
@@ -39,7 +41,7 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
   const handleCapturePhoto = async () => {
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
     if (!permissionResult.granted) {
-      ToastService.error("Permission Required", "Camera access is needed.");
+      ToastService.error(t("nutrition.toast.permissionTitle"), t("nutrition.toast.cameraNeeded"));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -53,7 +55,7 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
 
   const handleSave = async () => {
     if (!mealName.trim() || !Number(calories)) {
-      ToastService.error("Missing Info", "Please provide a meal name and calories.");
+      ToastService.error(t("nutrition.toast.missingInfoTitle"), t("nutrition.toast.needNameCalories"));
       return;
     }
     
@@ -81,8 +83,8 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
             <View>
-              <Typography variant="h2" style={styles.modalTitle}>Log a Meal</Typography>
-              <Typography variant="label" color={colors.textMuted}>Search or enter manually</Typography>
+              <Typography variant="h2" style={styles.modalTitle}>{t("mealForm.modalTitle")}</Typography>
+              <Typography variant="label" color={colors.textMuted}>{t("mealForm.modalSubtitle")}</Typography>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#fff" />
@@ -121,7 +123,7 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
                 <ActivityIndicator color="#000" />
               ) : (
                 <>
-                  <Text style={styles.saveBtnText}>LOG THIS MEAL</Text>
+                  <Text style={styles.saveBtnText}>{t("mealForm.save")}</Text>
                   <View style={styles.btnIconCircle}>
                     <Ionicons name="checkmark" size={18} color="#000" />
                   </View>

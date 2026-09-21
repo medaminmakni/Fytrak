@@ -1,6 +1,7 @@
 import React from "react";
 import { View, StyleSheet, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../theme/colors";
 
 interface MacroItemProps {
@@ -19,6 +20,7 @@ interface MacroItemProps {
 }
 
 export function MacroItem({ label, current, target, color, icon }: MacroItemProps) {
+  const { t } = useTranslation();
   const hasTarget = typeof target === "number" && Number.isFinite(target) && target > 0;
   // No target means no proportion to draw. The bar stays empty rather than
   // filling against an invented denominator.
@@ -33,7 +35,7 @@ export function MacroItem({ label, current, target, color, icon }: MacroItemProp
         <View style={[styles.barFill, { width: `${progress * 100}%`, backgroundColor: color }]} />
       </View>
       <Text style={styles.macroValue}>
-        {hasTarget ? `${current}g / ${target}g` : `${current}g logged`}
+        {hasTarget ? t("nutrition.macroOfTarget", { current, target }) : t("nutrition.macroLogged", { current })}
       </Text>
     </View>
   );

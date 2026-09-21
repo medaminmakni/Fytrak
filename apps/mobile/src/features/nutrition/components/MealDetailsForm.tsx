@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import * as Haptics from "expo-haptics";
 import { colors } from "../../../theme/colors";
 import { useFoodSearch } from "../../../hooks/useFoodSearch";
@@ -66,11 +67,12 @@ export function MealDetailsForm({
   onProteinChange,
   onCarbsChange,
   onFatsChange,
-  namePlaceholder = "Meal Name...",
+  namePlaceholder,
   imageUri = null,
   onCapturePhoto,
   onRemovePhoto,
 }: MealDetailsFormProps) {
+  const { t } = useTranslation();
   const { query, setQuery, results, isSearching } = useFoodSearch();
 
   /* Selecting a food FILLS the form. Nothing is committed here — the caller
@@ -92,7 +94,7 @@ export function MealDetailsForm({
         <Ionicons name="search" size={18} color={colors.iconFaint} style={styles.searchIcon} />
         <TextInput
           style={styles.input}
-          placeholder="Search food database..."
+          placeholder={t("mealForm.searchPlaceholder")}
           placeholderTextColor={colors.textDim}
           value={query}
           onChangeText={setQuery}
@@ -116,7 +118,7 @@ export function MealDetailsForm({
                     </View>
                   )}
                 </View>
-                <Text style={styles.resultSub}>{food.brand || "General"} • {food.calories} kcal</Text>
+                <Text style={styles.resultSub}>{t("mealForm.resultKcal", { brand: food.brand || t("mealForm.genericBrand"), kcal: food.calories })}</Text>
               </View>
               <Ionicons name="add-circle" size={20} color={colors.primary} />
             </Pressable>
@@ -129,7 +131,7 @@ export function MealDetailsForm({
         <View style={styles.mealInputRow}>
           <TextInput
             style={styles.mainMealInput}
-            placeholder={namePlaceholder}
+            placeholder={namePlaceholder ?? t("mealForm.namePlaceholder")}
             placeholderTextColor="#333"
             value={name}
             onChangeText={onNameChange}
@@ -153,10 +155,10 @@ export function MealDetailsForm({
         )}
 
         <View style={styles.macroGrid}>
-          <MacroField label="CALORIES" value={calories} onChange={onCaloriesChange} icon="flame" color="#FF9500" unit="kcal" />
-          <MacroField label="PROTEIN" value={protein} onChange={onProteinChange} icon="flash" color="#4ade80" unit="g" />
-          <MacroField label="CARBS" value={carbs} onChange={onCarbsChange} icon="restaurant" color={colors.primary} unit="g" />
-          <MacroField label="FATS" value={fats} onChange={onFatsChange} icon="water" color="#f87171" unit="g" />
+          <MacroField label={t("mealForm.calories")} value={calories} onChange={onCaloriesChange} icon="flame" color="#FF9500" unit="kcal" />
+          <MacroField label={t("mealForm.protein")} value={protein} onChange={onProteinChange} icon="flash" color="#4ade80" unit="g" />
+          <MacroField label={t("mealForm.carbs")} value={carbs} onChange={onCarbsChange} icon="restaurant" color={colors.primary} unit="g" />
+          <MacroField label={t("mealForm.fats")} value={fats} onChange={onFatsChange} icon="water" color="#f87171" unit="g" />
         </View>
       </View>
     </>

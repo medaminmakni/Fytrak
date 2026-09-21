@@ -1,11 +1,12 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, ActivityIndicator, Alert, Image } from "react-native";
+import { I18nManager, Pressable, ScrollView, StyleSheet, View, ActivityIndicator, Alert, Image } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
 import { TAB_BAR_CLEARANCE } from "../../navigation/FytrakTabBar";
 import { colors } from "../../theme/colors";
 import { spacing, radius } from "../../theme/tokens";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { Typography } from "../../components/Typography";
 import { auth } from "../../config/firebase";
 import { NutritionRing } from "../../components/NutritionRing";
@@ -39,6 +40,7 @@ import {
 } from "../../features/plans/planAdapters";
 
 export function NutritionScreen() {
+  const { t } = useTranslation();
   const uid = useCurrentUser();
   const [meals, setMeals] = useState<Meal[]>([]);
   const [prescribed, setPrescribed] = useState<PrescribedMeal[]>([]);
@@ -77,7 +79,7 @@ export function NutritionScreen() {
        * class of mistake as inventing their targets.
        */
       () => {
-        setProfileError("We couldn't load your nutrition profile.");
+        setProfileError("load_failed");
         setIsLoading(false);
       }
     );
@@ -143,7 +145,7 @@ export function NutritionScreen() {
       await saveNutritionIntake(auth.currentUser.uid, data);
       setShowIntake(false);
     } catch (e) {
-      ToastService.error("Error", "Failed to save nutrition details.");
+      ToastService.error(t("nutrition.toast.errorTitle"), t("nutrition.toast.intakeFailed"));
     } finally {
       setIsSavingIntake(false);
     }
@@ -171,7 +173,7 @@ export function NutritionScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       console.error(error);
-      ToastService.error("Error", "Failed to log meal.");
+      ToastService.error(t("nutrition.toast.errorTitle"), t("nutrition.toast.logFailed"));
     } finally {
       setIsSavingMeal(false);
     }
@@ -179,9 +181,9 @@ export function NutritionScreen() {
 
   const handleDeleteMeal = (id: string, name: string) => {
     ToastService.confirm({
-      title: "Delete this meal?",
-      message: `"${name}" will be removed from today's log.`,
-      confirmLabel: "Delete",
+      title: t("nutrition.toast.deleteTitle"),
+      message: t("nutrition.toast.deleteMessage", { name }),
+      confirmLabel: t("nutrition.toast.delete"),
       destructive: true,
       onConfirm: async () => {
         if (auth.currentUser) await deleteMealLog(auth.currentUser.uid, id);
@@ -195,17 +197,17 @@ export function NutritionScreen() {
     try {
       setApplyingPlanId(plan.id);
       await applyPrescribedMeal(uid, plan.id, plan.macros);
-      ToastService.success("Success", "Daily macro targets updated based on your coach's plan.");
-    } catch (error) { console.error(error); ToastService.error("Error", "Failed to apply plan."); }
+      ToastService.success(t("nutrition.toast.appliedTitle"), t("nutrition.toast.appliedMessage"));
+    } catch (error) { console.error(error); ToastService.error(t("nutrition.toast.errorTitle"), t("nutrition.toast.applyFailed")); }
     finally { setApplyingPlanId(null); }
   };
 
   if (profileError) {
     return (
-      <ScreenShell title="Nutrition" subtitle="Track your macros" contentStyle={styles.shellContent}>
+      <ScreenShell title={t("nutrition.title")} subtitle={t("nutrition.subtitle")} contentStyle={styles.shellContent}>
         <ErrorState
-          title="We couldn't load your nutrition profile"
-          message="Your meals and targets have not been changed. Check your connection and try again."
+          title={t("nutrition.loadErrorTitle")}
+          message={t("nutrition.loadErrorMessage")}
           onRetry={() => {
             setProfileError(null);
             setIsLoading(true);
@@ -218,7 +220,7 @@ export function NutritionScreen() {
 
   if (showIntake) {
     return (
-      <ScreenShell title="Nutrition" subtitle="Medical and lifestyle intake" contentStyle={styles.shellContent}>
+      <ScreenShell title={t("nutrition.title")} subtitle={t("nutrition.intakeSubtitle")} contentStyle={styles.shellContent}>
         <NutritionIntakeForm onSave={handleSaveIntake} isSaving={isSavingIntake} />
       </ScreenShell>
     );
@@ -226,7 +228,7 @@ export function NutritionScreen() {
 
   return (
     <>
-      <ScreenShell title="Nutrition" subtitle="Track your macros" contentStyle={styles.shellContent}>
+      <ScreenShell title={t("nutrition.title")} subtitle={t("nutrition.subtitle")} contentStyle={styles.shellContent}>
         {isLoading ? <View style={styles.loader}><ActivityIndicator color={colors.primary} /></View> : (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
             
@@ -234,11 +236,11 @@ export function NutritionScreen() {
             <Surface style={styles.summaryCard}>
               <View style={styles.summaryHeader}>
                 <View style={{ flex: 1 }}>
-                  <Typography variant="label" color={colors.textMuted}>CALORIE INTAKE</Typography>
+                  <Typography variant="label" color={colors.textMuted}>{t("nutrition.calorieIntake")}</Typography>
                   <Typography variant="metric" style={styles.largeMetric}>
                     {totals.calories}{" "}
                     <Typography style={styles.metricSub}>
-                      {hasTargets ? `/ ${targets.calories} kcal` : "kcal logged"}
+                      {hasTargets ? t("nutrition.ofTargetKcal", { target: targets.calories }) : t("nutrition.kcalLogged")}
                     </Typography>
                   </Typography>
                   {/*
@@ -247,16 +249,16 @@ export function NutritionScreen() {
                   */}
                   {!hasTargets && (
                     <Typography variant="label" color={colors.textDim}>
-                      No nutrition targets set
+                      {t("nutrition.noTargets")}
                     </Typography>
                   )}
                 </View>
                 <NutritionRing current={totals.calories} target={targets?.calories ?? null} />
               </View>
               <View style={styles.macrosRow}>
-                <MacroItem label="Protein" current={totals.protein} target={targets?.protein ?? null} color={colors.success} icon="flash" />
-                <MacroItem label="Carbs" current={totals.carbs} target={targets?.carbs ?? null} color={colors.primary} icon="restaurant" />
-                <MacroItem label="Fats" current={totals.fats} target={targets?.fats ?? null} color={colors.danger} icon="water" />
+                <MacroItem label={t("nutrition.protein")} current={totals.protein} target={targets?.protein ?? null} color={colors.success} icon="flash" />
+                <MacroItem label={t("nutrition.carbs")} current={totals.carbs} target={targets?.carbs ?? null} color={colors.primary} icon="restaurant" />
+                <MacroItem label={t("nutrition.fats")} current={totals.fats} target={targets?.fats ?? null} color={colors.danger} icon="water" />
               </View>
             </Surface>
 
@@ -266,14 +268,14 @@ export function NutritionScreen() {
                 <View style={styles.bannerHeader}>
                   <Ionicons name="sparkles" size={18} color={colors.primary} />
                   <Typography variant="label" color={colors.primary} style={{ fontWeight: '900' }}>
-                    {todayNutritionPlan.sourceType === "daily" ? "TODAY'S COACH PLAN" : "UNSCHEDULED COACH PLAN"}
+                    {todayNutritionPlan.sourceType === "daily" ? t("nutrition.todaysCoachPlan") : t("nutrition.unscheduledCoachPlan")}
                   </Typography>
                 </View>
                 <Typography variant="h2" style={styles.bannerTitle}>{visibleCoachPlan.title}</Typography>
                 <View style={styles.bannerMacros}>
-                  <MacroStat val={visibleCoachPlan.macros.calories} label="KCALS" />
-                  <MacroStat val={visibleCoachPlan.macros.protein} label="PRO" />
-                  <MacroStat val={visibleCoachPlan.macros.carbs} label="CARBS" />
+                  <MacroStat val={visibleCoachPlan.macros.calories} label={t("nutrition.statKcal")} />
+                  <MacroStat val={visibleCoachPlan.macros.protein} label={t("nutrition.statProtein")} />
+                  <MacroStat val={visibleCoachPlan.macros.carbs} label={t("nutrition.statCarbs")} />
                 </View>
                 <Pressable
                   style={styles.applyBtn}
@@ -282,7 +284,7 @@ export function NutritionScreen() {
                 >
                   {applyingPlanId === visibleCoachPlan.id
                     ? <ActivityIndicator size="small" color="#000" />
-                    : <><Typography style={styles.applyBtnText}>{visibleCoachPlan.isApplied ? "TARGETS APPLIED" : "APPLY TARGETS"}</Typography><Ionicons name="checkmark-circle" size={18} color="#000" /></>}
+                    : <><Typography style={styles.applyBtnText}>{visibleCoachPlan.isApplied ? t("nutrition.targetsApplied") : t("nutrition.applyTargets")}</Typography><Ionicons name="checkmark-circle" size={18} color="#000" /></>}
                 </Pressable>
               </View>
             )}
@@ -297,11 +299,11 @@ export function NutritionScreen() {
                   <Ionicons name="add" size={24} color={colors.primaryText} />
                 </View>
                 <View>
-                  <Typography variant="h2" style={{ fontSize: 18, marginBottom: 2 }}>Log a Meal</Typography>
-                  <Typography variant="label" color={colors.textDim}>Add entries to your daily diary</Typography>
+                  <Typography variant="h2" style={{ fontSize: 18, marginBottom: 2 }}>{t("nutrition.logMeal")}</Typography>
+                  <Typography variant="label" color={colors.textDim}>{t("nutrition.logMealHint")}</Typography>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.borderSubtle} />
+              <Ionicons name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"} size={20} color={colors.borderSubtle} />
             </Pressable>
 
             {/*
@@ -316,12 +318,12 @@ export function NutritionScreen() {
             <View style={styles.historySection}>
               <View style={styles.sectionHeader}>
                 <Ionicons name="list" size={18} color={colors.primary} />
-                <Typography variant="h2" style={{ fontSize: 16 }}>Today's Log</Typography>
+                <Typography variant="h2" style={{ fontSize: 16 }}>{t("nutrition.todaysLog")}</Typography>
               </View>
               {meals.length === 0 ? (
                 <View style={styles.emptyHistory}>
                   <Ionicons name="restaurant-outline" size={32} color={colors.borderStrong} />
-                  <Typography variant="label" color={colors.textDim} style={{ marginTop: 10 }}>No meals logged yet today</Typography>
+                  <Typography variant="label" color={colors.textDim} style={{ marginTop: 10 }}>{t("nutrition.noMeals")}</Typography>
                 </View>
               ) : (
                 meals.map((meal) => (
@@ -336,8 +338,8 @@ export function NutritionScreen() {
                       <Typography variant="label" color={colors.textFaint} style={{ fontSize: 11 }}>{meal.time}</Typography>
                     </View>
                     <View style={styles.mealStats}>
-                      <Typography variant="h2" style={styles.mealCalories}>{meal.calories} <Typography style={{ fontSize: 11, color: colors.textFaint }}>kcal</Typography></Typography>
-                      <Typography variant="label" color={colors.success} style={{ fontSize: 11, fontWeight: '900' }}>{meal.protein}g Protein</Typography>
+                      <Typography variant="h2" style={styles.mealCalories}>{meal.calories} <Typography style={{ fontSize: 11, color: colors.textFaint }}>{t("nutrition.kcal")}</Typography></Typography>
+                      <Typography variant="label" color={colors.success} style={{ fontSize: 11, fontWeight: '900' }}>{t("nutrition.proteinG", { value: meal.protein })}</Typography>
                     </View>
                   </Pressable>
                 ))

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../../../theme/colors";
 import { spacing, radius } from "../../../theme/tokens";
 import { SectionTitle } from "../../../components/SectionTitle";
@@ -20,6 +21,7 @@ export function NutritionIntakeForm({ onSave, isSaving }: NutritionIntakeFormPro
   /* Android resizes for the keyboard but does not scroll the focused
      field into view; this does. See the hook for why. */
   const { scrollRef, onScroll } = useScrollToFocusedInput();
+  const { t } = useTranslation();
 
   const [activityLevel, setActivityLevel] = useState("Moderate");
   const [allergies, setAllergies] = useState("");
@@ -74,47 +76,47 @@ export function NutritionIntakeForm({ onSave, isSaving }: NutritionIntakeFormPro
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.formCard}>
-        <SectionTitle title="Lifestyle" icon="body" />
-        <Text style={styles.label}>Daily Activity Level</Text>
+        <SectionTitle title={t("nutritionIntake.lifestyle")} icon="body" />
+        <Text style={styles.label}>{t("nutritionIntake.activityLevel")}</Text>
         <View style={styles.groupRow}>
           {["Sedentary", "Moderate", "Active"].map(l => (
             <Pressable key={l} style={[styles.pill, styles.pillFill, activityLevel === l && styles.pillActive]} onPress={() => setActivityLevel(l)}>
-              <Text style={[styles.pillText, activityLevel === l && styles.pillTextActive]}>{l.toUpperCase()}</Text>
+              <Text style={[styles.pillText, activityLevel === l && styles.pillTextActive]}>{t(`nutritionIntake.activity.${l}`)}</Text>
             </Pressable>
           ))}
         </View>
         <View style={styles.row}>
-          <MetricStepper label="Coffee / Day" value={coffee} onAdjust={(d) => setCoffee(Math.max(0, coffee + d))} />
-          <MetricStepper label="Sleep (hrs)" value={sleep} onAdjust={(d) => setSleep(Math.max(2, sleep + d))} />
+          <MetricStepper label={t("nutritionIntake.coffee")} value={coffee} onAdjust={(d) => setCoffee(Math.max(0, coffee + d))} />
+          <MetricStepper label={t("nutritionIntake.sleepHours")} value={sleep} onAdjust={(d) => setSleep(Math.max(2, sleep + d))} />
         </View>
 
-        <SectionTitle title="Medical" icon="medkit" />
+        <SectionTitle title={t("nutritionIntake.medical")} icon="medkit" />
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Food Allergies</Text>
+          <Text style={styles.label}>{t("nutritionIntake.allergies")}</Text>
           <TextInput style={styles.input} placeholderTextColor={colors.textFaint} value={allergies} onChangeText={setAllergies} />
         </View>
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Medications / Supplements</Text>
+          <Text style={styles.label}>{t("nutritionIntake.medications")}</Text>
           <TextInput style={styles.input} placeholderTextColor={colors.textFaint} value={supps} onChangeText={setSupps} />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Bedtime & Wake-up</Text>
+          <Text style={styles.label}>{t("nutritionIntake.bedWake")}</Text>
           <View style={styles.row}>
             <Pressable style={[styles.input, { flex: 1 }]} onPress={() => setShowBedtimePicker(true)}>
               <Text style={styles.timeText}>{bedtime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-              <Text style={styles.miniLabel}>BEDTIME</Text>
+              <Text style={styles.miniLabel}>{t("nutritionIntake.bedtime")}</Text>
             </Pressable>
             <Pressable style={[styles.input, { flex: 1 }]} onPress={() => setShowWakeUpPicker(true)}>
               <Text style={styles.timeText}>{wakeUpTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-              <Text style={styles.miniLabel}>WAKE-UP</Text>
+              <Text style={styles.miniLabel}>{t("nutritionIntake.wakeUp")}</Text>
             </Pressable>
           </View>
           {showBedtimePicker && <DateTimePicker value={bedtime} mode="time" display="spinner" onChange={(_, d) => { setShowBedtimePicker(false); if (d) setBedtime(d); }} />}
           {showWakeUpPicker && <DateTimePicker value={wakeUpTime} mode="time" display="spinner" onChange={(_, d) => { setShowWakeUpPicker(false); if (d) setWakeUpTime(d); }} />}
         </View>
 
-        <SectionTitle title="Habits" icon="cafe" />
+        <SectionTitle title={t("nutritionIntake.habits")} icon="cafe" />
         {/*
           Both columns are label-over-control so they line up.
 
@@ -125,27 +127,27 @@ export function NutritionIntakeForm({ onSave, isSaving }: NutritionIntakeFormPro
         */}
         <View style={styles.row}>
           <View style={styles.rowItem}>
-            <Text style={styles.fieldLabel}>Smoker</Text>
+            <Text style={styles.fieldLabel}>{t("nutritionIntake.smoker")}</Text>
             <Pressable
               style={[styles.pill, smoker && styles.pillActive]}
               onPress={() => setSmoker(!smoker)}
               accessibilityRole="switch"
               accessibilityState={{ checked: smoker }}
-              accessibilityLabel="Smoker"
+              accessibilityLabel={t("nutritionIntake.smoker")}
             >
-              <Text style={[styles.pillText, smoker && styles.pillTextActive]}>{smoker ? "YES" : "NO"}</Text>
+              <Text style={[styles.pillText, smoker && styles.pillTextActive]}>{smoker ? t("nutritionIntake.yes") : t("nutritionIntake.no")}</Text>
             </Pressable>
           </View>
-          {smoker && <MetricStepper label="Cigs / Day" value={cigs} onAdjust={(d) => setCigs(Math.max(1, cigs + d))} />}
+          {smoker && <MetricStepper label={t("nutritionIntake.cigsPerDay")} value={cigs} onAdjust={(d) => setCigs(Math.max(1, cigs + d))} />}
         </View>
 
-        <SectionTitle title="Preferences" icon="restaurant" />
+        <SectionTitle title={t("nutritionIntake.preferences")} icon="restaurant" />
         <View style={styles.inputGroup}>
-          <TextInput style={styles.input} placeholder="Favorite dishes or preferences..." placeholderTextColor={colors.textFaint} value={dishes} onChangeText={setDishes} />
+          <TextInput style={styles.input} placeholder={t("nutritionIntake.dishesPlaceholder")} placeholderTextColor={colors.textFaint} value={dishes} onChangeText={setDishes} />
         </View>
 
         <Pressable style={styles.saveBtn} onPress={handleComplete} disabled={isSaving}>
-          {isSaving ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.saveBtnText}>COMPLETE NUTRITION PROFILE</Text>}
+          {isSaving ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.saveBtnText}>{t("nutritionIntake.complete")}</Text>}
         </Pressable>
       </View>
     </ScrollView>
