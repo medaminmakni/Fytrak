@@ -1,6 +1,6 @@
 import { I18nManager, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useTranslation } from "react-i18next";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { Surface } from "../../../components/Surface";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
@@ -25,13 +25,13 @@ type Props = {
  * render nothing, because a row that says "no program" would be noise on Home.
  */
 export function ProgramEntryRow({ state, onPress }: Props) {
-  const { t } = useTranslation();
+  const { t, formatDate } = useLocaleFormat();
 
   let subtitle: string;
   if (state.kind === "active") {
     subtitle = t("myProgram.entryActive", { week: state.weekNumber, total: state.totalWeeks, title: state.title });
   } else if (state.kind === "upcoming") {
-    subtitle = t("myProgram.entryUpcoming", { title: state.title, date: state.startLabel });
+    subtitle = t("myProgram.entryUpcoming", { title: state.title, date: formatDate(state.startDateKey) });
   } else if (state.kind === "completed") {
     subtitle = t("myProgram.entryCompleted", { title: state.title });
   } else {

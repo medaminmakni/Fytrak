@@ -5,6 +5,7 @@ import { Surface } from "../../../components/Surface";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../../theme/tokens";
 import type { TodayState } from "../todayState";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 
 type Props = {
   state: TodayState;
@@ -29,13 +30,15 @@ type Props = {
  * yellow meaningless.
  */
 export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) {
+  const { t, tCount } = useLocaleFormat();
+
   if (state.kind === "loading") {
     return (
       <Surface style={styles.flatCard}>
         <View style={styles.row}>
           <ActivityIndicator size="small" color={colors.textTertiary} />
           <Typography variant="body" color={colors.textTertiary}>
-            Loading today's plan…
+            {t("today.loading")}
           </Typography>
         </View>
       </Surface>
@@ -54,20 +57,20 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
           <Ionicons name="alert-circle-outline" size={iconSize.md} color={colors.warning} />
           <View style={styles.grow}>
             <Typography variant="bodyStrong" color={colors.warning}>
-              Unavailable — could not load
+              {t("today.unavailableTitle")}
             </Typography>
             <Typography variant="label" color={colors.textTertiary}>
-              This is not the same as having no plan.
+              {t("today.unavailableHint")}
             </Typography>
           </View>
           {onRetry ? (
             <Pressable
               onPress={onRetry}
               accessibilityRole="button"
-              accessibilityLabel="Retry loading today's plan"
+              accessibilityLabel={t("today.retryA11y")}
               style={styles.retry}
             >
-              <Typography variant="label" color={colors.warning}>Retry</Typography>
+              <Typography variant="label" color={colors.warning}>{t("common.retry")}</Typography>
             </Pressable>
           ) : null}
         </View>
@@ -82,10 +85,10 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
           <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.success} />
           <View style={styles.grow}>
             <Typography variant="h2">
-              {state.sessions > 1 ? `${state.sessions} sessions logged` : "Session logged"}
+              {tCount("today.sessionLogged", state.sessions)}
             </Typography>
             <Typography variant="label" color={colors.textSecondary}>
-              {coachName ? `${coachName} can see it.` : "That's today done."}
+              {coachName ? t("today.coachCanSee", { coach: coachName }) : t("today.dayDone")}
             </Typography>
           </View>
         </View>
@@ -99,13 +102,13 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
         <View style={styles.row}>
           <Ionicons name="moon-outline" size={iconSize.lg} color={colors.textSecondary} />
           <View style={styles.grow}>
-            <Typography variant="h2">Rest day</Typography>
+            <Typography variant="h2">{t("today.restTitle")}</Typography>
             {/*
               Says why there is nothing here. Silence on a rest day otherwise
               reads as a bug — the app having lost the plan.
             */}
             <Typography variant="label" color={colors.textSecondary}>
-              Nothing to train. Your program has today off.
+              {t("today.restMessage")}
             </Typography>
           </View>
         </View>
@@ -117,18 +120,17 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
   const isPlanned = state.kind === "session_planned";
   const kicker = isPlanned
     ? state.fromCoach && coachName
-      ? `Today's session · from ${coachName}`
-      : "Today's session"
-    : "Nothing planned for today";
-  const title = isPlanned ? state.title : "Log a workout";
+      ? t("today.kickerFromCoach", { coach: coachName })
+      : t("today.kicker")
+    : t("today.kickerNone");
+  const title = isPlanned ? state.title : t("today.logWorkout");
   const detail = isPlanned
     ? [
-        state.exerciseCount !== null ? `${state.exerciseCount} exercises` : null,
-        state.loggedSessions > 0
-          ? `${state.loggedSessions} ${state.loggedSessions === 1 ? "session" : "sessions"} already logged`
-          : null,
+        state.exerciseCount !== null ? tCount("programCounts.exercises", state.exerciseCount) : null,
+        state.loggedSessions > 0 ? tCount("today.alreadyLogged", state.loggedSessions) : null,
       ].filter(Boolean).join(" · ")
-    : "No plan reaches today. You can still train and log it.";
+    : t("today.noPlanDetail");
+  const action = isPlanned ? t("today.startSession") : t("today.logWorkout");
 
   return (
     <View style={styles.accentCard}>
@@ -140,11 +142,11 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
       <Pressable
         onPress={onStart}
         accessibilityRole="button"
-        accessibilityLabel={isPlanned ? "Start the session" : "Log a workout"}
+        accessibilityLabel={action}
         style={styles.accentButton}
       >
         <Typography variant="button" color={colors.primary}>
-          {isPlanned ? "Start the session" : "Log a workout"}
+          {action}
         </Typography>
       </Pressable>
     </View>

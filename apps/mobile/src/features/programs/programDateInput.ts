@@ -23,20 +23,47 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  * same session. A coach reading that has to stop and check whether they are
  * looking at two different things.
  */
-export const formatClientProgramDate = (dateKey: string | null | undefined): string | null => {
+/**
+ * Localised formatting for a non-English app language.
+ *
+ * English keeps the hand-rolled output above, byte for byte — it is asserted in
+ * tests and matches the design. Other languages go through `Intl` pinned to
+ * UTC, which is what keeps a date key on its own day whatever the device zone.
+ * If the runtime lacks the locale, the English form is returned rather than
+ * nothing: a readable date in the wrong language beats a blank.
+ */
+const intlFormat = (date: Date, locale: string | undefined, options: Intl.DateTimeFormatOptions): string | null => {
+  if (!locale || locale.toLowerCase().startsWith("en")) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(date);
+  } catch {
+    return null;
+  }
+};
+
+export const formatClientProgramDate = (
+  dateKey: string | null | undefined,
+  locale?: string,
+): string | null => {
   if (!isValidDateKey(dateKey)) return null;
   const date = new Date(`${dateKey}T00:00:00.000Z`);
-  return `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  return intlFormat(date, locale, { weekday: "short", day: "numeric", month: "short" })
+    ?? `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 };
 
 /** "17 Aug – 30 Aug". Null unless BOTH ends are known — a half range is not a range. */
 export const programDateRangeLabel = (
   startDateKey: string | null | undefined,
   endDateKey: string | null | undefined,
+  locale?: string,
 ): string | null => {
   if (!isValidDateKey(startDateKey) || !isValidDateKey(endDateKey)) return null;
   const from = new Date(`${startDateKey}T00:00:00.000Z`);
   const to = new Date(`${endDateKey}T00:00:00.000Z`);
+  const dayMonth: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+  const fromLocal = intlFormat(from, locale, dayMonth);
+  const toLocal = intlFormat(to, locale, dayMonth);
+  if (fromLocal && toLocal) return `${fromLocal} – ${toLocal}`;
   return `${from.getUTCDate()} ${MONTHS[from.getUTCMonth()]} – ${to.getUTCDate()} ${MONTHS[to.getUTCMonth()]}`;
 };
 

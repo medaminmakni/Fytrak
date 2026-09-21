@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { I18nManager, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useTranslation } from "react-i18next";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenShell } from "../../components/ScreenShell";
 import { Surface } from "../../components/Surface";
@@ -17,9 +17,8 @@ import { subscribeToWorkouts } from "../../services/workoutService";
 import type { WorkoutLog } from "../../types/domain";
 import { useClientDateKey } from "../../hooks/useClientDateKey";
 import { useUserProfile } from "../../hooks/useUserProfile";
-import { programDateRangeLabel } from "../../features/programs/programDateInput";
+import { programEndDateKey } from "../../features/programs/programManagement";
 import {
-  dayRowLabel,
   nextTraineeSession,
   programSessionOn,
   selectTraineeProgram,
@@ -51,7 +50,7 @@ const STATE_TONE: Record<DayRowState, { color: string; icon: keyof typeof Ionico
 
 export function MyProgramScreen() {
   const navigation = useNavigation<RootStackNavigation>();
-  const { t } = useTranslation();
+  const { t, tCount, formatDate, formatRange } = useLocaleFormat();
   const uid = auth.currentUser?.uid ?? "";
   const { profile } = useUserProfile();
   /*
@@ -148,7 +147,7 @@ export function MyProgramScreen() {
   const body = () => {
     if (state.kind === "loading") {
       return (
-        <View style={styles.list} accessibilityLabel="Loading your program">
+        <View style={styles.list} accessibilityLabel={t("myProgram.loadingA11y")}>
           {[0, 1, 2].map((key) => (
             <Surface key={key} style={styles.card}>
               <View style={[styles.skeleton, { width: "60%", height: 20 }]} />
@@ -162,8 +161,8 @@ export function MyProgramScreen() {
     if (state.kind === "error") {
       return (
         <ErrorState
-          title="Couldn't load your program"
-          message="Check the connection and try again."
+          title={t("myProgram.errorTitle")}
+          message={t("common.checkConnection")}
           onRetry={() => setRetryToken((token) => token + 1)}
         />
       );
@@ -173,8 +172,8 @@ export function MyProgramScreen() {
       return (
         <EmptyState
           icon="calendar-outline"
-          title="No program yet"
-          message="Log your own workouts any time. When your coach assigns a program, it appears here."
+          title={t("myProgram.noneTitle")}
+          message={t("myProgram.noneMessage")}
         />
       );
     }
@@ -183,8 +182,8 @@ export function MyProgramScreen() {
       return (
         <EmptyState
           icon="time-outline"
-          title={`Starts ${state.startLabel}`}
-          message={`${state.title} begins then. Nothing is scheduled for you before that.`}
+          title={t("myProgram.upcomingTitle", { date: formatDate(state.startDateKey) })}
+          message={t("myProgram.upcomingMessage", { title: state.title })}
         />
       );
     }
@@ -196,18 +195,20 @@ export function MyProgramScreen() {
           <Typography variant="label" color={colors.textSecondary}>
             {[
               program?.coachName?.trim() || null,
-              programDateRangeLabel(
+              // The whole program's span. This used to end at the last row of
+              // THIS WEEK, so a two-week block read as a single week.
+              formatRange(
                 program?.startDateKey,
-                rows.length > 0 ? rows[rows.length - 1].dateKey : null,
+                programEndDateKey(program?.startDateKey, program?.durationWeeks ?? 0),
               ),
             ].filter(Boolean).join(" · ")}
           </Typography>
           {state.kind === "active" ? (
             <Typography variant="bodyStrong">
-              Week {state.weekNumber} of {state.totalWeeks}
+              {t("myProgram.weekOf", { week: state.weekNumber, total: state.totalWeeks })}
             </Typography>
           ) : (
-            <Typography variant="bodyStrong">Program completed</Typography>
+            <Typography variant="bodyStrong">{t("myProgram.completed")}</Typography>
           )}
         </Surface>
 
@@ -215,13 +216,13 @@ export function MyProgramScreen() {
           <View style={styles.notice}>
             <Ionicons name="cloud-offline-outline" size={iconSize.sm} color={colors.warning} />
             <Typography variant="label" color={colors.textSecondary} style={styles.grow}>
-              Couldn't check which sessions you've logged. The schedule below is accurate.
+              {t("myProgram.logsFailed")}
             </Typography>
           </View>
         ) : null}
 
         {rows.length > 0 ? (
-          <Typography variant="label" color={colors.textSecondary}>THIS WEEK</Typography>
+          <Typography variant="label" color={colors.textSecondary}>{t("myProgram.thisWeek")}</Typography>
         ) : null}
         {rows.map((row) => {
           const tone = STATE_TONE[row.state];
@@ -231,19 +232,20 @@ export function MyProgramScreen() {
               <View style={styles.grow}>
                 {/* A rest day names itself rather than leaving a blank line. */}
                 <Typography variant="bodyStrong" color={row.title ? colors.text : colors.textSecondary}>
-                  {row.title ?? "Rest day"}
+                  {row.title ?? t("programDay.rest")}
                 </Typography>
                 <Typography variant="label" color={colors.textTertiary}>
-                  {row.dateLabel}
-                  {row.title
-                    ? ` · ${row.exerciseCount} exercise${row.exerciseCount === 1 ? "" : "s"}${
-                        row.estimatedMinutes !== null ? ` · est. ${row.estimatedMinutes} min` : ""
-                      }`
-                    : ""}
+                  {[
+                    formatDate(row.dateKey),
+                    row.title ? tCount("programCounts.exercises", row.exerciseCount) : null,
+                    row.title && row.estimatedMinutes !== null
+                      ? t("programCounts.estMinutes", { minutes: row.estimatedMinutes })
+                      : null,
+                  ].filter(Boolean).join(" · ")}
                 </Typography>
               </View>
               {/* Status carried by a word, never colour alone. */}
-              <Typography variant="label" color={tone.color}>{dayRowLabel(row.state)}</Typography>
+              <Typography variant="label" color={tone.color}>{t(`programDay.${row.state}`)}</Typography>
               {row.state === "today" ? (
                 <Ionicons
                   name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"}
@@ -269,10 +271,10 @@ export function MyProgramScreen() {
 
         {next ? (
           <Surface style={styles.card}>
-            <Typography variant="label" color={colors.textSecondary}>NEXT SESSION</Typography>
-            <Typography variant="bodyStrong">{next.dateLabel} · {next.title}</Typography>
+            <Typography variant="label" color={colors.textSecondary}>{t("myProgram.nextSession")}</Typography>
+            <Typography variant="bodyStrong">{formatDate(next.dateKey)} · {next.title}</Typography>
             <Typography variant="label" color={colors.textTertiary}>
-              {next.exerciseCount} exercise{next.exerciseCount === 1 ? "" : "s"}
+              {tCount("programCounts.exercises", next.exerciseCount)}
             </Typography>
           </Surface>
         ) : null}
@@ -282,7 +284,7 @@ export function MyProgramScreen() {
 
   return (
     <ScreenShell
-      title="My program"
+      title={t("myProgram.title")}
       leftActionIcon="chevron-back"
       onLeftAction={() => navigation.goBack()}
     >

@@ -15,11 +15,9 @@ import { subscribeToTraineePrograms, type Program } from "../../services/program
 import { subscribeToProgramLogs, type WorkoutLog } from "../../services/workoutService";
 import { LOAD_TIMEOUT_MS } from "../../hooks/useTraineeDetailData";
 import type { RootStackParamList } from "../../navigation/types";
-import { programLevelLabel } from "../../features/programs/programSchedule";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import {
   buildProgramEntryModel,
-  formatClientProgramDate,
-  programDateRangeLabel,
   type ProgramEntryCard,
 } from "../../features/programs/programEntry";
 import type { ProgramLifecycle } from "../../features/programs/programManagement";
@@ -49,25 +47,25 @@ import type { ProgramLifecycle } from "../../features/programs/programManagement
  * so rather than substituting the coach's.
  */
 
-type LifecycleTone = { label: string; color: string };
-
-const LIFECYCLE_TONE: Record<ProgramLifecycle, LifecycleTone> = {
-  active: { label: "Active", color: colors.success },
-  upcoming: { label: "Upcoming", color: colors.info },
-  completed: { label: "Completed", color: colors.textSecondary },
+/** Label keys live under `coachPrograms.lifecycle.*`. */
+const LIFECYCLE_TONE: Record<ProgramLifecycle, string> = {
+  active: colors.success,
+  upcoming: colors.info,
+  completed: colors.textSecondary,
   // The honest word for a program a later assignment overlapped. Not "expired":
   // it did not run its course, it was replaced.
-  superseded: { label: "Superseded", color: colors.warning },
-  unscheduled: { label: "Not scheduled", color: colors.textTertiary },
+  superseded: colors.warning,
+  unscheduled: colors.textTertiary,
 };
 
 /** Status is carried by a dot AND a word — never colour alone. */
 function StatusPill({ lifecycle }: { lifecycle: ProgramLifecycle }) {
-  const tone = LIFECYCLE_TONE[lifecycle];
+  const { t } = useLocaleFormat();
+  const color = LIFECYCLE_TONE[lifecycle];
   return (
     <View style={styles.pill}>
-      <View style={[styles.dot, { backgroundColor: tone.color }]} />
-      <Typography variant="label" color={tone.color}>{tone.label}</Typography>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Typography variant="label" color={color}>{t(`coachPrograms.lifecycle.${lifecycle}`)}</Typography>
     </View>
   );
 }
@@ -79,20 +77,24 @@ function ProgramCard({
   card: ProgramEntryCard<Program> & { logsNotice?: string | null };
   showNext?: boolean;
 }) {
-  const range = programDateRangeLabel(card.startDateKey, card.endDateKey);
-  const meta = [card.coachName?.trim() || null, programLevelLabel(card.level), range]
+  const { t, tCount, formatDate, formatRange } = useLocaleFormat();
+  const range = formatRange(card.startDateKey, card.endDateKey);
+  const level = card.level === "BEGINNER" || card.level === "INTERMEDIATE" || card.level === "ADVANCED"
+    ? t(`programLevel.${card.level}`)
+    : t("programLevel.unset");
+  const meta = [card.coachName?.trim() || null, level, range]
     .filter((part): part is string => Boolean(part))
     .join(" · ");
 
   return (
     <Surface style={styles.card}>
       <StatusPill lifecycle={card.lifecycle} />
-      <Typography variant="h2">{card.title?.trim() || "Untitled program"}</Typography>
+      <Typography variant="h2">{card.title?.trim() || t("coachPrograms.untitled")}</Typography>
       <Typography variant="label" color={colors.textSecondary}>{meta}</Typography>
 
       {card.weekNumber !== null && card.totalWeeks > 0 ? (
         <Typography variant="bodyStrong">
-          Week {card.weekNumber} of {card.totalWeeks}
+          {t("coachPrograms.weekOf", { week: card.weekNumber, total: card.totalWeeks })}
         </Typography>
       ) : null}
 
@@ -103,7 +105,7 @@ function ProgramCard({
       */}
       {card.unscheduledSessions > 0 ? (
         <Typography variant="label" color={colors.textTertiary}>
-          {card.unscheduledSessions} session{card.unscheduledSessions === 1 ? "" : "s"} have no date and are not scheduled.
+          {tCount("coachPrograms.unscheduledSessions", card.unscheduledSessions)}
         </Typography>
       ) : null}
 
@@ -113,9 +115,11 @@ function ProgramCard({
       */}
       {card.loggedSessions !== null && card.dueSessions !== null && card.dueSessions > 0 ? (
         <Typography variant="label" color={colors.textSecondary}>
-          {card.lifecycle === "active"
-            ? `Logged ${card.loggedSessions} of ${card.dueSessions} session${card.dueSessions === 1 ? "" : "s"} so far · ${card.scheduledSessions} scheduled`
-            : `Logged ${card.loggedSessions} of ${card.dueSessions} session${card.dueSessions === 1 ? "" : "s"}`}
+          {tCount(
+            card.lifecycle === "active" ? "coachPrograms.loggedSoFar" : "coachPrograms.logged",
+            card.dueSessions,
+            { logged: card.loggedSessions, due: card.dueSessions, scheduled: card.scheduledSessions },
+          )}
         </Typography>
       ) : null}
       {card.logsNotice ? (
@@ -123,15 +127,17 @@ function ProgramCard({
       ) : null}
       {showNext && card.nextSession ? (
         <View style={styles.nextBlock}>
-          <Typography variant="label" color={colors.textSecondary}>NEXT SCHEDULED</Typography>
+          <Typography variant="label" color={colors.textSecondary}>{t("coachPrograms.nextScheduled")}</Typography>
           <Typography variant="bodyStrong">
-            {formatClientProgramDate(card.nextSession.dateKey)} · {card.nextSession.title}
+            {formatDate(card.nextSession.dateKey)} · {card.nextSession.title}
           </Typography>
           <Typography variant="label" color={colors.textTertiary}>
-            {card.nextSession.exerciseCount} exercise{card.nextSession.exerciseCount === 1 ? "" : "s"}
-            {card.nextSession.estimatedMinutes !== null
-              ? ` · est. ${card.nextSession.estimatedMinutes} min`
-              : ""}
+            {[
+              tCount("programCounts.exercises", card.nextSession.exerciseCount),
+              card.nextSession.estimatedMinutes !== null
+                ? t("programCounts.estMinutes", { minutes: card.nextSession.estimatedMinutes })
+                : null,
+            ].filter(Boolean).join(" · ")}
           </Typography>
         </View>
       ) : null}
@@ -143,7 +149,8 @@ export function TraineeProgramsScreen() {
   const route = useRoute<RouteProp<RootStackParamList, "TraineePrograms">>();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, "TraineePrograms">>();
   const traineeId: string = route.params?.traineeId || "";
-  const traineeName: string = route.params?.traineeName || "This client";
+  const { t, tCount } = useLocaleFormat();
+  const traineeName: string = route.params?.traineeName || t("coachPrograms.thisClient");
   const traineeTimezone: string | null = route.params?.traineeTimezone ?? null;
 
   /*
@@ -279,13 +286,13 @@ export function TraineeProgramsScreen() {
         active: {
           ...built.active,
           logsNotice: programLogs.status === "error"
-            ? "Couldn't check which sessions were logged."
-            : "Too many logs to count reliably here.",
+            ? t("coachPrograms.logsFailed")
+            : t("coachPrograms.logsTruncated"),
         },
       };
     }
     return built;
-  }, [programs, withMillis, clientDateKey, programLogs]);
+  }, [programs, withMillis, clientDateKey, programLogs, t]);
 
   const openBuilder = () =>
     navigation.navigate("CreateProgram", { traineeId, traineeName, initialDateKey: clientDateKey });
@@ -294,7 +301,7 @@ export function TraineeProgramsScreen() {
 
   const body = () => {
     if (!traineeId) {
-      return <ErrorState title="This client could not be identified." message="Go back and open the client again." />;
+      return <ErrorState title={t("coachPrograms.unidentifiedTitle")} message={t("coachPrograms.unidentifiedMessage")} />;
     }
 
     if (!clientDateKey) {
@@ -307,9 +314,9 @@ export function TraineeProgramsScreen() {
       return (
         <EmptyState
           icon="globe-outline"
-          title="No timezone for this client yet"
-          message={`Programs are placed on ${traineeName}'s calendar, so their timezone has to be known first. Ask them to open Fytrak once, then reopen this screen.`}
-          actionLabel="Go back"
+          title={t("coachPrograms.noTimezoneTitle")}
+          message={t("coachPrograms.noTimezoneMessage", { name: traineeName })}
+          actionLabel={t("common.goBack")}
           onAction={() => navigation.goBack()}
         />
       );
@@ -318,7 +325,7 @@ export function TraineeProgramsScreen() {
     if (loading) {
       // Three shapes matching the real card geometry, so nothing jumps when data lands.
       return (
-        <View style={styles.list} accessibilityLabel="Loading programs">
+        <View style={styles.list} accessibilityLabel={t("coachPrograms.loadingA11y")}>
           {[0, 1, 2].map((key) => (
             <Surface key={key} style={styles.card}>
               <View style={[styles.skeleton, styles.skeletonPill]} />
@@ -333,8 +340,8 @@ export function TraineeProgramsScreen() {
     if (programsFailed) {
       return (
         <ErrorState
-          title="Couldn't load programs"
-          message="Check the connection and try again."
+          title={t("coachPrograms.loadFailed")}
+          message={t("common.checkConnection")}
           onRetry={() => setRetryToken((token) => token + 1)}
         />
       );
@@ -344,9 +351,9 @@ export function TraineeProgramsScreen() {
       return (
         <EmptyState
           icon="calendar-outline"
-          title="No program yet"
-          message={`${traineeName} is logging single workouts. Build a multi-week program to set the schedule in advance.`}
-          actionLabel="Create program"
+          title={t("coachPrograms.noneTitle")}
+          message={t("coachPrograms.noneMessage", { name: traineeName })}
+          actionLabel={t("coachPrograms.createProgram")}
           onAction={openBuilder}
         />
       );
@@ -358,7 +365,7 @@ export function TraineeProgramsScreen() {
 
         {model.upcoming.length > 0 ? (
           <View style={styles.section}>
-            <Typography variant="label" color={colors.textSecondary}>UPCOMING</Typography>
+            <Typography variant="label" color={colors.textSecondary}>{t("coachPrograms.upcomingHeader")}</Typography>
             {model.upcoming.map((card) => (
               <ProgramCard key={card.id} card={card} showNext />
             ))}
@@ -367,13 +374,13 @@ export function TraineeProgramsScreen() {
 
         {model.history.length > 0 ? (
           <View style={styles.section}>
-            <Typography variant="label" color={colors.textSecondary}>PROGRAM HISTORY</Typography>
+            <Typography variant="label" color={colors.textSecondary}>{t("coachPrograms.historyHeader")}</Typography>
             {/*
               Not "· 2 earlier". The programs query is capped, so any total
               stated here would be a floor presented as a count.
             */}
             <Typography variant="label" color={colors.textTertiary}>
-              Read-only. Showing the {model.history.length === 1 ? "one" : `${model.history.length}`} most recent.
+              {tCount("coachPrograms.historyNote", model.history.length)}
             </Typography>
             {model.history.map((card) => (
               <ProgramCard key={card.id} card={card} />
@@ -388,13 +395,13 @@ export function TraineeProgramsScreen() {
         <Surface level="inset" style={styles.card}>
           <Typography variant="label" color={colors.textSecondary}>
             {model.active
-              ? "A published program can't be edited. Assigning a replacement supersedes it from its own start date; this one stays in history with everything already logged against it."
-              : "Once assigned, a program can't be edited. To change it you assign a new one, and the old version stays on record."}
+              ? t("coachPrograms.immutableActive")
+              : t("coachPrograms.immutableNone")}
           </Typography>
         </Surface>
 
         <PrimaryButton
-          title={model.active ? "Assign replacement" : "Create program"}
+          title={model.active ? t("coachPrograms.assignReplacement") : t("coachPrograms.createProgram")}
           onPress={openBuilder}
           icon="add"
         />
@@ -404,7 +411,7 @@ export function TraineeProgramsScreen() {
 
   return (
     <ScreenShell
-      title={`${traineeName}'s programs`}
+      title={t("coachPrograms.screenTitle", { name: traineeName })}
       subtitle={traineeTimezone ?? undefined}
       leftActionIcon="chevron-back"
       onLeftAction={() => navigation.goBack()}

@@ -1,3 +1,5 @@
+import { programStrings } from "./programStrings";
+
 export const resources = {
   en: {
     translation: {
@@ -35,13 +37,7 @@ export const resources = {
       addSet: "Add Set",
       exerciseGuide: "Exercise Guide",
       noInstructions: "No instructions provided yet.",
-      myProgram: {
-        entryTitle: "My program",
-        entryActive: "Week {{week}} of {{total}} · {{title}}",
-        entryUpcoming: "{{title}} · starts {{date}}",
-        entryCompleted: "{{title}} · completed",
-        startToday: "Start today's session",
-      },
+      ...programStrings.en,
     },
   },
   fr: {
@@ -76,13 +72,7 @@ export const resources = {
       addSet: "Ajouter une série",
       exerciseGuide: "Guide d'exercice",
       noInstructions: "Aucune instruction disponible.",
-      myProgram: {
-        entryTitle: "Mon programme",
-        entryActive: "Semaine {{week}} sur {{total}} · {{title}}",
-        entryUpcoming: "{{title}} · commence le {{date}}",
-        entryCompleted: "{{title}} · terminé",
-        startToday: "Commencer la séance du jour",
-      },
+      ...programStrings.fr,
     },
   },
   ar: {
@@ -117,13 +107,7 @@ export const resources = {
       addSet: "إضافة مجموعة",
       exerciseGuide: "دليل التمرين",
       noInstructions: "لا توجد تعليمات بعد.",
-      myProgram: {
-        entryTitle: "برنامجي",
-        entryActive: "الأسبوع {{week}} من {{total}} · {{title}}",
-        entryUpcoming: "{{title}} · يبدأ في {{date}}",
-        entryCompleted: "{{title}} · مكتمل",
-        startToday: "ابدأ حصة اليوم",
-      },
+      ...programStrings.ar,
     },
   },
 } as const;

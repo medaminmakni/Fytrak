@@ -4243,4 +4243,53 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(tsSummary({ type: "meal", data: {} }), "No macros set");
 }
 
+// ---------------------------------------------------------------------------
+// Program-flow translations — every key a screen asks for exists in EN/FR/AR
+// ---------------------------------------------------------------------------
+{
+  const { programStrings } = require(path.join(src, "i18n", "programStrings.ts"));
+  const {
+    formatClientProgramDate: fmtDate,
+    programDateRangeLabel: fmtRange,
+  } = require(path.join(src, "features", "programs", "programDateInput.ts"));
+  const lookup = (obj, key) => key.split(".").reduce((acc, part) => (acc ? acc[part] : undefined), obj);
+  const translatedFiles = [
+    "screens/trainee/MyProgramScreen.tsx",
+    "features/today/components/TodaySessionCard.tsx",
+    "features/programs/components/ProgramEntryRow.tsx",
+    "screens/coach/TraineeProgramsScreen.tsx",
+  ];
+  // TypeScript types the string tables, but not the key passed to t(). A typo
+  // there renders the raw key on screen, in every language, with no error.
+  translatedFiles.forEach((file) => {
+    const source = fs.readFileSync(path.join(src, file), "utf8");
+    for (const match of source.matchAll(/\bt\("([^"]+)"/g)) {
+      ["en", "fr", "ar"].forEach((lang) =>
+        assert.equal(typeof lookup(programStrings[lang], match[1]), "string", `${lang}: ${match[1]} (${file})`));
+    }
+    for (const match of source.matchAll(/tCount\(\s*"([^"]+)"/g)) {
+      ["en", "fr", "ar"].forEach((lang) => ["one", "other"].forEach((form) =>
+        assert.equal(typeof lookup(programStrings[lang], `${match[1]}.${form}`), "string", `${lang}: ${match[1]}.${form}`)));
+    }
+    // Dynamic keys: every row state and lifecycle a template literal can produce.
+    ["done", "rest", "today", "upcoming", "not_logged", "unknown"].forEach((state) =>
+      ["en", "fr", "ar"].forEach((lang) => assert.equal(typeof programStrings[lang].programDay[state], "string")));
+    ["active", "upcoming", "completed", "superseded", "unscheduled"].forEach((lifecycle) =>
+      ["en", "fr", "ar"].forEach((lang) =>
+        assert.equal(typeof programStrings[lang].coachPrograms.lifecycle[lifecycle], "string")));
+  });
+
+  // English dates are unchanged by the locale parameter.
+  assert.equal(fmtDate("2026-08-17"), "Mon, 17 Aug");
+  assert.equal(fmtDate("2026-08-17", "en"), "Mon, 17 Aug");
+  assert.equal(fmtRange("2026-08-17", "2026-08-30", "en"), "17 Aug – 30 Aug");
+  // Other languages localise, and stay on the date key's own day.
+  assert.match(fmtDate("2026-08-17", "fr-FR"), /17/);
+  assert.match(fmtDate("2026-08-17", "fr-FR"), /lun/i);
+  // Arabic keeps Western digits (Tunisian usage), never ١٧.
+  assert.match(fmtDate("2026-08-17", "ar-TN-u-nu-latn"), /17/);
+  assert.doesNotMatch(fmtDate("2026-08-17", "ar-TN-u-nu-latn"), /[٠-٩]/);
+  assert.equal(fmtDate("bad", "fr-FR"), null);
+}
+
 console.log("Product logic checks passed.");
