@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { colors } from "../../../../theme/colors";
 import { radius, spacing, typography } from "../../../../theme/tokens";
 
@@ -34,10 +35,11 @@ type Props = {
  * is provable today — it is not a stand-in that pretends to be the same thing.
  */
 export function KpiStrip({ totalClients, loggedToday, silent }: Props) {
+  const { t } = useTranslation();
   const items = [
-    { key: "clients", label: "Clients", value: String(totalClients) },
-    { key: "logged", label: "Logged today", value: String(loggedToday) },
-    { key: "silent", label: "Silent 3d+", value: String(silent) },
+    { key: "clients", label: t("coachDash.kpi.clients"), value: String(totalClients) },
+    { key: "logged", label: t("coachDash.kpi.loggedToday"), value: String(loggedToday) },
+    { key: "silent", label: t("coachDash.kpi.silent"), value: String(silent) },
   ];
 
   return (

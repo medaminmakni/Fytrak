@@ -4,6 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../components/Typography";
 import { colors } from "../../theme/colors";
 import { useNavigation } from "@react-navigation/native";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
+import { goalLabel } from "../../features/coaching/goalLabel";
 import { ScreenShell } from "../../components/ScreenShell";
 import { Loader } from "../../components/Loader";
 import { ActivityFeed } from "../../features/coach/dashboard/components/ActivityFeed";
@@ -113,7 +115,8 @@ export function CoachHomeScreen() {
       );
   }, [activityByClientId, assigned]);
 
-  const todayLabel = new Date().toLocaleDateString(undefined, {
+  const { t, tCount, locale } = useLocaleFormat();
+  const todayLabel = new Date().toLocaleDateString(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -121,16 +124,16 @@ export function CoachHomeScreen() {
 
   const handleLogout = () => {
     ToastService.confirm({
-      title: "Sign out?",
-      message: "You can sign back in at any time.",
-      confirmLabel: "Sign out",
+      title: t("coachDash.signOutTitle"),
+      message: t("coachDash.signOutMessage"),
+      confirmLabel: t("coachDash.signOut"),
       destructive: true,
       onConfirm: async () => {
         try {
           await logOut();
         } catch (error) {
           console.error("[CoachHome] Sign out failed:", error);
-          ToastService.error("Sign out failed", "Please try again.");
+          ToastService.error(t("coachDash.signOutFailedTitle"), t("coachDash.signOutFailedMessage"));
         }
       },
     });
@@ -140,7 +143,7 @@ export function CoachHomeScreen() {
     const trainee = assigned.find((candidate) => candidate.id === traineeId);
     navigation.navigate("TraineeDetail", {
       traineeId,
-      traineeName: traineeName || "Anonymous",
+      traineeName: traineeName || t("coachDash.anonymous"),
       traineeTimezone: trainee?.timezone ?? null,
     });
   };
@@ -177,17 +180,17 @@ export function CoachHomeScreen() {
         count: 1,
         tone: "warning",
         icon: "alert-circle-outline",
-        headline: `${report.traineeName} reported pain`,
+        headline: t("coachDash.pain.headline", { name: report.traineeName }),
         queueTitle: report.traineeName,
-        detail: report.note ? `“${report.note}”` : "Reported after a session",
-        actionLabel: "Open client",
+        detail: report.note ? `“${report.note}”` : t("coachDash.pain.afterSession"),
+        actionLabel: t("coachDash.openClient"),
         onPress: () => openClient(report.traineeId, report.traineeName),
       });
     });
 
     if (pending.length > 0) {
       const request = pending[0];
-      const name = request.name || "A new client";
+      const name = request.name || t("coachDash.aNewClient");
       actions.push({
         // Aggregate: one row standing for every waiting request.
         id: "request",
@@ -196,16 +199,16 @@ export function CoachHomeScreen() {
         count: pending.length,
         tone: "info",
         icon: "person-add-outline",
-        headline: `${name} wants to join`,
+        headline: t("coachDash.request.headline", { name }),
         queueTitle:
           pending.length === 1
-            ? "New client request"
-            : `${pending.length} client requests`,
+            ? t("coachDash.request.one")
+            : t("coachDash.request.many", { count: pending.length }),
         // The pending snapshot carries the trainee's goal but no timestamp, so
         // this says what it knows rather than guessing at "requested 2 days ago".
-        detail: request.profile?.goalText || request.profile?.goal || undefined,
-        actionLabel: "Review request",
-        onPress: () => handleReviewRequest(request.id, request.name || "Anonymous", request.introMessage),
+        detail: goalLabel(request.profile?.goalText || request.profile?.goal),
+        actionLabel: t("coachDash.reviewRequest"),
+        onPress: () => handleReviewRequest(request.id, request.name || t("coachDash.anonymous"), request.introMessage),
       });
     }
 
@@ -223,7 +226,7 @@ export function CoachHomeScreen() {
      */
     if (silentClients.length > 0) {
       const quietest = silentClients[0];
-      const name = quietest.client.name || "A client";
+      const name = quietest.client.name || t("coachDash.aClient");
       actions.push({
         id: `silent:${quietest.client.id}`,
         type: "silent",
@@ -231,10 +234,10 @@ export function CoachHomeScreen() {
         count: silentClients.length,
         tone: quietest.state.daysAgo >= 7 ? "danger" : "warning",
         icon: "pulse-outline",
-        headline: `${name} has gone quiet`,
+        headline: t("coachDash.silent.headline", { name }),
         queueTitle: name,
-        detail: `Nothing logged for ${quietest.state.daysAgo} days`,
-        actionLabel: "Open client",
+        detail: tCount("coachDash.silent.detail", quietest.state.daysAgo),
+        actionLabel: t("coachDash.openClient"),
         onPress: () => openClient(quietest.client.id, name),
       });
     }
@@ -248,16 +251,16 @@ export function CoachHomeScreen() {
         count: unreadMessages,
         tone: "info",
         icon: "chatbubble-ellipses-outline",
-        headline: `${unreadMessages} unread message${unreadMessages === 1 ? "" : "s"}`,
-        queueTitle: `${unreadMessages} unread message${unreadMessages === 1 ? "" : "s"}`,
-        detail: "Clients are waiting on a reply",
-        actionLabel: "Open inbox",
+        headline: tCount("coachDash.unread.headline", unreadMessages),
+        queueTitle: tCount("coachDash.unread.headline", unreadMessages),
+        detail: t("coachDash.unread.detail"),
+        actionLabel: t("coachDash.openInbox"),
         onPress: () => navigation.navigate("CoachInbox"),
       });
     }
 
     return actions.sort((first, second) => first.priority - second.priority);
-  }, [handleReviewRequest, navigation, pending, pendingPain, silentClients, unreadMessages]);
+  }, [handleReviewRequest, navigation, pending, pendingPain, silentClients, unreadMessages, t, tCount]);
 
   /*
    * The queue drives both the raised card and the list below it, but the top
@@ -287,14 +290,14 @@ export function CoachHomeScreen() {
     if (!topAction) return null;
     const waiting = totalWaitingCount(coachActions);
     return {
-      eyebrow: waiting > 1 ? `Highest priority · ${waiting} waiting` : "Highest priority",
+      eyebrow: waiting > 1 ? t("coachDash.highestPriorityWaiting", { count: waiting }) : t("coachDash.highestPriority"),
       icon: topAction.icon,
       title: topAction.headline,
       detail: topAction.detail,
       actionLabel: topAction.actionLabel,
       onPress: topAction.onPress,
     };
-  }, [coachActions, topAction]);
+  }, [coachActions, topAction, t]);
 
   /*
    * The section under the queue: who has been quiet longest.
@@ -306,7 +309,7 @@ export function CoachHomeScreen() {
    */
   const quietClients = useMemo<QuietClientData[]>(() => {
     return silentClients.slice(0, 5).map(({ client, state }) => {
-      const name = client.name || "Anonymous";
+      const name = client.name || t("coachDash.anonymous");
       return {
         id: client.id,
         name,
@@ -350,10 +353,10 @@ export function CoachHomeScreen() {
       .slice(0, 4)
       .map(({ client, state }) => {
         const trainee = assigned.find((item) => item.id === client.traineeId);
-        const name = trainee?.name || "Client";
+        const name = trainee?.name || t("coachDash.aClient");
         return {
           id: client.traineeId,
-          title: `${name} logged a workout`,
+          title: t("coachDash.loggedWorkout", { name }),
           subtitle: formatClientActivity(state),
         };
       });
@@ -361,12 +364,13 @@ export function CoachHomeScreen() {
 
   const rosterClients = useMemo<RosterClientData[]>(() => {
     return assigned.slice(0, 5).map((client) => {
-      const name = client.name || "Anonymous";
+      const name = client.name || t("coachDash.anonymous");
       return {
         id: client.id,
         name,
         profileImageUrl: client.profileImageUrl,
-        goal: client.profile?.goal || "General fitness",
+        // Stored as an id ("lose_weight"), which the roster printed raw.
+        goal: goalLabel(client.profile?.goal),
         activity: activityByClientId.get(client.id) ?? { kind: "never_logged" as const },
         onPress: () => openClient(client.id, name),
       };
@@ -396,18 +400,18 @@ export function CoachHomeScreen() {
       // "Today" rather than a greeting: it matches the tab label the coach just
       // tapped, and it does not go stale — a time-of-day greeting is wrong the
       // moment the screen sits open across noon. The date carries the context.
-      title="Today"
+      title={t("coachDash.title")}
       subtitle={todayLabel}
       contentStyle={styles.shellContent}
       rightActionIcon={!profile?.profileImageUrl ? "person-circle-outline" : undefined}
       rightActionImageUri={profile?.profileImageUrl}
       rightActionMenu={[
-        { label: "Profile", icon: "person-outline", onPress: () => navigation.navigate("CoachProfile") },
-        { label: "Sign out", icon: "log-out-outline", onPress: handleLogout, destructive: true },
+        { label: t("coachDash.menuProfile"), icon: "person-outline", onPress: () => navigation.navigate("CoachProfile") },
+        { label: t("coachDash.menuSignOut"), icon: "log-out-outline", onPress: handleLogout, destructive: true },
       ]}
     >
       {isLoading ? (
-        <Loader label="Loading your dashboard" />
+        <Loader label={t("coachDash.loading")} />
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {/*
@@ -423,7 +427,7 @@ export function CoachHomeScreen() {
             <View style={styles.noActions}>
               <Ionicons name="checkmark-circle-outline" size={iconSize.md} color={colors.textSecondary} />
               <Typography variant="bodyStrong" color={colors.textSecondary}>
-                No actions pending
+                {t("coachDash.noActions")}
               </Typography>
             </View>
           )}

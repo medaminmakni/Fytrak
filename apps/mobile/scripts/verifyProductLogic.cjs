@@ -4351,6 +4351,9 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     "progress.tab": ["Daily", "Insights", "Metrics", "Photos"],
     programLevel: ["BEGINNER", "INTERMEDIATE", "ADVANCED"],
     tabs: ["Home", "Workouts", "Nutrition", "Progress", "Chat", "CoachHome", "CoachClients", "CoachLibrary", "CoachInbox", "CoachProfile"],
+    "coachDash.fortnight": ["logged", "plannedNotLogged", "rest", "noPlan", "unknown"],
+    // goalLabel(): every goal id onboarding can store.
+    "onboarding.goal": ["lose_weight.title", "build_muscle.title", "get_fit.title", "athletic_performance.title"],
     // specialtyKey(): every specialty a coach can pick has a label.
     specialty: require(path.join(src, "features", "coaching", "specialties.ts")).COACH_SPECIALTIES
       .map((value) => value.replace(/\s+/g, "_")),

@@ -1,5 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { Typography } from "../../../../components/Typography";
+import { useTranslation } from "react-i18next";
+import { intlLocaleFor } from "../../../../i18n/useLocaleFormat";
+import i18n from "../../../../i18n";
 import { colors } from "../../../../theme/colors";
 import { radius, spacing } from "../../../../theme/tokens";
 import {
@@ -17,16 +20,23 @@ type Props = {
 /** Weekday initial, from the date key alone — no device calendar involved. */
 const weekdayLetter = (dateKey: string): string => {
   const day = new Date(`${dateKey}T00:00:00.000Z`).getUTCDay();
-  return ["S", "M", "T", "W", "T", "F", "S"][day] ?? "";
+  // Narrow weekday in the app language ("L" for lundi, not "M").
+  try {
+    return new Intl.DateTimeFormat(intlLocaleFor(i18n.language), { weekday: "narrow", timeZone: "UTC" })
+      .format(new Date(`${dateKey}T00:00:00.000Z`));
+  } catch {
+    return ["S", "M", "T", "W", "T", "F", "S"][day] ?? "";
+  }
 };
 
+/** `label` is a key under `coachDash.fortnight`; empty for future days. */
 const CELL_STYLE: Record<FortnightDayState, { fill: string; label: string }> = {
-  logged: { fill: colors.primary, label: "Logged" },
-  planned_not_logged: { fill: colors.surfaceInset, label: "Planned, not logged" },
-  rest: { fill: colors.surface, label: "Rest" },
-  no_plan: { fill: colors.surface, label: "No plan" },
+  logged: { fill: colors.primary, label: "logged" },
+  planned_not_logged: { fill: colors.surfaceInset, label: "plannedNotLogged" },
+  rest: { fill: colors.surface, label: "rest" },
+  no_plan: { fill: colors.surface, label: "noPlan" },
   future: { fill: "transparent", label: "" },
-  unknown: { fill: colors.surface, label: "Unknown" },
+  unknown: { fill: colors.surface, label: "unknown" },
 };
 
 /**
@@ -43,6 +53,7 @@ const CELL_STYLE: Record<FortnightDayState, { fill: string; label: string }> = {
  * greys would invite reading one of them as worse than the other.
  */
 export function FortnightStrip({ days, emptyReason }: Props) {
+  const { t } = useTranslation();
   if (days.length === 0) {
     return emptyReason ? (
       <Typography variant="label" color={colors.textTertiary}>{emptyReason}</Typography>
@@ -51,9 +62,9 @@ export function FortnightStrip({ days, emptyReason }: Props) {
 
   const counts = countFortnightStates(days);
   const legend: string[] = [];
-  if (counts.logged) legend.push(`${counts.logged} logged`);
-  if (counts.planned_not_logged) legend.push(`${counts.planned_not_logged} planned, not logged`);
-  if (counts.unknown) legend.push(`${counts.unknown} unknown`);
+  if (counts.logged) legend.push(t("coachDash.fortnight.countLogged", { count: counts.logged }));
+  if (counts.planned_not_logged) legend.push(t("coachDash.fortnight.countPlanned", { count: counts.planned_not_logged }));
+  if (counts.unknown) legend.push(t("coachDash.fortnight.countUnknown", { count: counts.unknown }));
 
   return (
     <View style={styles.wrap}>
@@ -66,7 +77,9 @@ export function FortnightStrip({ days, emptyReason }: Props) {
               style={styles.cellColumn}
               accessible
               accessibilityLabel={
-                day.state === "future" ? `${day.dateKey}, not yet` : `${day.dateKey}, ${cell.label}`
+                day.state === "future"
+                  ? t("coachDash.fortnight.notYet", { date: day.dateKey })
+                  : t("coachDash.fortnight.cell", { date: day.dateKey, state: t(`coachDash.fortnight.${cell.label}`) })
               }
             >
               <View

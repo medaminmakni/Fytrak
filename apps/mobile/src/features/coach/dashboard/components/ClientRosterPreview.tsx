@@ -1,4 +1,5 @@
 import { Image, Pressable, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { DashboardSection } from "./DashboardSection";
 import { dashboardStyles } from "./dashboardStyles";
 import { ClientActivityLine, formatClientActivity } from "./ClientActivityLine";
@@ -10,13 +11,14 @@ type Props = {
 };
 
 export function ClientRosterPreview({ clients, onSeeAll }: Props) {
+  const { t } = useTranslation();
   return (
     <DashboardSection
-      title="Clients"
-      actionLabel="See all"
+      title={t("coachDash.roster.title")}
+      actionLabel={t("coachDash.roster.seeAll")}
       onAction={onSeeAll}
       isEmpty={clients.length === 0}
-      emptyText="Assigned clients will appear here."
+      emptyText={t("coachDash.roster.empty")}
     >
       <View style={dashboardStyles.list}>
         {clients.map((client) => (

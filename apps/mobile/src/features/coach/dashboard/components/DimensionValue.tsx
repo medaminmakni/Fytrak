@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../../../../theme/colors";
 import { iconSize, spacing, typography } from "../../../../theme/tokens";
 import type { DataStatus } from "../../../../hooks/useTraineeDetailData";
@@ -34,11 +35,12 @@ type DimensionValueProps = {
  * it they have already read the zeros above as fact.
  */
 export function DimensionValue({ status, isEmpty, children, emptyLabel }: DimensionValueProps) {
+  const { t } = useTranslation();
   if (status === "error") {
     return (
       <View style={styles.row}>
         <Ionicons name="alert-circle-outline" size={iconSize.sm} color={colors.warning} />
-        <Text style={styles.unknown}>Unavailable — could not load</Text>
+        <Text style={styles.unknown}>{t("coachDash.dimension.unavailable")}</Text>
       </View>
     );
   }
@@ -50,13 +52,13 @@ export function DimensionValue({ status, isEmpty, children, emptyLabel }: Dimens
     return (
       <View style={styles.row}>
         <ActivityIndicator size="small" color={colors.textTertiary} />
-        <Text style={styles.pending}>Loading…</Text>
+        <Text style={styles.pending}>{t("coachDash.dimension.loading")}</Text>
       </View>
     );
   }
 
   if (isEmpty) {
-    return <Text style={styles.empty}>{emptyLabel ?? "Nothing logged"}</Text>;
+    return <Text style={styles.empty}>{emptyLabel ?? t("coachDash.dimension.empty")}</Text>;
   }
 
   return <>{children}</>;

@@ -9,6 +9,7 @@ import { coachingStrings } from "./coachingStrings";
 import { chatStrings } from "./chatStrings";
 import { profileStrings } from "./profileStrings";
 import { uiStrings } from "./uiStrings";
+import { coachDashStrings } from "./coachDashStrings";
 
 export const resources = {
   en: {
@@ -58,6 +59,7 @@ export const resources = {
       ...chatStrings.en,
       ...profileStrings.en,
       ...uiStrings.en,
+      ...coachDashStrings.en,
     },
   },
   fr: {
@@ -103,6 +105,7 @@ export const resources = {
       ...chatStrings.fr,
       ...profileStrings.fr,
       ...uiStrings.fr,
+      ...coachDashStrings.fr,
     },
   },
   ar: {
@@ -148,6 +151,7 @@ export const resources = {
       ...chatStrings.ar,
       ...profileStrings.ar,
       ...uiStrings.ar,
+      ...coachDashStrings.ar,
     },
   },
 } as const;

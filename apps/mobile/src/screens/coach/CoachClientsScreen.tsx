@@ -1,6 +1,9 @@
 import { ToastService } from "../../components/Toast";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, TextInput, type ListRenderItem } from "react-native";
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
+import { goalLabel } from "../../features/coaching/goalLabel";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -41,6 +44,7 @@ export function CoachClientsScreen() {
     const [trainees, setTrainees] = useState<CoachTrainee[]>([]);
     const [search, setSearch] = useState("");
     const [isLoading, setIsLoading] = useState(true);
+    const { t } = useTranslation();
     const [activeFilter, setActiveFilter] = useState<"all" | "needs" | "new">("all");
     const [sortMode, setSortMode] = useState<"priority" | "az">("priority");
     const navigation = useNavigation<CompositeNavigationProp<
@@ -118,7 +122,8 @@ export function CoachClientsScreen() {
     const filtered = useMemo(() => {
         let list = trainees.filter((trainee) => {
             const name = trainee.name || "";
-            const goal = trainee.profile?.goalText || trainee.profile?.goal || "";
+            const rawGoal = trainee.profile?.goalText || trainee.profile?.goal || "";
+            const goal = `${rawGoal} ${goalLabel(rawGoal)}`;
             return `${name} ${goal}`.toLowerCase().includes(searchTerm);
         });
 
@@ -160,34 +165,34 @@ export function CoachClientsScreen() {
     const openDetail = useCallback((trainee: CoachTrainee) => {
         navigation.navigate("TraineeDetail", {
             traineeId: trainee.id,
-            traineeName: trainee.name || "Anonymous",
+            traineeName: trainee.name || t("coachDash.anonymous"),
             traineeTimezone: trainee.timezone ?? null,
         });
-    }, [navigation]);
+    }, [navigation, t]);
 
     const openChat = useCallback((trainee: CoachTrainee) => {
         if (!uid || !trainee.activeAssignmentId) {
-            ToastService.error("Conversation unavailable", "This client has no active conversation.");
+            ToastService.error(t("coachClients.conversationUnavailable"), t("coachClients.noConversation"));
             return;
         }
         void fetchActiveAssignmentThreadId(trainee.activeAssignmentId)
             .then((threadId) => {
                 if (!threadId) {
-                    ToastService.error("Conversation unavailable", "This client has no active conversation.");
+                    ToastService.error(t("coachClients.conversationUnavailable"), t("coachClients.noConversation"));
                     return;
                 }
                 navigation.navigate("CoachInbox", {
                     screen: "CoachConversation",
                     params: {
                         traineeId: trainee.id,
-                        traineeName: trainee.name || "Anonymous",
+                        traineeName: trainee.name || t("coachDash.anonymous"),
                         coachId: uid,
                         threadId,
                     },
                 });
             })
-            .catch(() => ToastService.error("Conversation unavailable", "Could not open the conversation. Please try again."));
-    }, [navigation, uid]);
+            .catch(() => ToastService.error(t("coachClients.conversationUnavailable"), t("coachClients.openFailed")));
+    }, [navigation, uid, t]);
 
     const renderClientRow = useCallback<ListRenderItem<CoachTrainee>>(({ item }) => (
         <ClientRow
@@ -200,7 +205,7 @@ export function CoachClientsScreen() {
 
     return (
         <ScreenShell
-            title="Clients"
+            title={t("coachClients.title")}
             // The roster size belongs beside the word it counts, not in a pill
             // floating next to the search field where it read as a result count.
             headerAccessory={<Text style={styles.headerCount}>{trainees.length}</Text>}
@@ -209,7 +214,7 @@ export function CoachClientsScreen() {
             <View style={styles.searchBar}>
                 <Ionicons name="search" size={iconSize.md} color={colors.textTertiary} />
                 <TextInput
-                    placeholder="Search name or goal"
+                    placeholder={t("coachClients.search")}
                     placeholderTextColor={colors.textTertiary}
                     style={styles.searchInput}
                     value={search}
@@ -225,18 +230,18 @@ export function CoachClientsScreen() {
             */}
             <View style={styles.filterGroup}>
                 <FilterChip
-                    label="All"
+                    label={t("coachClients.all")}
                     active={activeFilter === "all"}
                     onPress={() => setActiveFilter("all")}
                 />
                 <FilterChip
-                    label="Needs attention"
+                    label={t("coachClients.needs")}
                     count={counts.needs}
                     active={activeFilter === "needs"}
                     onPress={() => setActiveFilter("needs")}
                 />
                 <FilterChip
-                    label="New"
+                    label={t("coachClients.new")}
                     count={counts.new}
                     active={activeFilter === "new"}
                     onPress={() => setActiveFilter("new")}
@@ -246,16 +251,18 @@ export function CoachClientsScreen() {
             <View style={styles.sortRow}>
                 <Text style={styles.sortHint}>
                     {sortMode === "priority"
-                        ? "Sorted by who has been quiet longest"
-                        : "Sorted by name"}
+                        ? t("coachClients.sortedQuiet")
+                        : t("coachClients.sortedName")}
                 </Text>
                 <Pressable
                     style={styles.sortPill}
                     accessibilityRole="button"
-                    accessibilityLabel={`Sort order: ${sortMode === "priority" ? "priority" : "A to Z"}. Tap to change.`}
+                    accessibilityLabel={t("coachClients.sortA11y", {
+                        order: sortMode === "priority" ? t("coachClients.sortPriorityA11y") : t("coachClients.sortAzA11y"),
+                    })}
                     onPress={() => setSortMode(sortMode === "priority" ? "az" : "priority")}
                 >
-                    <Text style={styles.sortText}>{sortMode === "priority" ? "Priority" : "A–Z"}</Text>
+                    <Text style={styles.sortText}>{sortMode === "priority" ? t("coachClients.sortPriority") : t("coachClients.sortAz")}</Text>
                     <Ionicons name="chevron-down" size={iconSize.sm} color={colors.primary} />
                 </Pressable>
             </View>
@@ -279,10 +286,10 @@ export function CoachClientsScreen() {
                         <View style={styles.emptyBox}>
                             <Ionicons name="people-outline" size={28} color={colors.iconFaint} />
                             <Text style={styles.emptyText}>
-                                {trainees.length === 0 ? "No clients assigned yet." : "No clients match this view."}
+                                {trainees.length === 0 ? t("coachClients.noneTitle") : t("coachClients.noMatchTitle")}
                             </Text>
                             <Text style={styles.emptySubtext}>
-                                {trainees.length === 0 ? "Accepted client requests will appear here." : "Try another search or filter."}
+                                {trainees.length === 0 ? t("coachClients.noneMessage") : t("coachClients.noMatchMessage")}
                             </Text>
                         </View>
                     }
@@ -305,7 +312,7 @@ type ClientRowProps = {
  */
 const ClientRow = memo(function ClientRow({ trainee, activity, onOpenDetail, onOpenChat }: ClientRowProps) {
     const unread = trainee.clientSummary?.unreadCoachCount ?? 0;
-    const name = trainee.name || "Anonymous";
+    const name = trainee.name || i18n.t("coachDash.anonymous");
 
     return (
         <Pressable
@@ -319,7 +326,7 @@ const ClientRow = memo(function ClientRow({ trainee, activity, onOpenDetail, onO
                 roster where several clients can share a first letter. */}
             <View style={styles.avatar}>
                 {trainee.profileImageUrl ? (
-                    <Image source={{ uri: trainee.profileImageUrl }} style={styles.avatarImage} accessibilityLabel={`${name}'s profile photo`} />
+                    <Image source={{ uri: trainee.profileImageUrl }} style={styles.avatarImage} accessibilityLabel={i18n.t("coachClients.photoA11y", { name })} />
                 ) : (
                     <Text style={styles.avatarText}>{initialsFor(name)}</Text>
                 )}
@@ -336,13 +343,15 @@ const ClientRow = memo(function ClientRow({ trainee, activity, onOpenDetail, onO
                 <Text style={styles.name}>{name}</Text>
                 <ClientActivityLine state={activity} />
                 <Text style={styles.goal} numberOfLines={1}>
-                    {trainee.profile?.goalText || trainee.profile?.goal || "General fitness"}
+                    {goalLabel(trainee.profile?.goalText || trainee.profile?.goal)}
                 </Text>
             </View>
             <Pressable
                 style={styles.actionBtn}
                 accessibilityRole="button"
-                accessibilityLabel={`Message ${name}${unread ? `, ${unread} unread` : ""}`}
+                accessibilityLabel={unread
+                    ? i18n.t("coachClients.messageUnreadA11y", { name, count: unread })
+                    : i18n.t("coachClients.messageA11y", { name })}
                 onPress={() => onOpenChat(trainee)}
             >
                 <Ionicons name="chatbubble-ellipses" size={18} color={colors.primary} />
@@ -369,7 +378,7 @@ function FilterChip({
     active: boolean;
     onPress: () => void;
 }) {
-    const text = count === undefined ? label : `${label} · ${count}`;
+    const text = count === undefined ? label : i18n.t("coachClients.chip", { label, count });
     return (
         <Pressable
             style={[styles.filterChip, active && styles.filterChipActive]}

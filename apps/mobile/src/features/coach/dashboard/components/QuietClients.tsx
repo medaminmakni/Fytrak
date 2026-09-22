@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { DashboardSection } from "./DashboardSection";
 import { ClientQuietRow } from "./ClientQuietRow";
 import { dashboardStyles } from "./dashboardStyles";
@@ -15,11 +16,12 @@ type Props = {
  * fact underneath it — a date, in the client's own calendar.
  */
 export function QuietClients({ clients }: Props) {
+  const { t } = useTranslation();
   return (
     <DashboardSection
-      title="Gone quiet"
+      title={t("coachDash.quiet.title")}
       isEmpty={clients.length === 0}
-      emptyText="Everyone has logged in the last few days."
+      emptyText={t("coachDash.quiet.empty")}
     >
       <View style={dashboardStyles.list}>
         {clients.map((client) => (

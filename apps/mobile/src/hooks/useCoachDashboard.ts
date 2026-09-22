@@ -1,5 +1,6 @@
 import { ToastService } from "../components/Toast";
 import { useState, useEffect, useMemo, useCallback } from "react";
+import i18n from "../i18n";
 import { subscribeWithCache } from "../data/subscriptions/subscriptionCache";
 import {
     toCoachClientSignals,
@@ -137,18 +138,20 @@ export function useCoachDashboard() {
     }, [assigned.length, pending.length]);
 
     const handleAction = useCallback(async (traineeId: string, name: string, accept: boolean) => {
-        const action = accept ? "Accept" : "Reject";
         ToastService.confirm({
-            title: `${action} request?`,
-            message: `${name} is waiting for your coaching decision.`,
-            confirmLabel: action,
+            title: accept ? i18n.t("coachDash.review.acceptTitle") : i18n.t("coachDash.review.rejectTitle"),
+            message: i18n.t("coachDash.review.message", { name }),
+            confirmLabel: accept ? i18n.t("coachDash.review.accept") : i18n.t("coachDash.review.reject"),
             destructive: !accept,
             onConfirm: async () => {
                 try {
                     await respondToTraineeRequest(traineeId, accept);
                 } catch (error) {
-                    console.error(`Failed to ${action} trainee:`, error);
-                    ToastService.error("Error", `Could not ${action.toLowerCase()} request.`);
+                    console.error(`Failed to ${accept ? "accept" : "reject"} trainee:`, error);
+                    ToastService.error(
+                        i18n.t("coachDash.review.errorTitle"),
+                        accept ? i18n.t("coachDash.review.acceptFailed") : i18n.t("coachDash.review.rejectFailed"),
+                    );
                 }
             },
         });
@@ -159,27 +162,27 @@ export function useCoachDashboard() {
         // choice rather than a confirmation. Dismissing leaves the request
         // pending, which is the safe default for someone else's application.
         ToastService.choose({
-            title: "Review client request",
+            title: i18n.t("coachDash.review.title"),
             // The trainee's own words, when they wrote any — the one thing
             // on this dialog that is actually about them.
             message: introMessage
-                ? `${name} is waiting for your coaching decision.\n\n“${introMessage}”`
-                : `${name} is waiting for your coaching decision.`,
-            cancelLabel: "Decide later",
+                ? i18n.t("coachDash.review.messageWithIntro", { name, intro: introMessage })
+                : i18n.t("coachDash.review.message", { name }),
+            cancelLabel: i18n.t("coachDash.review.later"),
             options: [
                 {
-                    label: "Accept",
+                    label: i18n.t("coachDash.review.accept"),
                     onPress: () => void respondToTraineeRequest(traineeId, true).catch((error) => {
                         console.error("Failed to accept trainee:", error);
-                        ToastService.error("Error", "Could not accept request.");
+                        ToastService.error(i18n.t("coachDash.review.errorTitle"), i18n.t("coachDash.review.acceptFailed"));
                     }),
                 },
                 {
-                    label: "Reject",
+                    label: i18n.t("coachDash.review.reject"),
                     destructive: true,
                     onPress: () => void respondToTraineeRequest(traineeId, false).catch((error) => {
                         console.error("Failed to reject trainee:", error);
-                        ToastService.error("Error", "Could not reject request.");
+                        ToastService.error(i18n.t("coachDash.review.errorTitle"), i18n.t("coachDash.review.rejectFailed"));
                     }),
                 },
             ],

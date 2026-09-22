@@ -2,6 +2,9 @@ import { ToastService } from "../../components/Toast";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, type ListRenderItem } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
+import { intlLocaleFor } from "../../i18n/useLocaleFormat";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -35,12 +38,18 @@ const toTime = (value: unknown): number => {
 
 const toTimeLabel = (value: unknown): string => {
     const time = toTime(value);
-    return time > 0 ? new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    if (time <= 0) return "";
+    const date = new Date(time);
+    const locale = intlLocaleFor(i18n.language);
+    return date.toDateString() === new Date().toDateString()
+        ? date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+        : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
 };
 
 const keyExtractor = (trainee: CoachTrainee) => trainee.id;
 
 export function CoachInboxScreen() {
+    const { t } = useTranslation();
     const [trainees, setTrainees] = useState<CoachTrainee[]>([]);
     const [summaries, setSummaries] = useState<Record<string, ChatThreadSummary | null>>({});
     const [isLoading, setIsLoading] = useState(true);
@@ -104,12 +113,12 @@ export function CoachInboxScreen() {
     const openThread = useCallback((trainee: CoachTrainee) => {
         const threadId = summaries[trainee.id]?.threadId;
         if (!threadsReady || !threadId) {
-            ToastService.error("Conversation unavailable", "The active conversation is still loading. Please try again.");
+            ToastService.error(i18n.t("coachClients.conversationUnavailable"), i18n.t("coachInbox.loadingThread"));
             return;
         }
         navigation.navigate("CoachConversation", {
             traineeId: trainee.id,
-            traineeName: trainee.name || "Anonymous",
+            traineeName: trainee.name || i18n.t("coachDash.anonymous"),
             coachId: uid || "unknown",
             // The thread summary already carries the assignment-scoped id, so
             // pass it through rather than letting the chat screen re-derive one.
@@ -124,7 +133,9 @@ export function CoachInboxScreen() {
         return (
             <ThreadRow
                 trainee={item}
-                preview={summary?.lastMessageText || "No messages yet"}
+                preview={summary?.lastMessageType === "image"
+                    ? i18n.t("chat.image")
+                    : summary?.lastMessageText || i18n.t("coachInbox.noMessages")}
                 timeLabel={toTimeLabel(summary?.lastMessageAt)}
                 unreadCount={threadSummary?.unreadByCoach ?? 0}
                 onPress={openThread}
@@ -134,8 +145,8 @@ export function CoachInboxScreen() {
 
     return (
         <ScreenShell
-            title="Inbox"
-            subtitle="Coach conversations"
+            title={t("coachInbox.title")}
+            subtitle={t("coachInbox.subtitle")}
             contentStyle={styles.shellContent}
         >
             {isLoading ? (
@@ -156,7 +167,7 @@ export function CoachInboxScreen() {
                     ListEmptyComponent={
                         <View style={styles.emptyBox}>
                             <Ionicons name="chatbubbles-outline" size={32} color={colors.iconFaint} />
-                            <Text style={styles.emptyText}>No conversations yet.</Text>
+                            <Text style={styles.emptyText}>{t("coachInbox.empty")}</Text>
                         </View>
                     }
                 />
@@ -175,17 +186,19 @@ type ThreadRowProps = {
 
 /** Memoized so one thread update doesn't re-render the whole inbox. */
 const ThreadRow = memo(function ThreadRow({ trainee, preview, timeLabel, unreadCount, onPress }: ThreadRowProps) {
-    const name = trainee.name || "Anonymous";
+    const name = trainee.name || i18n.t("coachDash.anonymous");
     return (
         <Pressable
             style={styles.threadCard}
             accessibilityRole="button"
-            accessibilityLabel={`Conversation with ${name}${unreadCount ? `, ${unreadCount} unread` : ""}`}
+            accessibilityLabel={unreadCount
+                ? i18n.t("coachInbox.conversationUnreadA11y", { name, count: unreadCount })
+                : i18n.t("coachInbox.conversationA11y", { name })}
             onPress={() => onPress(trainee)}
         >
             <View style={styles.avatar}>
                 {trainee.profileImageUrl ? (
-                    <Image source={{ uri: trainee.profileImageUrl }} style={styles.avatarImage} accessibilityLabel={`${name}'s profile photo`} />
+                    <Image source={{ uri: trainee.profileImageUrl }} style={styles.avatarImage} accessibilityLabel={i18n.t("coachClients.photoA11y", { name })} />
                 ) : (
                     <Text style={styles.avatarText}>{name[0] || "?"}</Text>
                 )}

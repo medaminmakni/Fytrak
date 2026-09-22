@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { DashboardSection } from "./DashboardSection";
 import { ActivityItem } from "./ActivityItem";
 import { dashboardStyles } from "./dashboardStyles";
@@ -9,11 +10,12 @@ type Props = {
 };
 
 export function ActivityFeed({ items }: Props) {
+  const { t } = useTranslation();
   return (
     <DashboardSection
-      title="Since yesterday"
+      title={t("coachDash.feed.title")}
       isEmpty={items.length === 0}
-      emptyText="Client activity will appear here."
+      emptyText={t("coachDash.feed.empty")}
     >
       <View style={dashboardStyles.list}>
         {items.map((item) => (
