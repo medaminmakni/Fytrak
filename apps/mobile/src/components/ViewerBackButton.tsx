@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from "react-native";
+import { I18nManager, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
@@ -40,7 +40,7 @@ export function ViewerBackButton({ onPress, accessibilityLabel = "Back" }: Viewe
         pressed && styles.pressed,
       ]}
     >
-      <Ionicons name="chevron-back" size={iconSize.lg} color={colors.text} />
+      <Ionicons name={I18nManager.isRTL ? "chevron-forward" : "chevron-back"} size={iconSize.lg} color={colors.text} />
     </Pressable>
   );
 }

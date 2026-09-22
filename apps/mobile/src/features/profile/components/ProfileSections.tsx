@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { I18nManager, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Circle } from "react-native-svg";
+import { useTranslation } from "react-i18next";
+import { specialtyKey } from "../../coaching/specialties";
 import { colors } from "../../../theme/colors";
 import { radius, spacing, typography } from "../../../theme/tokens";
 import type { UserProfile } from "../../../services/userSession";
@@ -21,7 +22,6 @@ export function ProfileHero({
   onSaveName,
   onEditName,
   onPickImage,
-  onShareProfile,
 }: {
   profile: UserProfile | null;
   name: string;
@@ -33,19 +33,18 @@ export function ProfileHero({
   onSaveName: () => void;
   onEditName: () => void;
   onPickImage: () => void;
-  onShareProfile?: () => void;
 }) {
+  const { t } = useTranslation();
   const initials = (profile?.name || "F").slice(0, 1).toUpperCase();
-  const shareDisabled = !onShareProfile;
   const stats = [
-    { label: "WORKOUTS", value: `${weeklyWorkouts}` },
-    { label: "STREAK", value: `${streakDays}` },
-    { label: "VOLUME", value: formatVolume(totalVolume) },
+    { label: t("profile.stats.workouts"), value: `${weeklyWorkouts}` },
+    { label: t("profile.stats.streak"), value: `${streakDays}` },
+    { label: t("profile.stats.volume"), value: formatVolume(totalVolume) },
   ];
 
   return (
     <View style={styles.hero}>
-      <Pressable style={styles.avatarButton} onPress={onPickImage} accessibilityRole="button" accessibilityLabel="Update profile photo">
+      <Pressable style={styles.avatarButton} onPress={onPickImage} accessibilityRole="button" accessibilityLabel={t("profile.photoA11y")}>
         <View style={styles.avatarHaloOuter} />
         <View style={styles.avatarHaloInner} />
         {profile?.profileImageUrl ? (
@@ -69,12 +68,12 @@ export function ProfileHero({
             onBlur={onSaveName}
             autoFocus
             style={styles.nameInput}
-            placeholder="Your name"
+            placeholder={t("profile.namePlaceholder")}
             placeholderTextColor={colors.textDim}
           />
         ) : (
           <Pressable onPress={onEditName} style={styles.nameRow}>
-            <Text numberOfLines={1} style={styles.nameText}>{profile?.name || "Fytrak Athlete"}</Text>
+            <Text numberOfLines={1} style={styles.nameText}>{profile?.name || t("profile.athleteFallback")}</Text>
             <View style={styles.editBubble}>
               <Ionicons name="create-outline" size={14} color={colors.primary} />
             </View>
@@ -93,14 +92,7 @@ export function ProfileHero({
 
         <View style={styles.ctaRow}>
           <Pressable style={[styles.ctaButton, styles.ctaButtonMuted]} onPress={onEditName}>
-            <Text style={styles.ctaText}>Edit profile</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.ctaButton, shareDisabled && styles.ctaButtonDisabled]}
-            onPress={onShareProfile}
-            disabled={shareDisabled}
-          >
-            <Text style={styles.ctaText}>Share profile</Text>
+            <Text style={styles.ctaText}>{t("profile.editName")}</Text>
           </Pressable>
         </View>
       </View>
@@ -131,16 +123,17 @@ export function CoachProfileHero({
   onEditName: () => void;
   onPickImage: () => void;
 }) {
+  const { t } = useTranslation();
   const initials = (profile?.name || "C").slice(0, 1).toUpperCase();
   const stats = [
-    { label: "CLIENTS", value: `${traineeCount}` },
-    { label: "TEMPLATES", value: `${templateCount}` },
-    { label: "YEARS EXP", value: `${experience}` },
+    { label: t("profile.stats.clients"), value: `${traineeCount}` },
+    { label: t("profile.stats.templates"), value: `${templateCount}` },
+    { label: t("profile.stats.yearsExp"), value: `${experience}` },
   ];
 
   return (
     <View style={styles.hero}>
-      <Pressable style={styles.avatarButton} onPress={onPickImage} accessibilityRole="button" accessibilityLabel="Update profile photo">
+      <Pressable style={styles.avatarButton} onPress={onPickImage} accessibilityRole="button" accessibilityLabel={t("profile.photoA11y")}>
         <View style={styles.avatarHaloOuter} />
         <View style={styles.avatarHaloInner} />
         {profile?.profileImageUrl ? (
@@ -164,12 +157,12 @@ export function CoachProfileHero({
             onBlur={onSaveName}
             autoFocus
             style={styles.nameInput}
-            placeholder="Your name"
+            placeholder={t("profile.namePlaceholder")}
             placeholderTextColor={colors.textDim}
           />
         ) : (
           <Pressable onPress={onEditName} style={styles.nameRow}>
-            <Text numberOfLines={1} style={styles.nameText}>{profile?.name || "Fytrak Coach"}</Text>
+            <Text numberOfLines={1} style={styles.nameText}>{profile?.name || t("profile.coachFallback")}</Text>
             <View style={styles.editBubble}>
               <Ionicons name="create-outline" size={14} color={colors.primary} />
             </View>
@@ -188,46 +181,8 @@ export function CoachProfileHero({
 
         <View style={styles.ctaRow}>
           <Pressable style={[styles.ctaButton, styles.ctaButtonMuted]} onPress={onEditName}>
-            <Text style={styles.ctaText}>Edit profile</Text>
+            <Text style={styles.ctaText}>{t("profile.editName")}</Text>
           </Pressable>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-export function ProfileSignalGrid({
-  streakDays,
-  weeklyWorkouts,
-  workoutsCount,
-  totalVolume,
-}: {
-  streakDays: number;
-  weeklyWorkouts: number;
-  workoutsCount: number;
-  totalVolume: number;
-}) {
-  const streakProgress = Math.min(1, Math.max(0.08, streakDays / 7));
-  return (
-    <View style={styles.momentumSurface}>
-      <View style={styles.momentumHero}>
-        <ProgressRing progress={streakProgress} size={118} stroke={8} />
-        <View style={styles.ringCenter}>
-          <Text style={styles.ringValue}>{streakDays}</Text>
-          <Text style={styles.ringLabel}>day streak</Text>
-        </View>
-      </View>
-
-      <View style={styles.momentumCopy}>
-        <Text style={styles.sectionLabel}>Momentum</Text>
-        <Text style={styles.momentumTitle}>Consistency engine</Text>
-        <Text style={styles.momentumBody}>
-          {streakDays > 0 ? "Your rhythm is active. Keep the chain alive today." : "Start a streak and make the profile feel earned."}
-        </Text>
-        <View style={styles.miniSignalRow}>
-          <MiniSignal value={`${weeklyWorkouts}`} label="week" />
-          <MiniSignal value={`${workoutsCount}`} label="sessions" />
-          <MiniSignal value={formatVolume(totalVolume)} label="volume" />
         </View>
       </View>
     </View>
@@ -249,14 +204,15 @@ export function ProfileBioSection({
   onEdit: () => void;
   onSave: () => void;
 }) {
-  const displayBio = bio?.trim() || "Add bio...";
+  const { t } = useTranslation();
+  const displayBio = bio?.trim() || t("profile.bioPlaceholder");
 
   return (
     <Pressable
       style={styles.bioInline}
       onPress={isEditing ? undefined : onEdit}
       accessibilityRole="button"
-      accessibilityLabel={isEditing ? "Edit bio" : "Add bio"}
+      accessibilityLabel={bio?.trim() ? t("profile.editBioA11y") : t("profile.addBioA11y")}
     >
       {isEditing ? (
         <View style={styles.bioEditRow}>
@@ -267,12 +223,12 @@ export function ProfileBioSection({
             autoFocus
             multiline
             maxLength={140}
-            placeholder="Add bio..."
+            placeholder={t("profile.bioPlaceholder")}
             placeholderTextColor={colors.textDim}
             style={styles.bioInlineInput}
           />
           <Pressable style={styles.bioSaveButton} onPress={onSave} accessibilityRole="button">
-            <Text style={styles.bioSaveText}>Save</Text>
+            <Text style={styles.bioSaveText}>{t("profile.save")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -290,28 +246,18 @@ export function ProfileBioSection({
 }
 
 export function CoachExpertiseSection({ specialties }: { specialties?: string[] }) {
+  const { t } = useTranslation();
   if (!specialties || specialties.length === 0) return null;
   return (
     <View style={styles.expertiseSection}>
-      <Text style={styles.sectionLabel}>EXPERTISE</Text>
+      <Text style={styles.sectionLabel}>{t("profile.expertise")}</Text>
       <View style={styles.tagGrid}>
         {specialties.map((s) => (
           <View key={s} style={styles.tag}>
-            <Text style={styles.tagText}>{s}</Text>
+            <Text style={styles.tagText}>{specialtyKey(s) ? t(specialtyKey(s) as string) : s}</Text>
           </View>
         ))}
       </View>
-    </View>
-  );
-}
-
-export function ProfileSocialBar() {
-  return (
-    <View style={styles.socialBar}>
-      <SocialAction icon="logo-instagram" label="Instagram" />
-      <SocialAction icon="logo-youtube" label="YouTube" />
-      <SocialAction icon="logo-tiktok" label="TikTok" />
-      <SocialAction icon="link-outline" label="Link" />
     </View>
   );
 }
@@ -323,22 +269,23 @@ export function ProfileProgressPanel({
   weeklyCharts: WeeklyChartData;
   weeklyTotals: WeeklyChartTotals;
 }) {
+  const { t } = useTranslation();
   const [activeMetric, setActiveMetric] = useState<"duration" | "volume" | "workouts">("duration");
   const configs = {
     duration: {
-      label: "Duration",
+      label: t("profile.metric.duration"),
       icon: "time-outline" as IconName,
-      unit: "min",
-      axisSuffix: "min",
+      unit: t("profile.unitMin"),
+      axisSuffix: t("profile.unitMin"),
     },
     volume: {
-      label: "Volume",
+      label: t("profile.metric.volume"),
       icon: "barbell-outline" as IconName,
-      unit: "kg",
-      axisSuffix: "kg",
+      unit: t("profile.unitKg"),
+      axisSuffix: t("profile.unitKg"),
     },
     workouts: {
-      label: "Workouts",
+      label: t("profile.metric.workouts"),
       icon: "fitness-outline" as IconName,
       unit: "",
       axisSuffix: "",
@@ -352,7 +299,7 @@ export function ProfileProgressPanel({
 
   return (
     <View style={styles.weeklyChart}>
-      <Text style={styles.weeklyEyebrow}>This week</Text>
+      <Text style={styles.weeklyEyebrow}>{t("profile.thisWeek")}</Text>
       <View style={styles.weeklyValueRow}>
         <Text style={styles.weeklyValue}>{totalValue}</Text>
         {unit ? <Text style={styles.weeklyUnit}>{unit}</Text> : null}
@@ -363,7 +310,6 @@ export function ProfileProgressPanel({
           data={chartData}
           color={colors.primary}
           height={140}
-          emptyLabel="Log workouts to start the signal"
           yAxisLabelSuffix={config.axisSuffix || undefined}
           variant="capture"
         />
@@ -375,7 +321,7 @@ export function ProfileProgressPanel({
           const isActive = activeMetric === key;
           return (
             <Pressable
-              key={item.label}
+              key={key}
               style={[styles.metricToggle, isActive && styles.metricToggleActive]}
               onPress={() => setActiveMetric(key)}
             >
@@ -393,30 +339,6 @@ export function ProfileProgressPanel({
   );
 }
 
-export function ProfileNextMove({
-  profile,
-  completionPercent,
-}: {
-  profile: UserProfile | null;
-  completionPercent: number;
-}) {
-  const title = "Complete your athlete profile";
-  const body = "A complete profile gives your coach better context and makes Fytrak feel more personal.";
-
-  return (
-    <View style={styles.nextMove}>
-      <View style={styles.nextMoveIcon}>
-        <Ionicons name={completionPercent < 100 ? "sparkles" : "checkmark-done"} size={22} color={colors.primary} />
-      </View>
-      <View style={styles.nextMoveContent}>
-        <Text style={styles.nextMoveTitle}>{title}</Text>
-        <Text style={styles.nextMoveBody}>{body}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.textDim} />
-    </View>
-  );
-}
-
 export function ProfileAccountPanel({
   profile,
   onLogout,
@@ -424,6 +346,7 @@ export function ProfileAccountPanel({
   profile: UserProfile | null;
   onLogout: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.accountPanel}>
       <Pressable 
@@ -434,82 +357,11 @@ export function ProfileAccountPanel({
           <View style={[styles.accountIconBox, { backgroundColor: colors.dangerMuted }]}>
             <Ionicons name="log-out-outline" size={18} color={colors.danger} />
           </View>
-          <Text style={[styles.accountButtonText, { color: colors.danger }]}>Sign out</Text>
+          <Text style={[styles.accountButtonText, { color: colors.danger }]}>{t("profile.signOut")}</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+        <Ionicons name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"} size={18} color={colors.textDim} />
       </Pressable>
     </View>
-  );
-}
-
-function ProgressRing({ progress, size, stroke }: { progress: number; size: number; stroke: number }) {
-  const radiusValue = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radiusValue;
-  const dashOffset = circumference * (1 - progress);
-
-  return (
-    <Svg width={size} height={size} style={styles.ringSvg}>
-      <Circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radiusValue}
-        stroke={colors.bg}
-        strokeWidth={stroke}
-        fill="none"
-      />
-      <Circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radiusValue}
-        stroke={colors.primary}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        fill="none"
-        strokeDasharray={`${circumference} ${circumference}`}
-        strokeDashoffset={dashOffset}
-        rotation="-90"
-        originX={size / 2}
-        originY={size / 2}
-      />
-    </Svg>
-  );
-}
-
-function MiniSignal({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={styles.miniSignal}>
-      <Text style={styles.miniSignalValue}>{value}</Text>
-      <Text style={styles.miniSignalLabel}>{label}</Text>
-    </View>
-  );
-}
-
-
-
-function SocialAction({ icon, label, compact }: { icon: IconName; label: string; compact?: boolean }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.socialAction, compact && styles.socialActionCompact, pressed && styles.pressed]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Ionicons name={icon} size={18} color={colors.text} />
-    </Pressable>
-  );
-}
-
-function ActionRow({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress?: () => void }) {
-  return (
-    <Pressable style={({ pressed }) => [styles.actionRow, pressed && onPress && styles.pressed]} onPress={onPress} disabled={!onPress}>
-      <View style={styles.actionIcon}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
-      </View>
-      <View style={styles.actionCopy}>
-        <Text style={styles.actionTitle}>{title}</Text>
-        <Text style={styles.actionSubtitle}>{subtitle}</Text>
-      </View>
-      {onPress ? <Ionicons name="chevron-forward" size={18} color={colors.textDim} /> : null}
-    </Pressable>
   );
 }
 
@@ -517,11 +369,6 @@ function formatVolume(volume: number): string {
   if (volume >= 1000000) return `${(volume / 1000000).toFixed(1)}m`;
   if (volume >= 1000) return `${Math.round(volume / 1000)}k`;
   return `${Math.round(volume)}`;
-}
-
-function formatGoal(goal?: string): string {
-  if (!goal || goal === "Not set") return "Set a clear transformation goal";
-  return goal.replace(/_/g, " ");
 }
 
 const styles = StyleSheet.create({

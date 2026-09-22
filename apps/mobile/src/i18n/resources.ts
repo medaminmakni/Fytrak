@@ -6,6 +6,8 @@ import { homeStrings } from "./homeStrings";
 import { onboardingStrings } from "./onboardingStrings";
 import { authStrings } from "./authStrings";
 import { coachingStrings } from "./coachingStrings";
+import { chatStrings } from "./chatStrings";
+import { profileStrings } from "./profileStrings";
 
 export const resources = {
   en: {
@@ -52,6 +54,8 @@ export const resources = {
       ...onboardingStrings.en,
       ...authStrings.en,
       ...coachingStrings.en,
+      ...chatStrings.en,
+      ...profileStrings.en,
     },
   },
   fr: {
@@ -94,6 +98,8 @@ export const resources = {
       ...onboardingStrings.fr,
       ...authStrings.fr,
       ...coachingStrings.fr,
+      ...chatStrings.fr,
+      ...profileStrings.fr,
     },
   },
   ar: {
@@ -136,6 +142,8 @@ export const resources = {
       ...onboardingStrings.ar,
       ...authStrings.ar,
       ...coachingStrings.ar,
+      ...chatStrings.ar,
+      ...profileStrings.ar,
     },
   },
 } as const;

@@ -12,7 +12,11 @@ import {
   View,
   Platform,
   Keyboard,
+  I18nManager,
 } from "react-native";
+import { useTranslation } from "react-i18next";
+import i18n from "../../i18n";
+import { intlLocaleFor } from "../../i18n/useLocaleFormat";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenShell } from "../../components/ScreenShell";
 import { uploadChatImage } from "../../services/cloudinaryUpload";
@@ -30,7 +34,7 @@ import { clearCoachUnread, subscribeToUserProfile } from "../../services/userSes
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const formatTime = (value: string): string => {
-  return new Date(value).toLocaleTimeString([], {
+  return new Date(value).toLocaleTimeString(intlLocaleFor(i18n.language), {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -58,9 +62,9 @@ const formatDayLabel = (value: string): string => {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
 
-  if (date.toDateString() === today.toDateString()) return "Today";
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  if (date.toDateString() === today.toDateString()) return i18n.t("chat.today");
+  if (date.toDateString() === yesterday.toDateString()) return i18n.t("chat.yesterday");
+  return date.toLocaleDateString(intlLocaleFor(i18n.language), { weekday: "short", day: "numeric", month: "short" });
 };
 
 type CoachChatScreenProps = {
@@ -164,7 +168,7 @@ export function CoachChatScreen({
       },
       () => {
         setIsResolvingThread(false);
-        setErrorText("Could not resolve the active conversation.");
+        setErrorText(t("chat.errors.resolve"));
       }
     );
   }, [assignmentIdProp, currentUid, profile?.activeAssignmentId, threadIdProp, traineeId]);
@@ -176,12 +180,12 @@ export function CoachChatScreen({
     return subscribeToChatMessages(
       resolvedThreadId,
       setMessages,
-      () => setErrorText("Could not load chat messages.")
+      () => setErrorText(t("chat.errors.load"))
     );
   }, [resolvedThreadId]);
 
   const isCoach = currentUid === coachId;
-
+  const { t } = useTranslation();
   // The person on the other end of this thread, loaded so the header can show
   // their real name and — for a coach — their real verification status rather
   // than a decorative badge.
@@ -209,8 +213,8 @@ export function CoachChatScreen({
   }, [isCoach, traineeId, coachId]);
 
   const counterpartName =
-    counterpart?.name || (isCoach ? traineeName : "") || (isCoach ? "Your client" : "Your coach");
-  const counterpartRole = isCoach ? "Your client" : "Your coach";
+    counterpart?.name || (isCoach ? traineeName : "") || (isCoach ? t("chat.yourClient") : t("chat.yourCoach"));
+  const counterpartRole = isCoach ? t("chat.yourClient") : t("chat.yourCoach");
 
   // `inverted` renders index 0 at the bottom, so the newest message must come
   // first. subscribeToChatMessages returns oldest-first (orderBy asc).
@@ -243,20 +247,23 @@ export function CoachChatScreen({
       });
     } catch (error) {
       console.error("Send failed:", error);
-      setErrorText("Failed to send message.");
+      // The draft was cleared optimistically; a failed send used to lose the
+      // message outright. Put it back unless something new was typed since.
+      setDraft((current) => (current.trim() ? current : text));
+      setErrorText(t("chat.errors.send"));
     }
   };
 
   const pickAndUploadImage = async () => {
     setErrorText(null);
     if (!resolvedThreadId) {
-      setErrorText("The active conversation is not available yet.");
+      setErrorText(t("chat.errors.notReady"));
       return;
     }
 
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setErrorText("Gallery permission is required to send images.");
+      setErrorText(t("chat.errors.galleryPermission"));
       return;
     }
 
@@ -288,7 +295,8 @@ export function CoachChatScreen({
         },
       });
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Image upload failed.");
+      console.error("Chat image failed:", error);
+      setErrorText(t("chat.errors.upload"));
     } finally {
       setIsUploading(false);
     }
@@ -317,7 +325,7 @@ export function CoachChatScreen({
         counterpart?.verified ? (
           <View style={styles.headerMetaRow}>
             <Ionicons name="shield-checkmark" size={iconSize.sm} color={colors.success} />
-            <Text style={styles.headerVerified}>Verified coach</Text>
+            <Text style={styles.headerVerified}>{t("chat.verifiedCoach")}</Text>
           </View>
         ) : (
           counterpartRole
@@ -329,7 +337,7 @@ export function CoachChatScreen({
             <Image
               source={{ uri: counterpart.photoUrl }}
               style={styles.avatarImage}
-              accessibilityLabel={`${counterpartName}'s profile photo`}
+              accessibilityLabel={t("chat.photoA11y", { name: counterpartName })}
             />
           ) : (
             <Ionicons name="person" size={iconSize.md} color={colors.textSecondary} />
@@ -396,7 +404,7 @@ export function CoachChatScreen({
                     <Pressable
                       onPress={() => setViewerUrl(item.image!.url)}
                       accessibilityRole="imagebutton"
-                      accessibilityLabel="Open image full screen"
+                      accessibilityLabel={t("chat.openImageA11y")}
                     >
                       <Image source={{ uri: item.image.url }} style={styles.imagePreview} resizeMode="cover" />
                     </Pressable>
@@ -404,7 +412,7 @@ export function CoachChatScreen({
 
                   <Text style={[styles.metaText, mine ? styles.metaMine : styles.metaCoach]}>
                     {formatTime(item.createdAt)}
-                    {mine && item.status === "read" ? " · Read" : ""}
+                    {mine && item.status === "read" ? t("chat.read") : ""}
                   </Text>
                 </View>
               </View>
@@ -420,6 +428,8 @@ export function CoachChatScreen({
               style={styles.attachButton}
               disabled={isUploading || !resolvedThreadId}
               onPress={() => void pickAndUploadImage()}
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.attachA11y")}
             >
               {isUploading ? (
                 <ActivityIndicator size="small" color={colors.primary} />
@@ -431,10 +441,12 @@ export function CoachChatScreen({
             <TextInput
               placeholder={
                 resolvedThreadId
-                  ? `Message ${counterpart?.name?.split(" ")[0] || (isCoach ? "your client" : "your coach")}`
+                  ? counterpart?.name?.split(" ")[0]
+                    ? t("chat.placeholder", { name: counterpart.name.split(" ")[0] })
+                    : isCoach ? t("chat.placeholderClient") : t("chat.placeholderCoach")
                   : isResolvingThread
-                    ? "Opening conversation..."
-                    : "Conversation unavailable"
+                    ? t("chat.opening")
+                    : t("chat.unavailable")
               }
               placeholderTextColor={colors.textTertiary}
               value={draft}
@@ -448,8 +460,16 @@ export function CoachChatScreen({
               style={[styles.sendButton, (!draft.trim() || !resolvedThreadId) && styles.sendButtonDisabled]}
               onPress={sendTextMessage}
               disabled={!draft.trim() || !resolvedThreadId}
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.sendA11y")}
             >
-              <Ionicons name="send" size={20} color={colors.primaryText} />
+              {/* The paper plane points right; it should point the way text runs. */}
+              <Ionicons
+                name="send"
+                size={20}
+                color={colors.primaryText}
+                style={I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined}
+              />
             </Pressable>
           </View>
         </View>
@@ -480,7 +500,7 @@ export function CoachChatScreen({
             onPress={() => setViewerUrl(null)}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel="Close image"
+            accessibilityLabel={t("chat.closeImageA11y")}
           >
             <Ionicons name="close" size={28} color="#fff" />
           </Pressable>

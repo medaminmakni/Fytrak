@@ -1,5 +1,19 @@
 import { PropsWithChildren, ReactNode, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle, Image } from "react-native";
+import { I18nManager, KeyboardAvoidingView, Platform, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle, Image } from "react-native";
+import i18n from "../i18n";
+
+/**
+ * Directional icons point the way text runs. Every back button in the app is
+ * this header's left action, so mirroring it here fixes all of them in RTL.
+ */
+const MIRRORED_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  "chevron-back": "chevron-forward",
+  "chevron-forward": "chevron-back",
+  "arrow-back": "arrow-forward",
+  "arrow-forward": "arrow-back",
+};
+const directional = (icon: keyof typeof Ionicons.glyphMap): keyof typeof Ionicons.glyphMap =>
+  I18nManager.isRTL ? MIRRORED_ICONS[icon] ?? icon : icon;
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -86,9 +100,9 @@ export function ScreenShell({
           <View style={[styles.headerTitleRow, centered && { justifyContent: "center", width: "100%" }]}>
             {leftActionIcon && onLeftAction && (
               <IconButton
-                icon={leftActionIcon}
+                icon={directional(leftActionIcon)}
                 onPress={onLeftAction}
-                accessibilityLabel="Go back"
+                accessibilityLabel={i18n.t("common.goBack")}
                 style={styles.leftButton}
               />
             )}
