@@ -4320,6 +4320,18 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   });
   assert.ok(checkedKeys > 300, `only ${checkedKeys} translation keys were found — is the scan broken?`);
 
+  // Auth errors name their key indirectly: `new AuthError("x")` and the
+  // Firebase code map both resolve to `auth.errors.x`.
+  const authSource = fs.readFileSync(path.join(src, "services", "auth.ts"), "utf8");
+  const authKeys = [
+    ...[...authSource.matchAll(/new AuthError\("(\w+)"\)/g)].map((m) => m[1]),
+    ...[...authSource.matchAll(/"auth\/[a-z-]+":\s*"(\w+)"/g)].map((m) => m[1]),
+    "generic",
+  ];
+  assert.ok(authKeys.length > 15, "auth error keys were not found");
+  authKeys.forEach((key) => ["en", "fr", "ar"].forEach((lang) =>
+    assert.equal(typeof strings[lang].auth.errors[key], "string", `${lang}: auth.errors.${key}`)));
+
   // Dynamic keys: every value a template-literal key can be built from.
   const dynamic = {
     programDay: ["done", "rest", "today", "upcoming", "not_logged", "unknown"],

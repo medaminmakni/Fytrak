@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   FacebookAuthProvider,
+  sendPasswordResetEmail,
   GoogleAuthProvider,
   signInWithCredential,
   signInWithEmailAndPassword,
@@ -16,33 +17,52 @@ import { AccessToken, LoginManager } from "react-native-fbsdk-next";
 import { auth } from "../config/firebase";
 import { appEnv } from "../config/env";
 import { clearSubscriptionCache } from "../data/subscriptions/subscriptionCache";
+import i18n from "../i18n";
+
+/**
+ * An auth failure whose message is already in the reader's language.
+ *
+ * `key` is the stable identity. Code used to recognise its own errors by
+ * their English text (`message.startsWith("Facebook ")`), which would have
+ * broken the moment the message was translated.
+ */
+export class AuthError extends Error {
+  readonly key: string;
+  constructor(key: string) {
+    super(i18n.t(`auth.errors.${key}`));
+    this.name = "AuthError";
+    this.key = key;
+  }
+}
 
 GoogleSignin.configure({
   webClientId: appEnv.google.webClientId,
   offlineAccess: false,
 });
 
-const firebaseErrorMap: Record<string, string> = {
-  "auth/invalid-email": "Please enter a valid email address.",
-  "auth/missing-password": "Password is required.",
-  "auth/invalid-credential": "Invalid email or password.",
-  "auth/user-not-found": "No account found with this email.",
-  "auth/wrong-password": "Invalid email or password.",
-  "auth/email-already-in-use": "This email is already in use.",
-  "auth/weak-password": "Password should be at least 6 characters.",
-  "auth/account-exists-with-different-credential": "An account already exists with this email. Sign in with the original provider first.",
-  "auth/popup-closed-by-user": "Sign-in was cancelled.",
-  "auth/operation-not-allowed": "This sign-in provider is not enabled in Firebase.",
+/** Firebase error code -> key under `auth.errors`. */
+const firebaseErrorKeys: Record<string, string> = {
+  "auth/invalid-email": "invalidEmail",
+  "auth/missing-password": "missingPassword",
+  "auth/invalid-credential": "invalidCredential",
+  "auth/user-not-found": "userNotFound",
+  "auth/wrong-password": "invalidCredential",
+  "auth/email-already-in-use": "emailInUse",
+  "auth/weak-password": "weakPassword",
+  "auth/account-exists-with-different-credential": "differentCredential",
+  "auth/popup-closed-by-user": "cancelled",
+  "auth/operation-not-allowed": "providerDisabled",
+  "auth/too-many-requests": "tooManyRequests",
+  "auth/network-request-failed": "network",
 };
 
-const mapAuthError = (error: unknown): Error => {
+const mapAuthError = (error: unknown): AuthError => {
+  if (error instanceof AuthError) return error;
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = String((error as { code: string }).code);
-    const message = firebaseErrorMap[code] ?? "Authentication failed. Please try again.";
-    return new Error(message);
+    return new AuthError(firebaseErrorKeys[code] ?? "generic");
   }
-
-  return new Error("Authentication failed. Please try again.");
+  return new AuthError("generic");
 };
 
 export const loginWithEmailPassword = async (email: string, password: string): Promise<void> => {
@@ -78,31 +98,23 @@ export const signInWithGoogle = async (): Promise<void> => {
     const result = await GoogleSignin.signIn();
 
     if (!isSuccessResponse(result)) {
-      throw new Error("Google sign-in was cancelled.");
+      throw new AuthError("googleCancelled");
     }
 
     const idToken = result.data.idToken;
     if (!idToken) {
-      throw new Error("Google did not return a valid identity token.");
+      throw new AuthError("googleNoToken");
     }
 
     const credential = GoogleAuthProvider.credential(idToken);
     await signInWithCredential(auth, credential);
   } catch (error) {
-    if (error instanceof Error && !isErrorWithCode(error)) {
-      throw error;
-    }
+    if (error instanceof AuthError) throw error;
 
     if (isErrorWithCode(error)) {
-      if (error.code === statusCodes.SIGN_IN_CANCELLED) {
-        throw new Error("Google sign-in was cancelled.");
-      }
-      if (error.code === statusCodes.IN_PROGRESS) {
-        throw new Error("Google sign-in is already in progress.");
-      }
-      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        throw new Error("Google Play Services is unavailable or needs an update.");
-      }
+      if (error.code === statusCodes.SIGN_IN_CANCELLED) throw new AuthError("googleCancelled");
+      if (error.code === statusCodes.IN_PROGRESS) throw new AuthError("googleInProgress");
+      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new AuthError("googlePlayServices");
     }
 
     throw mapAuthError(error);
@@ -114,20 +126,36 @@ export const signInWithFacebook = async (): Promise<void> => {
     const result = await LoginManager.logInWithPermissions(["public_profile", "email"]);
 
     if (result.isCancelled) {
-      throw new Error("Facebook sign-in was cancelled.");
+      throw new AuthError("facebookCancelled");
     }
 
     const tokenData = await AccessToken.getCurrentAccessToken();
     if (!tokenData?.accessToken) {
-      throw new Error("Facebook did not return a valid access token.");
+      throw new AuthError("facebookNoToken");
     }
 
     const credential = FacebookAuthProvider.credential(tokenData.accessToken);
     await signInWithCredential(auth, credential);
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith("Facebook ")) {
-      throw error;
-    }
+    throw mapAuthError(error);
+  }
+};
+
+/**
+ * Sends Firebase's password-reset email. Works on the free plan.
+ *
+ * "No such account" is deliberately NOT reported: saying so would let anyone
+ * test which emails are registered. The screen always answers with the same
+ * "if an account exists" message.
+ */
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  try {
+    await sendPasswordResetEmail(auth, email.trim());
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code: string }).code)
+      : "";
+    if (code === "auth/user-not-found") return;
     throw mapAuthError(error);
   }
 };

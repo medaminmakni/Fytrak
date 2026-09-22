@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, ScrollView } from "react-native";
+import { useTranslation } from "react-i18next";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -28,6 +29,7 @@ type SignUpScreenProps = {
 
 export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }: SignUpScreenProps) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { t } = useTranslation();
   const isCoach = role === "coach";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -61,7 +63,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
         role,
       });
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Sign up failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.signup.failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -69,7 +71,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
 
   const handleGoogleLogin = async () => {
     if (!appEnv.google.webClientId) {
-      setErrorText("Google Authentication is not configured.");
+      setErrorText(t("auth.googleNotConfigured"));
       return;
     }
 
@@ -82,7 +84,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
       setErrorText(null);
       await onGoogleLogin(role);
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Google sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.googleFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -96,7 +98,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
       setErrorText(null);
       await onFacebookLogin(role);
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Facebook sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.facebookFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -122,28 +124,28 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             a 44px row plus a gap and pushed the form into a scroll.
           */}
           <Text style={styles.brandSubtitle}>
-            {isCoach ? "Create your coach account" : "Create your trainee account"}
+            {isCoach ? t("auth.signup.subtitleCoach") : t("auth.signup.subtitleTrainee")}
           </Text>
         </View>
 
         <View style={styles.form}>
           <TextField
-            label="Name"
+            label={t("auth.signup.name")}
             required
             value={name}
             onChangeText={setName}
-            placeholder="Your full name"
+            placeholder={t("auth.signup.namePlaceholder")}
             autoComplete="name"
             textContentType="name"
             editable={!isSubmitting}
           />
 
           <TextField
-            label="Email"
+            label={t("auth.email")}
             required
             value={email}
             onChangeText={setEmail}
-            placeholder="name@example.com"
+            placeholder={t("auth.emailPlaceholder")}
             autoCapitalize="none"
             autoComplete="email"
             textContentType="emailAddress"
@@ -163,35 +165,35 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             they got something wrong before they have typed anything.
           */}
           <TextField
-            label="Password"
+            label={t("auth.password")}
             required
             password
             value={password}
             onChangeText={setPassword}
-            placeholder="At least 6 characters"
+            placeholder={t("auth.passwordPlaceholder")}
             autoComplete="new-password"
             textContentType="newPassword"
             editable={!isSubmitting}
             errorText={
               password.length > 0 && password.length < 6
-                ? "Must be at least 6 characters"
+                ? t("auth.signup.passwordTooShort")
                 : undefined
             }
           />
 
           <TextField
-            label="Confirm password"
+            label={t("auth.signup.confirm")}
             required
             password
             value={confirmPassword}
             onChangeText={setConfirmPassword}
-            placeholder="Re-type your password"
+            placeholder={t("auth.signup.confirmPlaceholder")}
             autoComplete="new-password"
             textContentType="newPassword"
             editable={!isSubmitting}
             errorText={
               confirmPassword.length > 0 && confirmPassword !== password
-                ? "Passwords do not match"
+                ? t("auth.signup.mismatch")
                 : undefined
             }
           />
@@ -212,7 +214,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             onPress={() => setAcceptedTerms((prev) => !prev)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: acceptedTerms }}
-            accessibilityLabel="I understood the terms and policy"
+            accessibilityLabel={t("auth.signup.termsA11y")}
           >
             <View style={[styles.checkbox, acceptedTerms && styles.checkboxActive]}>
               {acceptedTerms && (
@@ -220,13 +222,13 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
               )}
             </View>
             <Text style={styles.termsText}>
-              I understood the <Text style={styles.termsLink}>terms & policy</Text>
+              {t("auth.signup.termsPrefix")}<Text style={styles.termsLink}>{t("auth.signup.termsLink")}</Text>
             </Text>
           </Pressable>
 
           {/* The last thing read before committing, so it names the role too. */}
           <PrimaryButton
-            title={isCoach ? "Create coach account" : "Create trainee account"}
+            title={isCoach ? t("auth.signup.submitCoach") : t("auth.signup.submitTrainee")}
             disabled={!canSubmit}
             loading={isSubmitting}
             onPress={() => void handleSignUp()}
@@ -239,13 +241,13 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             </Typography>
           ) : null}
 
-          <Text style={styles.socialLabel}>or sign up with</Text>
+          <Text style={styles.socialLabel}>{t("auth.signup.socialLabel")}</Text>
           <View style={styles.socialRow}>
             <Pressable
               style={[styles.socialIconBtn, isSubmitting && styles.socialIconBtnDisabled]}
               disabled={isSubmitting}
               accessibilityRole="button"
-              accessibilityLabel="Sign up with Google"
+              accessibilityLabel={t("auth.signup.googleA11y")}
               onPress={() => void handleGoogleLogin()}
             >
               <GoogleLogo size={24} />
@@ -254,7 +256,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
               style={[styles.socialIconBtn, isSubmitting && styles.socialIconBtnDisabled]}
               disabled={isSubmitting}
               accessibilityRole="button"
-              accessibilityLabel="Sign up with Facebook"
+              accessibilityLabel={t("auth.signup.facebookA11y")}
               onPress={() => void handleFacebookLogin()}
             >
               <Ionicons name="logo-facebook" size={24} color="#1877F2" />

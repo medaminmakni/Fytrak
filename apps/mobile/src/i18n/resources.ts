@@ -4,6 +4,7 @@ import { nutritionStrings } from "./nutritionStrings";
 import { progressStrings } from "./progressStrings";
 import { homeStrings } from "./homeStrings";
 import { onboardingStrings } from "./onboardingStrings";
+import { authStrings } from "./authStrings";
 
 export const resources = {
   en: {
@@ -48,6 +49,7 @@ export const resources = {
       ...progressStrings.en,
       ...homeStrings.en,
       ...onboardingStrings.en,
+      ...authStrings.en,
     },
   },
   fr: {
@@ -88,6 +90,7 @@ export const resources = {
       ...progressStrings.fr,
       ...homeStrings.fr,
       ...onboardingStrings.fr,
+      ...authStrings.fr,
     },
   },
   ar: {
@@ -128,6 +131,7 @@ export const resources = {
       ...progressStrings.ar,
       ...homeStrings.ar,
       ...onboardingStrings.ar,
+      ...authStrings.ar,
     },
   },
 } as const;

@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { requestPasswordReset } from "../../services/auth";
+import { ToastService } from "../../components/Toast";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -37,6 +40,26 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [isSendingReset, setIsSendingReset] = useState(false);
+  const { t } = useTranslation();
+
+  const handleForgotPassword = async () => {
+    const trimmed = email.trim();
+    if (!trimmed.includes("@")) {
+      setErrorText(t("auth.login.resetNeedsEmail"));
+      return;
+    }
+    setErrorText(null);
+    setIsSendingReset(true);
+    try {
+      await requestPasswordReset(trimmed);
+      ToastService.success(t("auth.login.resetSentTitle"), t("auth.login.resetSentMessage", { email: trimmed }));
+    } catch (error) {
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.generic"));
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
   const canSubmit = useMemo(() => email.trim().includes("@") && password.trim().length >= 6, [email, password]);
 
   const handleLogin = async () => {
@@ -49,7 +72,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       setErrorText(null);
       await onLogin({ email: email.trim(), password: password.trim() });
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Login failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.login.failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -57,7 +80,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
 
   const handleGoogleLogin = async () => {
     if (!appEnv.google.webClientId) {
-      setErrorText("Google Authentication is not configured.");
+      setErrorText(t("auth.googleNotConfigured"));
       return;
     }
 
@@ -68,7 +91,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       setErrorText(null);
       await onGoogleLogin();
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Google sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.googleFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -82,7 +105,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       setErrorText(null);
       await onFacebookLogin();
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Facebook sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.facebookFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -113,15 +136,15 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       >
         <View style={styles.brand}>
           <BrandLogo width={160} height={75} />
-          <Text style={styles.brandSubtitle}>Sign in to continue</Text>
+          <Text style={styles.brandSubtitle}>{t("auth.login.subtitle")}</Text>
         </View>
 
         <View style={styles.form}>
         <TextField
-          label="Email"
+          label={t("auth.email")}
           value={email}
           onChangeText={setEmail}
-          placeholder="name@example.com"
+          placeholder={t("auth.emailPlaceholder")}
           autoCapitalize="none"
           autoComplete="email"
           textContentType="emailAddress"
@@ -131,10 +154,10 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
         />
 
         <TextField
-          label="Password"
+          label={t("auth.password")}
           value={password}
           onChangeText={setPassword}
-          placeholder="At least 6 characters"
+          placeholder={t("auth.passwordPlaceholder")}
           password
           autoComplete="current-password"
           textContentType="password"
@@ -144,14 +167,22 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
         />
 
         {/*
-          The "Forgot password?" control that sat here was a Pressable with no
-          onPress — it looked tappable and did nothing, and there is no password
-          reset flow anywhere in the app to wire it to. Removed rather than left
-          as a dead affordance; see the report for the reset flow it needs.
+          A real reset now: Firebase emails the link. It uses the address typed
+          above rather than a second form, and never says whether an account
+          exists for it.
         */}
+        <Pressable
+          onPress={() => void handleForgotPassword()}
+          disabled={isSubmitting || isSendingReset}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={styles.forgotRow}
+        >
+          <Text style={styles.forgotText}>{t("auth.login.forgot")}</Text>
+        </Pressable>
 
         <PrimaryButton
-          title="Log in"
+          title={t("auth.login.submit")}
           disabled={!canSubmit}
           loading={isSubmitting}
           onPress={() => void handleLogin()}
@@ -170,7 +201,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
 
         <View style={styles.dividerRow}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
+          <Text style={styles.dividerText}>{t("auth.or")}</Text>
           <View style={styles.dividerLine} />
         </View>
 
@@ -178,32 +209,32 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
           style={[styles.socialButton, isSubmitting && styles.socialButtonDisabled]}
           disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Sign in with Google"
+          accessibilityLabel={t("auth.login.google")}
           onPress={() => void handleGoogleLogin()}
         >
           <GoogleLogo />
-          <Typography color="#000" variant="button">Sign in with Google</Typography>
+          <Typography color="#000" variant="button">{t("auth.login.google")}</Typography>
         </Pressable>
 
         <Pressable
           style={[styles.socialButton, isSubmitting && styles.socialButtonDisabled]}
           disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Continue with Facebook"
+          accessibilityLabel={t("auth.login.facebook")}
           onPress={() => void handleFacebookLogin()}
         >
           <FacebookLogo />
-          <Typography color="#000" variant="button">Continue with Facebook</Typography>
+          <Typography color="#000" variant="button">{t("auth.login.facebook")}</Typography>
         </Pressable>
 
           <Pressable
             style={styles.signupRow}
             onPress={() => navigation.navigate("SignUp")}
             accessibilityRole="button"
-            accessibilityLabel="Create an account"
+            accessibilityLabel={t("auth.login.noAccountA11y")}
           >
-            <Text style={styles.signupText}>Don't have an account? </Text>
-            <Text style={styles.signupLink}>Sign up</Text>
+            <Text style={styles.signupText}>{t("auth.login.noAccount")}</Text>
+            <Text style={styles.signupLink}>{t("auth.login.signUp")}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -218,6 +249,8 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
  * rendering long ago and were still being maintained by hand.
  */
 const styles = StyleSheet.create({
+  forgotRow: { alignSelf: "flex-end", paddingVertical: 4 },
+  forgotText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
   formScroll: {
     flexGrow: 1,
     justifyContent: "center",
