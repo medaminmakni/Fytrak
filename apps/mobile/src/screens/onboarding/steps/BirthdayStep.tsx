@@ -1,6 +1,7 @@
 import { parseBirthday } from "../../../features/onboarding/birthday";
 import React, { useState, useRef } from 'react';
 import { View, StyleSheet, Animated, Pressable, ScrollView } from 'react-native';
+import { useLocaleFormat } from '../../../i18n/useLocaleFormat';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
@@ -20,6 +21,7 @@ interface BirthdayStepProps {
 }
 
 export function BirthdayStep({ onNext, onBack, initialBirthday }: BirthdayStepProps) {
+  const { t, locale } = useLocaleFormat();
   const currentYear = new Date().getFullYear();
   // Unreadable input falls back rather than applying a half-parsed date.
   const restored = parseBirthday(initialBirthday);
@@ -27,7 +29,23 @@ export function BirthdayStep({ onNext, onBack, initialBirthday }: BirthdayStepPr
   const [month, setMonth] = useState(restored?.month ?? 1);
   const [year, setYear] = useState(restored?.year ?? 2000);
 
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // Month names in the app language. Selection is by index, so the stored
+  // `YYYY-MM-DD` never depends on what the month is called.
+  const months = Array.from({ length: 12 }, (_, i) => {
+    try {
+      return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(Date.UTC(2000, i, 1));
+    } catch {
+      return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][i];
+    }
+  });
+  const formatChosen = () => {
+    try {
+      return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+        .format(Date.UTC(year, month - 1, day));
+    } catch {
+      return `${months[month - 1]} ${day}, ${year}`;
+    }
+  };
   const daysInMonth = (m: number, y: number) => new Date(y, m, 0).getDate();
   const days = Array.from({ length: daysInMonth(month, year) }, (_, i) => i + 1);
   const years = Array.from({ length: 101 }, (_, i) => (currentYear - 100) + i);
@@ -66,21 +84,21 @@ export function BirthdayStep({ onNext, onBack, initialBirthday }: BirthdayStepPr
     <SafeAreaView style={styles.container}>
       <OnboardingHeader onBack={onBack} progress={40} />
       <View style={styles.content}>
-        <Typography variant="h1">Your Birthday</Typography>
-        <Typography variant="subtitle" style={styles.subtitleSub}>Help us provide accurate health metrics.</Typography>
+        <Typography variant="h1">{t("onboarding.birthday.title")}</Typography>
+        <Typography variant="subtitle" style={styles.subtitleSub}>{t("onboarding.birthday.subtitle")}</Typography>
 
         <View style={styles.dateDisplay}>
-          <Typography variant="metric">{months[month-1]} {day}, {year}</Typography>
+          <Typography variant="metric">{formatChosen()}</Typography>
         </View>
 
         <View style={styles.pickersContainer}>
-          {renderPicker(months, months[month-1], (v) => setMonth(months.indexOf(v) + 1), 1.2, "Month", 0)}
-          {renderPicker(days, day, setDay, 0.8, "Day", 0)}
-          {renderPicker(years, year, setYear, 1.2, "Year", initialYearIdx)}
+          {renderPicker(months, months[month-1], (v) => setMonth(months.indexOf(v) + 1), 1.2, t("onboarding.birthday.month"), 0)}
+          {renderPicker(days, day, setDay, 0.8, t("onboarding.birthday.day"), 0)}
+          {renderPicker(years, year, setYear, 1.2, t("onboarding.birthday.year"), initialYearIdx)}
         </View>
       </View>
       <View style={styles.footer}>
-        <PrimaryButton title="Continue" icon="arrow-forward" onPress={() => onNext(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`)} />
+        <PrimaryButton title={t("onboarding.continue")} icon="arrow-forward" onPress={() => onNext(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`)} />
       </View>
     </SafeAreaView>
   );

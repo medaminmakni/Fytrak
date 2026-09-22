@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, Image, PanResponder, Pressable } from 'react-native';
+import { I18nManager, View, StyleSheet, Image, PanResponder, Pressable } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../../theme/colors';
 import { radius, spacing, touchTarget, typography } from '../../../theme/tokens';
@@ -53,6 +54,7 @@ export function BodyMetricsStep({
    */
   const [userHeight, setUserHeight] = useState(clampHeightCm(initialHeight ?? 170));
   const [userWeight, setUserWeight] = useState(clampWeightKg(initialWeight ?? 70));
+  const { t } = useTranslation();
   const [system, setSystem] = useState<UnitSystem>('metric');
   const [active, setActive] = useState<ActiveMetric>('height');
 
@@ -83,7 +85,7 @@ export function BodyMetricsStep({
       onPanResponderMove: (_, gs) => {
         // Dragging right increases, which matches the ruler moving under a
         // fixed centre marker.
-        const delta = gs.dx / DRAG_SENSITIVITY;
+        const delta = (I18nManager.isRTL ? -gs.dx : gs.dx) / DRAG_SENSITIVITY;
         if (activeRef.current === 'height') {
           setUserHeight(clampHeightCm(gestureStart.current + delta));
         } else {
@@ -114,7 +116,7 @@ export function BodyMetricsStep({
 
       <View style={styles.content}>
         <View style={styles.titleRow}>
-          <Typography variant="h1" style={styles.grow}>Your physique</Typography>
+          <Typography variant="h1" style={styles.grow}>{t("onboarding.metrics.title")}</Typography>
           {/*
             Display only. Height is always stored in centimetres and weight in
             kilograms — converting on the way into storage would lose a little
@@ -129,7 +131,7 @@ export function BodyMetricsStep({
                   onPress={() => setSystem(option)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: isActive }}
-                  accessibilityLabel={option === 'metric' ? 'Centimetres and kilograms' : 'Feet and pounds'}
+                  accessibilityLabel={option === 'metric' ? t("onboarding.metrics.metricA11y") : t("onboarding.metrics.imperialA11y")}
                   style={[styles.unitOption, isActive && styles.unitOptionActive]}
                 >
                   <Typography
@@ -145,7 +147,7 @@ export function BodyMetricsStep({
         </View>
 
         <Typography variant="body" color={colors.textSecondary} style={styles.sub}>
-          These two set the size of your calorie budget. Change either any time in your profile.
+          {t("onboarding.metrics.sub")}
         </Typography>
 
         <View style={styles.tiles}>
@@ -161,11 +163,15 @@ export function BodyMetricsStep({
                 onPress={() => setActive(metric)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: isActive }}
-                accessibilityLabel={`${metric}, ${value}${unit}. Tap to adjust with the ruler.`}
+                accessibilityLabel={t("onboarding.metrics.tileA11y", {
+                  metric: metric === 'height' ? t("onboarding.metrics.height") : t("onboarding.metrics.weight"),
+                  value,
+                  unit,
+                })}
                 style={[styles.tile, isActive && styles.tileActive]}
               >
                 <Typography variant="label" color={isActive ? colors.primary : colors.textSecondary}>
-                  {metric === 'height' ? 'HEIGHT' : 'WEIGHT'}
+                  {metric === 'height' ? t("onboarding.metrics.height") : t("onboarding.metrics.weight")}
                 </Typography>
                 <View style={styles.valueRow}>
                   <Typography variant="metric" style={styles.value}>{value}</Typography>
@@ -184,7 +190,7 @@ export function BodyMetricsStep({
               source={figure}
               resizeMode="contain"
               accessibilityRole="image"
-              accessibilityLabel="Figure showing your selected build"
+              accessibilityLabel={t("onboarding.metrics.figureA11y")}
               style={[
                 styles.figure,
                 {
@@ -202,11 +208,11 @@ export function BodyMetricsStep({
              * about their body.
              */
             <Typography variant="label" color={colors.textTertiary} style={styles.noFigure}>
-              Choose a profile on the previous step to see the figure.
+              {t("onboarding.metrics.noFigure")}
             </Typography>
           )}
           <Typography variant="label" color={colors.textSecondary} style={styles.hint}>
-            Drag the ruler — the figure follows
+            {t("onboarding.metrics.hint")}
           </Typography>
         </View>
 
@@ -239,7 +245,7 @@ export function BodyMetricsStep({
 
       <View style={styles.footer}>
         <PrimaryButton
-          title="Continue"
+          title={t("onboarding.continue")}
           onPress={() => onNext({ height: userHeight, weight: userWeight })}
         />
       </View>

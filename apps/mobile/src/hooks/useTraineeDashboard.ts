@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import i18n from "../i18n";
 import { subscribeWithCache } from "../data/subscriptions/subscriptionCache";
 import {
   subscribeToDailyMeals,
@@ -247,9 +248,9 @@ export function useTraineeDashboard() {
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
-    if (hour < 12) return "Good Morning";
-    if (hour < 18) return "Good Afternoon";
-    return "Good Evening";
+    if (hour < 12) return i18n.t("home.greeting.morning");
+    if (hour < 18) return i18n.t("home.greeting.afternoon");
+    return i18n.t("home.greeting.evening");
   }, []);
 
   const scheduledWorkouts = prescribed as ScheduledPrescribedWorkout[];

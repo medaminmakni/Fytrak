@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
@@ -16,21 +17,22 @@ interface GoalStepProps {
 }
 
 export function GoalStep({ onNext, onBack, initialGoal = null }: GoalStepProps) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(initialGoal);
 
   const goals: GoalOption[] = [
-    { id: 'lose_weight', title: 'Lose Weight', subtitle: 'Burn fat and get leaner with personalized deficit plans.', icon: 'fire', iconType: 'mcm', color: '#FF5722' },
-    { id: 'build_muscle', title: 'Build Muscle', subtitle: 'Gain strength and mass with high-intensity training.', icon: 'arm-flex', iconType: 'mcm', color: '#4CAF50' },
-    { id: 'get_fit', title: 'Get Fit', subtitle: 'Improve overall health, endurance, and flexibility.', icon: 'heart-pulse', iconType: 'mcm', color: '#E91E63' },
-    { id: 'athletic_performance', title: 'Performance', subtitle: 'Maximize speed, agility, and elite athletic power.', icon: 'flash', iconType: 'ionicons', color: colors.primary },
+    { id: 'lose_weight', title: t("onboarding.goal.lose_weight.title"), subtitle: t("onboarding.goal.lose_weight.subtitle"), icon: 'fire', iconType: 'mcm', color: '#FF5722' },
+    { id: 'build_muscle', title: t("onboarding.goal.build_muscle.title"), subtitle: t("onboarding.goal.build_muscle.subtitle"), icon: 'arm-flex', iconType: 'mcm', color: '#4CAF50' },
+    { id: 'get_fit', title: t("onboarding.goal.get_fit.title"), subtitle: t("onboarding.goal.get_fit.subtitle"), icon: 'heart-pulse', iconType: 'mcm', color: '#E91E63' },
+    { id: 'athletic_performance', title: t("onboarding.goal.athletic_performance.title"), subtitle: t("onboarding.goal.athletic_performance.subtitle"), icon: 'flash', iconType: 'ionicons', color: colors.primary },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
       <OnboardingHeader onBack={onBack} progress={80} />
       <View style={styles.content}>
-        <Typography variant="h1">What's your goal?</Typography>
-        <Typography variant="subtitle" style={styles.sub}>Select your primary focus so we can tailor your experience.</Typography>
+        <Typography variant="h1">{t("onboarding.goal.title")}</Typography>
+        <Typography variant="subtitle" style={styles.sub}>{t("onboarding.goal.sub")}</Typography>
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           {goals.map((g) => (
@@ -52,7 +54,7 @@ export function GoalStep({ onNext, onBack, initialGoal = null }: GoalStepProps) 
         </ScrollView>
       </View>
       <View style={styles.footer}>
-        <PrimaryButton title="Confirm Goal" icon="arrow-forward" disabled={!selected} onPress={() => selected && onNext(selected)} />
+        <PrimaryButton title={t("onboarding.goal.confirm")} icon="arrow-forward" disabled={!selected} onPress={() => selected && onNext(selected)} />
       </View>
     </SafeAreaView>
   );

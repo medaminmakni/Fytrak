@@ -1,6 +1,7 @@
 import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
 import type { MaterialTopTabScreenProps } from "@react-navigation/material-top-tabs";
 import { useNavigation } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
 import { FytrakTabBar } from "./FytrakTabBar";
 import { CoachChatScreen } from "../screens/trainee/CoachChatScreen";
 import { NutritionScreen } from "../screens/trainee/NutritionScreen";
@@ -8,7 +9,7 @@ import { ProgressScreen } from "../screens/trainee/ProgressScreen";
 import { TraineeHomeScreen } from "../screens/trainee/TraineeHomeScreen";
 import { WorkoutLogScreen } from "../screens/trainee/WorkoutLogScreen";
 import { auth } from "../config/firebase";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { I18nManager, View, Text, StyleSheet, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
 import { ScreenShell } from "../components/ScreenShell";
@@ -20,7 +21,7 @@ const Tab = createMaterialTopTabNavigator<TraineeTabsParamList>();
 
 export function TraineeTabs({ session }: { session: SessionState }) {
   const navigation = useNavigation<RootStackNavigation>();
-
+  const { t } = useTranslation();
   return (
     <Tab.Navigator
       initialRouteName="Home"
@@ -63,13 +64,13 @@ export function TraineeTabs({ session }: { session: SessionState }) {
             />
           ) : (
             <ChatLockedScreen
-              title={session.assignmentStatus === "pending" ? "Waiting for Approval" : "Coach Feature"}
+              title={session.assignmentStatus === "pending" ? t("lockedChat.pendingTitle") : t("lockedChat.lockedTitle")}
               description={
                 session.assignmentStatus === "pending"
-                  ? "Direct messaging unlocks after your coach approves the request."
-                  : "Connect with a certified coach to unlock direct messaging, personalized plans, and real-time feedback."
+                  ? t("lockedChat.pendingMessage")
+                  : t("lockedChat.lockedMessage")
               }
-              ctaLabel={session.assignmentStatus === "pending" ? "VIEW REQUEST" : "FIND A COACH"}
+              ctaLabel={session.assignmentStatus === "pending" ? t("lockedChat.pendingCta") : t("lockedChat.lockedCta")}
               onUnlock={() => navigation.navigate(session.assignmentStatus === "pending" ? "PendingCoach" : "CoachAssignment")}
             />
           )
@@ -90,8 +91,9 @@ function ChatLockedScreen({
   ctaLabel: string;
   onUnlock: () => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <ScreenShell title="Messages" subtitle="Coach communication" contentStyle={{ paddingBottom: 0 }}>
+    <ScreenShell title={t("lockedChat.title")} subtitle={t("lockedChat.subtitle")} contentStyle={{ paddingBottom: 0 }}>
       <View style={lockedStyles.container}>
         <View style={lockedStyles.iconCircle}>
           <Ionicons name="lock-closed" size={40} color={colors.primary} />
@@ -101,10 +103,15 @@ function ChatLockedScreen({
         <Pressable style={lockedStyles.ctaBtn} onPress={onUnlock}>
           <Ionicons name="sparkles" size={18} color="#000" />
           <Text style={lockedStyles.ctaText}>{ctaLabel}</Text>
-          <Ionicons name="arrow-forward" size={18} color="#000" />
+          <Ionicons name={I18nManager.isRTL ? "arrow-back" : "arrow-forward"} size={18} color="#000" />
         </Pressable>
         <View style={lockedStyles.features}>
-          {["Personalized workout plans", "Direct messaging with your coach", "Real-time form corrections", "Custom nutrition guidance"].map((f, i) => (
+          {[
+            t("lockedChat.features.plans"),
+            t("lockedChat.features.messaging"),
+            t("lockedChat.features.feedback"),
+            t("lockedChat.features.nutrition"),
+          ].map((f, i) => (
             <View key={i} style={lockedStyles.featureRow}>
               <View style={lockedStyles.checkCircle}><Ionicons name="checkmark" size={12} color="#000" /></View>
               <Text style={lockedStyles.featureText}>{f}</Text>

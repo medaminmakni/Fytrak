@@ -1,6 +1,6 @@
 import { ToastService } from "../../components/Toast";
 import { useMemo } from "react";
-import { Pressable, StyleSheet, View, ActivityIndicator, ScrollView } from "react-native";
+import { I18nManager, Pressable, StyleSheet, View, ActivityIndicator, ScrollView } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { spacing, radius } from "../../theme/tokens";
@@ -20,6 +20,7 @@ import { toSafeDate } from "../../utils/chartFilters";
 import { auth } from "../../config/firebase";
 import type { ProgramSession } from "../../services/programService";
 import { ErrorState } from "../../components/ErrorState";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import { ProgramEntryRow } from "../../features/programs/components/ProgramEntryRow";
 import { selectTraineeProgram, traineeProgramState } from "../../features/programs/traineeProgramView";
 
@@ -29,7 +30,7 @@ type TraineeHomeScreenProps = {
 
 export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
   const navigation = useNavigation<TraineeHomeNavigation>();
-
+  const { t, tCount, locale } = useLocaleFormat();
   const {
     profile,
     workouts,
@@ -55,25 +56,25 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
     if (!value) return "";
     const date = toSafeDate(value);
     if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleDateString([], { month: "short", day: "numeric" });
+    return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
   };
 
   const handleTaskAction = async (taskId: string, status: "completed" | "dismissed") => {
     const traineeId = auth.currentUser?.uid || profile?.uid;
     if (!traineeId) {
-      ToastService.error("Session expired", "Please sign in again.");
+      ToastService.error(t("home.toast.sessionExpiredTitle"), t("home.toast.sessionExpiredMessage"));
       return;
     }
 
     try {
       await updateCheckInTaskStatus(traineeId, taskId, status);
       ToastService.success(
-        status === "completed" ? "Task completed" : "Task dismissed",
-        status === "completed" ? "Nice work staying accountable." : "No worries. Keep moving forward."
+        status === "completed" ? t("home.toast.taskCompleted") : t("home.toast.taskDismissed"),
+        status === "completed" ? t("home.toast.taskCompletedMessage") : t("home.toast.taskDismissedMessage")
       );
     } catch (error) {
       console.error("Failed to update task:", error);
-      ToastService.error("Update failed", "Could not update the check-in task.");
+      ToastService.error(t("home.toast.updateFailedTitle"), t("home.toast.updateFailedMessage"));
     }
   };
 
@@ -95,7 +96,7 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
         isCompleted: todayWorkoutPlan.sourceType === "program"
           ? isTodayProgramSessionCompleted
           : (todayWorkoutPlan.payload as { isCompleted?: boolean })?.isCompleted === true,
-        title: (todayWorkoutPlan.payload as { title?: string })?.title || "Planned session",
+        title: (todayWorkoutPlan.payload as { title?: string })?.title || t("home.plannedSession"),
         exerciseCount: Array.isArray((todayWorkoutPlan.payload as { exercises?: unknown[] })?.exercises)
           ? ((todayWorkoutPlan.payload as { exercises: unknown[] }).exercises).length
           : null,
@@ -125,8 +126,8 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
   const todayLabel = useMemo(() => {
     const parsed = new Date(`${dateKey}T12:00:00`);
     if (Number.isNaN(parsed.getTime())) return "";
-    return parsed.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-  }, [dateKey]);
+    return parsed.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
+  }, [dateKey, locale]);
 
   /** Protein logged today. Same reduce the nutrition screen uses. */
   const proteinLogged = useMemo(
@@ -135,13 +136,13 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
   );
 
   const quickActions = useMemo(() => [
-    { key: "meal", label: "Log a meal", icon: "restaurant-outline" as const, onPress: () => navigation.navigate("Nutrition") },
+    { key: "meal", label: t("home.quick.meal"), icon: "restaurant-outline" as const, onPress: () => navigation.navigate("Nutrition") },
     // Target the pane that actually holds the action: weight entry lives in
     // Metrics, capture in Photos. Landing on Progress unqualified put both a
     // tab-hunt away from what the label promised.
-    { key: "weigh", label: "Weigh in", icon: "scale-outline" as const, onPress: () => navigation.navigate("Progress", { tab: "Metrics" }) },
-    { key: "photo", label: "Photo", icon: "camera-outline" as const, onPress: () => navigation.navigate("Progress", { tab: "Photos" }) },
-  ], [navigation]);
+    { key: "weigh", label: t("home.quick.weigh"), icon: "scale-outline" as const, onPress: () => navigation.navigate("Progress", { tab: "Metrics" }) },
+    { key: "photo", label: t("home.quick.photo"), icon: "camera-outline" as const, onPress: () => navigation.navigate("Progress", { tab: "Photos" }) },
+  ], [navigation, t]);
 
   const handleTodaySessionAction = () => {
     if (todayWorkoutPlan.sourceType === "daily") {
@@ -162,16 +163,16 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
 
   const handleLogout = () => {
     ToastService.confirm({
-      title: "Sign out",
-      message: "Are you sure you want to leave Fytrak?",
-      confirmLabel: "Sign out",
+      title: t("home.toast.signOutTitle"),
+      message: t("home.toast.signOutMessage"),
+      confirmLabel: t("home.toast.signOut"),
       destructive: true,
       onConfirm: async () => {
         try {
           await logOut();
-          ToastService.info("Signed out", "Your Fytrak session has been closed.");
+          ToastService.info(t("home.toast.signedOutTitle"), t("home.toast.signedOutMessage"));
         } catch (error) {
-          ToastService.error("Sign out failed", "Please try again.");
+          ToastService.error(t("home.toast.signOutFailedTitle"), t("home.toast.signOutFailedMessage"));
         }
       },
     });
@@ -179,13 +180,13 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
 
   return (
     <ScreenShell
-      title="FYTRAK"
+      title={t("home.title")}
       contentStyle={styles.shellContent}
       rightActionIcon={!profile?.profileImageUrl ? "person-circle-outline" : undefined}
       rightActionImageUri={profile?.profileImageUrl}
       rightActionMenu={[
-        { label: "Profile", icon: "person-outline", onPress: () => navigation.navigate("Profile") },
-        { label: "Sign out", icon: "log-out-outline", onPress: handleLogout, destructive: true },
+        { label: t("home.menuProfile"), icon: "person-outline", onPress: () => navigation.navigate("Profile") },
+        { label: t("home.menuSignOut"), icon: "log-out-outline", onPress: handleLogout, destructive: true },
       ]}
     >
       {isLoading ? (
@@ -194,8 +195,8 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
         </View>
       ) : profileError ? (
         <ErrorState
-          title="We couldn't load your dashboard"
-          message="Check your connection and try again."
+          title={t("home.loadErrorTitle")}
+          message={t("home.loadErrorMessage")}
           onRetry={retryProfile}
         />
       ) : (
@@ -222,14 +223,22 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
                   />
                   <View>
                     <Typography variant="h2" style={{ fontSize: 16 }}>
-                      {profile?.assignmentStatus === 'pending' ? "Coach Request Pending" : profile?.assignmentStatus === 'rejected' ? "Coach Request Declined" : "Find Your Coach"}
+                      {profile?.assignmentStatus === 'pending'
+                        ? t("home.coachBanner.pendingTitle")
+                        : profile?.assignmentStatus === 'rejected'
+                          ? t("home.coachBanner.rejectedTitle")
+                          : t("home.coachBanner.findTitle")}
                     </Typography>
                     <Typography variant="label" color={colors.textMuted}>
-                      {profile?.assignmentStatus === 'pending' ? `Waiting for ${profile?.selectedCoachName}` : profile?.assignmentStatus === 'rejected' ? "Choose another coach when you're ready" : "Unlock custom plans from elite coaches"}
+                      {profile?.assignmentStatus === 'pending'
+                        ? t("home.coachBanner.pendingSubtitle", { coach: profile?.selectedCoachName ?? "" })
+                        : profile?.assignmentStatus === 'rejected'
+                          ? t("home.coachBanner.rejectedSubtitle")
+                          : t("home.coachBanner.findSubtitle")}
                     </Typography>
                   </View>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+                <Ionicons name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"} size={20} color={colors.primary} />
               </Pressable>
             )}
 
@@ -245,7 +254,7 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
               <View style={styles.grow}>
                 <Typography variant="label" color={colors.textSecondary}>{todayLabel}</Typography>
                 <Typography variant="h1" style={styles.todayName}>
-                  {greeting}, {profile?.name?.split(" ")[0] || "Athlete"}
+                  {t("home.greetingLine", { greeting, name: profile?.name?.split(" ")[0] || t("home.athlete") })}
                 </Typography>
               </View>
               {isPremium && <PremiumBadge />}
@@ -267,8 +276,8 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
             {/* Profile targets have no persisted author provenance. */}
             <TodayTargets
               targets={[
-                { label: "Calories", current: nutritionStats.current, target: nutritionStats.target, unit: " kcal" },
-                { label: "Protein", current: proteinLogged, target: profile?.macroTargets?.protein ?? null, unit: "g" },
+                { label: t("home.calories"), current: nutritionStats.current, target: nutritionStats.target, unit: t("home.kcalUnit") },
+                { label: t("home.protein"), current: proteinLogged, target: profile?.macroTargets?.protein ?? null, unit: t("home.gUnit") },
               ]}
             />
 
@@ -278,9 +287,9 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
               <Surface tone="muted" style={styles.card}>
                 <View style={styles.cardHeader}>
                   <Ionicons name="clipboard" size={18} color={colors.primary} />
-                  <Typography variant="h2">Coach check-ins</Typography>
+                  <Typography variant="h2">{t("home.checkInsTitle")}</Typography>
                   <View style={styles.taskCountPill}>
-                    <Typography style={styles.taskCountText}>{checkInTasks.length} OPEN</Typography>
+                    <Typography style={styles.taskCountText}>{t("home.openCount", { count: checkInTasks.length })}</Typography>
                   </View>
                 </View>
                 <View style={styles.taskList}>
@@ -294,7 +303,7 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
                             <Typography variant="label" color={colors.textFaint} style={styles.taskDesc}>{task.description}</Typography>
                           )}
                           {!!dueLabel && (
-                            <Typography variant="label" color={colors.warning} style={styles.taskDue}>Due {dueLabel}</Typography>
+                            <Typography variant="label" color={colors.warning} style={styles.taskDue}>{t("home.due", { date: dueLabel })}</Typography>
                           )}
                         </View>
                         <View style={styles.taskActions}>
@@ -317,7 +326,7 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
                 </View>
                 {checkInTasks.length > 3 && (
                   <Typography variant="label" color={colors.textFaint} style={styles.moreTasksText}>
-                    {checkInTasks.length - 3} more tasks waiting
+                    {tCount("home.moreTasks", checkInTasks.length - 3)}
                   </Typography>
                 )}
               </Surface>
@@ -337,7 +346,7 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
               <Surface tone="muted" style={styles.card}>
                 <View style={styles.cardHeader}>
                   <Ionicons name="git-compare-outline" size={18} color={colors.primary} />
-                  <Typography variant="h2">Your coach changed today's plan</Typography>
+                  <Typography variant="h2">{t("home.planChanged")}</Typography>
                 </View>
                 {todayPlanRevisions.map((revision) => (
                   <View key={revision.id} style={{ gap: 4 }}>
@@ -362,10 +371,11 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
 
 
 function PremiumBadge() {
+  const { t } = useLocaleFormat();
   return (
     <View style={styles.premiumBadge}>
       <Ionicons name="star" size={10} color="#000" />
-      <Typography style={{ fontSize: 11, color: '#000', fontWeight: '900' }}>PREMIUM</Typography>
+      <Typography style={{ fontSize: 11, color: '#000', fontWeight: '900' }}>{t("home.premium")}</Typography>
     </View>
   );
 }

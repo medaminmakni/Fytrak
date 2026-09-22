@@ -4260,90 +4260,81 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
 }
 
 // ---------------------------------------------------------------------------
-// Translations — every key a translated screen asks for exists in EN/FR/AR
+// Translations — every key any screen asks for exists in EN/FR/AR
 // ---------------------------------------------------------------------------
 {
-  const { programStrings: programOnly } = require(path.join(src, "i18n", "programStrings.ts"));
-  const { workoutStrings } = require(path.join(src, "i18n", "workoutStrings.ts"));
-  const { nutritionStrings } = require(path.join(src, "i18n", "nutritionStrings.ts"));
-  const { progressStrings } = require(path.join(src, "i18n", "progressStrings.ts"));
+  const i18nDir = path.join(src, "i18n");
+  // Every feature string table, found rather than listed, so a new one is
+  // checked the day it is added.
+  const tables = fs.readdirSync(i18nDir)
+    .filter((file) => /Strings\.ts$/.test(file))
+    .map((file) => Object.values(require(path.join(i18nDir, file)))[0]);
+  assert.ok(tables.length >= 6, "string tables were not found");
   // The tables share one namespace at runtime, so they must never collide.
-  const tables = [programOnly, workoutStrings, nutritionStrings, progressStrings];
   const seenKeys = new Set();
   tables.forEach((table) => Object.keys(table.en).forEach((key) => {
     assert.equal(seenKeys.has(key), false, `duplicate top-level i18n key: ${key}`);
     seenKeys.add(key);
   }));
-  const programStrings = Object.fromEntries(
-    ["en", "fr", "ar"].map((lang) => [lang, Object.assign({}, ...tables.map((table) => table[lang]))]),
+  // What the app actually loads: resources.ts, which spreads every table.
+  const { resources } = require(path.join(i18nDir, "resources.ts"));
+  const strings = Object.fromEntries(
+    ["en", "fr", "ar"].map((lang) => [lang, resources[lang].translation]),
   );
+  tables.forEach((table) => Object.keys(table.en).forEach((key) =>
+    ["en", "fr", "ar"].forEach((lang) =>
+      assert.ok(key in strings[lang], `${key} is not merged into resources.ts for ${lang}`))));
   const {
     formatClientProgramDate: fmtDate,
     programDateRangeLabel: fmtRange,
   } = require(path.join(src, "features", "programs", "programDateInput.ts"));
   const lookup = (obj, key) => key.split(".").reduce((acc, part) => (acc ? acc[part] : undefined), obj);
-  const translatedFiles = [
-    "screens/trainee/MyProgramScreen.tsx",
-    "features/today/components/TodaySessionCard.tsx",
-    "features/programs/components/ProgramEntryRow.tsx",
-    "screens/coach/TraineeProgramsScreen.tsx",
-    "screens/trainee/WorkoutLogScreen.tsx",
-    "features/workouts/components/WorkoutCheckInView.tsx",
-    "features/workouts/components/WorkoutIntakeView.tsx",
-    "features/workouts/components/ExerciseSearchModal.tsx",
-    "components/WorkoutExerciseCard.tsx",
-    "components/WorkoutSetRow.tsx",
-    "screens/trainee/NutritionScreen.tsx",
-    "components/MacroItem.tsx",
-    "components/WaterTracker.tsx",
-    "features/nutrition/components/LogMealModal.tsx",
-    "features/nutrition/components/MealDetailsForm.tsx",
-    "features/nutrition/components/NutritionIntakeForm.tsx",
-    "screens/trainee/ProgressScreen.tsx",
-    "screens/trainee/progress/DailyTab.tsx",
-    "screens/trainee/progress/InsightsTab.tsx",
-    "screens/trainee/progress/MetricsTab.tsx",
-    "screens/trainee/progress/PhotosTab.tsx",
-    "features/progress/components/DailyNutritionReport.tsx",
-    "features/progress/components/DailyTrainingReport.tsx",
-    "features/progress/components/DailyBiomarkersReport.tsx",
-    "features/progress/components/DailyVisualReport.tsx",
-    "components/ConsistencyCalendar.tsx",
-    "components/TrendChart.tsx",
-    "components/BFRow.tsx",
-    "components/CompareSlider.tsx",
-    "components/PhotoGridItem.tsx",
-    "components/ProgressCamera.tsx",
-    "hooks/useProgressPhotos.ts",
-  ];
+
+  const sourceFiles = [];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.(ts|tsx)$/.test(entry.name) && !full.startsWith(i18nDir)) sourceFiles.push(full);
+  });
+  walk(src);
+
   // TypeScript types the string tables, but not the key passed to t(). A typo
   // there renders the raw key on screen, in every language, with no error.
-  translatedFiles.forEach((file) => {
-    const source = fs.readFileSync(path.join(src, file), "utf8");
-    for (const match of source.matchAll(/\bt\("([^"]+)"/g)) {
+  // Only files that actually use i18next are scanned: constants/exercises.ts
+  // has its own unrelated `t()`.
+  let checkedKeys = 0;
+  sourceFiles.forEach((file) => {
+    const source = fs.readFileSync(file, "utf8");
+    if (!/react-i18next|useLocaleFormat|from "\.\.\/i18n"|from "\.\.\/\.\.\/i18n"/.test(source)) return;
+    const rel = path.relative(src, file);
+    for (const match of source.matchAll(/\b(?:t|tr)\("([^"]+)"/g)) {
+      checkedKeys += 1;
       ["en", "fr", "ar"].forEach((lang) =>
-        assert.equal(typeof lookup(programStrings[lang], match[1]), "string", `${lang}: ${match[1]} (${file})`));
+        assert.equal(typeof lookup(strings[lang], match[1]), "string", `${lang}: ${match[1]} (${rel})`));
     }
     for (const match of source.matchAll(/tCount\(\s*"([^"]+)"/g)) {
+      checkedKeys += 1;
       ["en", "fr", "ar"].forEach((lang) => ["one", "other"].forEach((form) =>
-        assert.equal(typeof lookup(programStrings[lang], `${match[1]}.${form}`), "string", `${lang}: ${match[1]}.${form}`)));
+        assert.equal(typeof lookup(strings[lang], `${match[1]}.${form}`), "string", `${lang}: ${match[1]}.${form} (${rel})`)));
     }
-    // Dynamic keys: every row state and lifecycle a template literal can produce.
-    ["done", "rest", "today", "upcoming", "not_logged", "unknown"].forEach((state) =>
-      ["en", "fr", "ar"].forEach((lang) => assert.equal(typeof programStrings[lang].programDay[state], "string")));
-    ["active", "upcoming", "completed", "superseded", "unscheduled"].forEach((lifecycle) =>
-      ["en", "fr", "ar"].forEach((lang) =>
-        assert.equal(typeof programStrings[lang].coachPrograms.lifecycle[lifecycle], "string")));
-    ["neck", "shoulders", "chest", "upper_back", "lower_back", "arms", "core", "glutes", "quads", "hamstrings", "calves"]
-      .forEach((area) => ["en", "fr", "ar"].forEach((lang) =>
-        assert.equal(typeof programStrings[lang].checkIn.area[area], "string", `${lang}: checkIn.area.${area}`)));
-    ["WEIGHT_REPS", "TIME", "BODYWEIGHT", "REPS_ONLY"].forEach((type) => ["en", "fr", "ar"].forEach((lang) =>
-      assert.equal(typeof programStrings[lang].exerciseCard.type[type], "string")));
-    ["Beginner", "Intermediate", "Advanced"].forEach((level) => ["en", "fr", "ar"].forEach((lang) =>
-      assert.equal(typeof programStrings[lang].intake.level[level], "string")));
-    ["Sedentary", "Moderate", "Active"].forEach((level) => ["en", "fr", "ar"].forEach((lang) =>
-      assert.equal(typeof programStrings[lang].nutritionIntake.activity[level], "string")));
   });
+  assert.ok(checkedKeys > 300, `only ${checkedKeys} translation keys were found — is the scan broken?`);
+
+  // Dynamic keys: every value a template-literal key can be built from.
+  const dynamic = {
+    programDay: ["done", "rest", "today", "upcoming", "not_logged", "unknown"],
+    "coachPrograms.lifecycle": ["active", "upcoming", "completed", "superseded", "unscheduled"],
+    "checkIn.area": ["neck", "shoulders", "chest", "upper_back", "lower_back", "arms", "core", "glutes", "quads", "hamstrings", "calves"],
+    "exerciseCard.type": ["WEIGHT_REPS", "TIME", "BODYWEIGHT", "REPS_ONLY"],
+    "intake.level": ["Beginner", "Intermediate", "Advanced"],
+    "nutritionIntake.activity": ["Sedentary", "Moderate", "Active"],
+    "progress.tab": ["Daily", "Insights", "Metrics", "Photos"],
+    programLevel: ["BEGINNER", "INTERMEDIATE", "ADVANCED"],
+    tabs: ["Home", "Workouts", "Nutrition", "Progress", "Chat", "CoachHome", "CoachClients", "CoachLibrary", "CoachInbox", "CoachProfile"],
+  };
+  Object.entries(dynamic).forEach(([base, values]) => values.forEach((value) =>
+    ["en", "fr", "ar"].forEach((lang) =>
+      assert.equal(typeof lookup(strings[lang], `${base}.${value}`), "string", `${lang}: ${base}.${value}`))));
 
   // English dates are unchanged by the locale parameter.
   assert.equal(fmtDate("2026-08-17"), "Mon, 17 Aug");

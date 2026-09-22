@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View, StyleSheet, Animated, Pressable, Image, Dimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
@@ -21,6 +22,7 @@ interface GenderStepProps {
 }
 
 export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepProps) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<'male' | 'female' | null>(initialGender);
   const scaleMale = useRef(new Animated.Value(1)).current;
   const scaleFemale = useRef(new Animated.Value(1)).current;
@@ -39,7 +41,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
       <OnboardingHeader onBack={onBack} progress={20} />
 
       <View style={styles.content}>
-        <Typography variant="h1" style={styles.title}>What is Your Gender ?</Typography>
+        <Typography variant="h1" style={styles.title}>{t("onboarding.gender.title")}</Typography>
 
         <View style={styles.selectionContainer}>
           <Animated.View style={[styles.genderOption, { transform: [{ scale: scaleMale }] }]}>
@@ -61,7 +63,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
                 variant="h2" 
                 style={selected === 'male' ? styles.genderLabelActive : styles.genderLabel}
               >
-                Male
+                {t("onboarding.gender.male")}
               </Typography>
             </Pressable>
           </Animated.View>
@@ -85,7 +87,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
                 variant="h2" 
                 style={selected === 'female' ? styles.genderLabelActive : styles.genderLabel}
               >
-                Female
+                {t("onboarding.gender.female")}
               </Typography>
             </Pressable>
           </Animated.View>
@@ -94,7 +96,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
 
       <View style={styles.footer}>
         <PrimaryButton 
-          title="Continue" 
+          title={t("onboarding.continue")} 
           disabled={!selected} 
           onPress={() => selected && onNext(selected)} 
         />

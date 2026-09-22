@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
@@ -16,20 +17,21 @@ interface LevelStepProps {
 }
 
 export function LevelStep({ onNext, onBack, initialLevel = null }: LevelStepProps) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(initialLevel);
 
   const levels: LevelOption[] = [
-    { id: 'beginner', title: 'Beginner', subtitle: 'Starting fresh', description: 'New to consistent training. Focusing on form and basic movements.', icon: 'leaf', intensity: 1 },
-    { id: 'intermediate', title: 'Intermediate', subtitle: 'Consistent trainee', description: 'Used to regular training. Looking for progressive overload.', icon: 'barbell', intensity: 2 },
-    { id: 'advanced', title: 'Advanced', subtitle: 'Elite athlete', description: 'Maximum intensity. Pushing to the limits of strength.', icon: 'flash', intensity: 3 },
+    { id: 'beginner', title: t("onboarding.level.beginner.title"), subtitle: t("onboarding.level.beginner.subtitle"), description: t("onboarding.level.beginner.description"), icon: 'leaf', intensity: 1 },
+    { id: 'intermediate', title: t("onboarding.level.intermediate.title"), subtitle: t("onboarding.level.intermediate.subtitle"), description: t("onboarding.level.intermediate.description"), icon: 'barbell', intensity: 2 },
+    { id: 'advanced', title: t("onboarding.level.advanced.title"), subtitle: t("onboarding.level.advanced.subtitle"), description: t("onboarding.level.advanced.description"), icon: 'flash', intensity: 3 },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
       <OnboardingHeader onBack={onBack} progress={100} />
       <View style={styles.content}>
-        <Typography variant="h1">Your Level</Typography>
-        <Typography variant="subtitle" style={styles.sub}>Be honest! It help us select the best starting programs for you.</Typography>
+        <Typography variant="h1">{t("onboarding.level.title")}</Typography>
+        <Typography variant="subtitle" style={styles.sub}>{t("onboarding.level.sub")}</Typography>
 
         <View style={styles.list}>
           {levels.map((l) => (
@@ -58,7 +60,7 @@ export function LevelStep({ onNext, onBack, initialLevel = null }: LevelStepProp
         </View>
       </View>
       <View style={styles.footer}>
-        <PrimaryButton title="Finalize Profile" icon="rocket" disabled={!selected} onPress={() => selected && onNext(selected)} />
+        <PrimaryButton title={t("onboarding.level.finalize")} icon="rocket" disabled={!selected} onPress={() => selected && onNext(selected)} />
       </View>
     </SafeAreaView>
   );

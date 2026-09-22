@@ -2,6 +2,8 @@ import { programStrings } from "./programStrings";
 import { workoutStrings } from "./workoutStrings";
 import { nutritionStrings } from "./nutritionStrings";
 import { progressStrings } from "./progressStrings";
+import { homeStrings } from "./homeStrings";
+import { onboardingStrings } from "./onboardingStrings";
 
 export const resources = {
   en: {
@@ -44,6 +46,8 @@ export const resources = {
       ...workoutStrings.en,
       ...nutritionStrings.en,
       ...progressStrings.en,
+      ...homeStrings.en,
+      ...onboardingStrings.en,
     },
   },
   fr: {
@@ -82,6 +86,8 @@ export const resources = {
       ...workoutStrings.fr,
       ...nutritionStrings.fr,
       ...progressStrings.fr,
+      ...homeStrings.fr,
+      ...onboardingStrings.fr,
     },
   },
   ar: {
@@ -120,6 +126,8 @@ export const resources = {
       ...workoutStrings.ar,
       ...nutritionStrings.ar,
       ...progressStrings.ar,
+      ...homeStrings.ar,
+      ...onboardingStrings.ar,
     },
   },
 } as const;

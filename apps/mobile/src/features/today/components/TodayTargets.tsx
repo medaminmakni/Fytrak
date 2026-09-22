@@ -1,4 +1,5 @@
 import { StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Typography } from "../../../components/Typography";
 import { Surface } from "../../../components/Surface";
 import { colors } from "../../../theme/colors";
@@ -26,15 +27,16 @@ type Props = {
  * — because the alternative is a bar filling against a denominator nobody set.
  */
 export function TodayTargets({ targets }: Props) {
+  const { t: tr } = useTranslation();
   const visible = targets.filter((t) => t.current > 0 || t.target !== null);
   if (visible.length === 0) return null;
 
   return (
     <Surface style={styles.card}>
       <View style={styles.header}>
-        <Typography variant="h2">Today's targets</Typography>
+        <Typography variant="h2">{tr("home.targetsTitle")}</Typography>
         <Typography variant="label" color={colors.textSecondary}>
-          Available targets
+          {tr("home.targetsSubtitle")}
         </Typography>
       </View>
 
@@ -51,8 +53,8 @@ export function TodayTargets({ targets }: Props) {
               <Typography variant="body" color={colors.textSecondary}>{t.label}</Typography>
               <Typography variant="bodyStrong" style={styles.value}>
                 {hasTarget
-                  ? `${Math.round(t.current)} / ${t.target}${t.unit}`
-                  : `${Math.round(t.current)}${t.unit} logged`}
+                  ? tr("home.targetOf", { current: Math.round(t.current), target: t.target, unit: t.unit })
+                  : tr("home.targetLogged", { current: Math.round(t.current), unit: t.unit })}
               </Typography>
             </View>
             {/*
@@ -66,7 +68,7 @@ export function TodayTargets({ targets }: Props) {
               </View>
             ) : (
               <Typography variant="label" color={colors.textTertiary}>
-                No target set
+                {tr("home.noTarget")}
               </Typography>
             )}
           </View>

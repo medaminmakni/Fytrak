@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
@@ -27,7 +28,7 @@ type WelcomeScreenProps = {
  */
 export function WelcomeScreen({ onStart, onSignIn, onCoachStart }: WelcomeScreenProps) {
   const insets = useSafeAreaInsets();
-
+  const { t } = useTranslation();
   const handleSignIn = onSignIn ?? onStart;
   const handleCoachStart = onCoachStart ?? onStart;
 
@@ -44,12 +45,11 @@ export function WelcomeScreen({ onStart, onSignIn, onCoachStart }: WelcomeScreen
         </View>
 
         <Text style={styles.headline} accessibilityRole="header">
-          Train with a real coach.
+          {t("welcome.headline")}
         </Text>
 
         <Text style={styles.sub}>
-          Programmes written for you, adjusted every week by someone who sees
-          your numbers.
+          {t("welcome.sub")}
         </Text>
 
         <View style={styles.actions}>
@@ -57,28 +57,28 @@ export function WelcomeScreen({ onStart, onSignIn, onCoachStart }: WelcomeScreen
             style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
             onPress={onStart}
             accessibilityRole="button"
-            accessibilityLabel="Create an account"
+            accessibilityLabel={t("welcome.create")}
           >
-            <Text style={styles.primaryText}>Create an account</Text>
+            <Text style={styles.primaryText}>{t("welcome.create")}</Text>
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
             onPress={handleSignIn}
             accessibilityRole="button"
-            accessibilityLabel="Sign in to an existing account"
+            accessibilityLabel={t("welcome.signInA11y")}
           >
-            <Text style={styles.secondaryText}>I already have one</Text>
+            <Text style={styles.secondaryText}>{t("welcome.signIn")}</Text>
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [styles.tertiary, pressed && styles.pressed]}
             onPress={handleCoachStart}
             accessibilityRole="button"
-            accessibilityLabel="Sign up as a coach"
+            accessibilityLabel={t("welcome.coachA11y")}
             hitSlop={8}
           >
-            <Text style={styles.tertiaryText}>I'm a coach</Text>
+            <Text style={styles.tertiaryText}>{t("welcome.coach")}</Text>
           </Pressable>
         </View>
       </View>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ParamListBase, TabNavigationState } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { Animated, Easing, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -55,18 +56,11 @@ const INDICATOR_DURATION = 280;
  */
 export const TAB_BAR_CLEARANCE = BAR_HEIGHT + SCRIM_HEIGHT + CAPSULE_PADDING;
 
-const labelByRoute: Record<string, string> = {
-  Home: "Today",
-  Workouts: "Workout",
-  Nutrition: "Nutrition",
-  Progress: "Progress",
-  Chat: "Coach",
-  CoachHome: "Today",
-  CoachClients: "Clients",
-  CoachLibrary: "Library",
-  CoachInbox: "Inbox",
-  CoachProfile: "You",
-};
+/** Routes with a translated label under `tabs.*`; anything else shows its route name. */
+const LABELLED_ROUTES = new Set([
+  "Home", "Workouts", "Nutrition", "Progress", "Chat",
+  "CoachHome", "CoachClients", "CoachLibrary", "CoachInbox", "CoachProfile",
+]);
 
 type FytrakTabBarProps = {
   state: TabNavigationState<ParamListBase>;
@@ -85,6 +79,7 @@ type FytrakTabBarProps = {
 };
 
 export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const barWidth = width - TAB_BAR_HORIZONTAL_MARGIN;
@@ -156,7 +151,7 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
 
           const iconName = iconByRoute[route.name] ?? "ellipse-outline";
           const activeIconName = iconName.replace("-outline", "") as keyof typeof Ionicons.glyphMap;
-          const label = labelByRoute[route.name] ?? route.name;
+          const label = LABELLED_ROUTES.has(route.name) ? t(`tabs.${route.name}`) : route.name;
           const badgeCount = badges?.[route.name] ?? 0;
 
           return (
@@ -165,7 +160,9 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
               onPress={onPress}
               accessibilityRole="tab"
               accessibilityLabel={
-                badgeCount > 0 ? `${label} tab, ${badgeCount} unread` : `${label} tab`
+                badgeCount > 0
+                  ? t("tabs.tabUnreadA11y", { label, count: badgeCount })
+                  : t("tabs.tabA11y", { label })
               }
               accessibilityState={{ selected: isFocused }}
               style={styles.tabButton}
