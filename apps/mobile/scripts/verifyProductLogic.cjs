@@ -4244,6 +4244,22 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
 }
 
 // ---------------------------------------------------------------------------
+// toSafeDate — a date key is a calendar day, never UTC midnight
+// ---------------------------------------------------------------------------
+{
+  const { toSafeDate } = require(path.join(src, "utils", "chartFilters.ts"));
+  const due = toSafeDate("2026-09-25");
+  // Whatever zone this runs in, the local calendar day is the one named.
+  assert.equal(due.getFullYear(), 2026);
+  assert.equal(due.getMonth(), 8);
+  assert.equal(due.getDate(), 25);
+  // Instants are untouched.
+  assert.equal(toSafeDate("2026-09-25T10:00:00.000Z").toISOString(), "2026-09-25T10:00:00.000Z");
+  assert.equal(toSafeDate({ toDate: () => new Date(5) }).getTime(), 5);
+  assert.equal(toSafeDate(null).getTime(), 0);
+}
+
+// ---------------------------------------------------------------------------
 // Translations — every key a translated screen asks for exists in EN/FR/AR
 // ---------------------------------------------------------------------------
 {
