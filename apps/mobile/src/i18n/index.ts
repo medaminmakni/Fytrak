@@ -2,41 +2,43 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { getLocales } from "expo-localization";
 import { I18nManager } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { resources, AppLanguage } from "./resources";
 
-const supportedLanguages: AppLanguage[] = ["en", "fr", "ar"];
+export const SUPPORTED_LANGUAGES: AppLanguage[] = ["en", "fr", "ar"];
 
-const getInitialLanguage = (): AppLanguage => {
+/** The user's explicit choice from Profile. Absent means "follow the device". */
+const LANGUAGE_STORAGE_KEY = "fytrak.language";
+
+const isSupported = (value: unknown): value is AppLanguage =>
+  typeof value === "string" && (SUPPORTED_LANGUAGES as string[]).includes(value);
+
+const getDeviceLanguage = (): AppLanguage => {
   const deviceLanguage = getLocales()[0]?.languageCode?.toLowerCase();
-
-  if (deviceLanguage && supportedLanguages.includes(deviceLanguage as AppLanguage)) {
-    return deviceLanguage as AppLanguage;
-  }
-
-  return "en";
+  return isSupported(deviceLanguage) ? deviceLanguage : "en";
 };
 
-const initialLanguage = getInitialLanguage();
-const shouldUseRTL = initialLanguage === "ar";
-
-I18nManager.allowRTL(shouldUseRTL);
-if (I18nManager.isRTL !== shouldUseRTL) {
-  I18nManager.forceRTL(shouldUseRTL);
-}
-
 /**
- * KNOWN LIMITATION — RTL requires a native reload.
+ * Asks the native layer for the direction `language` needs.
  *
- * `I18nManager.forceRTL` only takes effect after the native layer restarts.
- * The first launch in which Arabic is detected therefore still renders LTR;
- * the correct direction appears on the next cold start.
- *
- * This is accepted for now. Resolving it needs either expo-updates'
- * `reloadAsync()` or a "restart to apply" prompt attached to a language
- * switcher — neither exists yet, and both were deliberately deferred rather
- * than half-built. Revisit alongside string extraction, which is the point at
- * which Arabic first becomes testable end to end.
+ * KNOWN LIMITATION — direction changes need a restart. `forceRTL` only takes
+ * effect when the native layer starts again, and there is no production-safe
+ * reload without adding expo-updates. So the TEXT switches immediately and the
+ * LAYOUT direction follows on the next launch; the language picker says so
+ * rather than pretending otherwise. Returns true when a restart is pending.
  */
+const applyDirection = (language: AppLanguage): boolean => {
+  const shouldUseRTL = language === "ar";
+  I18nManager.allowRTL(shouldUseRTL);
+  if (I18nManager.isRTL !== shouldUseRTL) {
+    I18nManager.forceRTL(shouldUseRTL);
+    return true;
+  }
+  return false;
+};
+
+const initialLanguage = getDeviceLanguage();
+applyDirection(initialLanguage);
 
 void i18n.use(initReactI18next).init({
   resources,
@@ -46,5 +48,42 @@ void i18n.use(initReactI18next).init({
     escapeValue: false,
   },
 });
+
+/**
+ * Applies a language chosen in a previous session.
+ *
+ * Awaited during App's splash, alongside font loading, so the first screen
+ * already renders in the chosen language. Storage failures fall back to the
+ * device language — never block startup on a preference.
+ */
+export const loadStoredLanguage = async (): Promise<void> => {
+  try {
+    const stored = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (isSupported(stored) && stored !== i18n.language) {
+      applyDirection(stored);
+      await i18n.changeLanguage(stored);
+    }
+  } catch (error) {
+    console.warn("[i18n] Could not read the saved language:", error);
+  }
+};
+
+/**
+ * Switches the app language and remembers it.
+ *
+ * Returns whether the layout direction will only change after a restart
+ * (switching to or from Arabic), so the caller can tell the user.
+ */
+export const setAppLanguage = async (language: AppLanguage): Promise<{ restartNeeded: boolean }> => {
+  const restartNeeded = applyDirection(language);
+  await i18n.changeLanguage(language);
+  try {
+    await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  } catch (error) {
+    // The switch still applies for this session.
+    console.warn("[i18n] Could not save the language:", error);
+  }
+  return { restartNeeded };
+};
 
 export default i18n;

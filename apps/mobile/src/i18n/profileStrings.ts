@@ -5,6 +5,11 @@
  */
 
 const en = {
+  languagePicker: {
+    title: "LANGUAGE",
+    restartTitle: "Restart to finish",
+    restartMessage: "The text has changed. Close and reopen Fytrak to switch the layout direction.",
+  },
   profile: {
     title: "Profile",
     subtitleWithCoach: "Identity, progress and coach connection",
@@ -54,6 +59,11 @@ const en = {
 type Strings = typeof en;
 
 const fr: Strings = {
+  languagePicker: {
+    title: "LANGUE",
+    restartTitle: "Redémarrez pour terminer",
+    restartMessage: "Le texte a changé. Fermez et rouvrez Fytrak pour changer le sens de l'affichage.",
+  },
   profile: {
     title: "Profil",
     subtitleWithCoach: "Identité, progrès et lien avec le coach",
@@ -101,6 +111,11 @@ const fr: Strings = {
 };
 
 const ar: Strings = {
+  languagePicker: {
+    title: "اللغة",
+    restartTitle: "أعد التشغيل لإكمال التغيير",
+    restartMessage: "تغيّرت النصوص. أغلق Fytrak وافتحه من جديد لتغيير اتجاه العرض.",
+  },
   profile: {
     title: "الملف الشخصي",
     subtitleWithCoach: "الهوية والتقدّم والتواصل مع المدرّب",

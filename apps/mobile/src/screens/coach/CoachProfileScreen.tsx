@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { ScreenShell } from "../../components/ScreenShell";
 import { useTranslation } from "react-i18next";
+import { LanguagePicker } from "../../features/profile/components/LanguagePicker";
 import { CoachInviteCard } from "../../features/coaching/components/CoachInviteCard";
 import { ToastService } from "../../components/Toast";
 import { colors } from "../../theme/colors";
@@ -217,6 +218,8 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
           <CoachExpertiseSection 
             specialties={profile?.coachProfile?.specialties} 
           />
+
+          <LanguagePicker />
 
           <ProfileAccountPanel
             profile={profile}

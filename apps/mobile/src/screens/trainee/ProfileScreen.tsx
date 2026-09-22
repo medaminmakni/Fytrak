@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { ScreenShell } from "../../components/ScreenShell";
 import { useTranslation } from "react-i18next";
+import { LanguagePicker } from "../../features/profile/components/LanguagePicker";
 import { ToastService } from "../../components/Toast";
 import { colors } from "../../theme/colors";
 import { spacing } from "../../theme/tokens";
@@ -184,6 +185,8 @@ export function ProfileScreen({ session }: { session: SessionState }) {
             weeklyCharts={weeklyCharts}
             weeklyTotals={weeklyTotals}
           />
+
+          <LanguagePicker />
 
           <ProfileAccountPanel
             profile={profile}

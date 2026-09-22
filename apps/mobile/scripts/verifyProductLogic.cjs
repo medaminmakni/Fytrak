@@ -4270,14 +4270,22 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     .filter((file) => /Strings\.ts$/.test(file))
     .map((file) => Object.values(require(path.join(i18nDir, file)))[0]);
   assert.ok(tables.length >= 6, "string tables were not found");
-  // The tables share one namespace at runtime, so they must never collide.
-  const seenKeys = new Set();
+  // What the app actually loads: resources.ts, which spreads every table.
+  const { resources } = require(path.join(i18nDir, "resources.ts"));
+  // The tables share one namespace at runtime, so they must never collide —
+  // with each other OR with the flat keys written directly in resources.ts
+  // (`language`, `sets`, …), which a spread would silently overwrite.
+  const tableKeys = new Set(tables.flatMap((table) => Object.keys(table.en)));
+  const baseKeys = Object.keys(resources.en.translation).filter((key) => !tableKeys.has(key));
+  const seenKeys = new Set(baseKeys);
   tables.forEach((table) => Object.keys(table.en).forEach((key) => {
     assert.equal(seenKeys.has(key), false, `duplicate top-level i18n key: ${key}`);
     seenKeys.add(key);
   }));
-  // What the app actually loads: resources.ts, which spreads every table.
-  const { resources } = require(path.join(i18nDir, "resources.ts"));
+  const resourcesSource = fs.readFileSync(path.join(i18nDir, "resources.ts"), "utf8");
+  tables.forEach((table) => Object.keys(table.en).forEach((key) =>
+    assert.equal(new RegExp(`^\\s+${key}:`, "m").test(resourcesSource), false,
+      `i18n key "${key}" is written directly in resources.ts and also in a string table`)));
   const strings = Object.fromEntries(
     ["en", "fr", "ar"].map((lang) => [lang, resources[lang].translation]),
   );
