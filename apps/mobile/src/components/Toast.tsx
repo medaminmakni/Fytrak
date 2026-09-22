@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Animated, StyleSheet, Text, View, DeviceEventEmitter, Pressable } from 'react-native';
+import i18n from '../i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { iconSize, radius, spacing, touchTarget, typography } from '../theme/tokens';
@@ -59,8 +60,8 @@ export const ToastService = {
       type: 'confirm' as ToastType,
       onConfirm: opts.onConfirm,
       onCancel: opts.onCancel,
-      confirmLabel: opts.confirmLabel || 'Confirm',
-      cancelLabel: opts.cancelLabel || 'Cancel',
+      confirmLabel: opts.confirmLabel || i18n.t('ui.confirm'),
+      cancelLabel: opts.cancelLabel || i18n.t('ui.cancel'),
       confirmDestructive: opts.destructive ?? false,
     });
   },
@@ -79,7 +80,7 @@ export const ToastService = {
       message: opts.message,
       type: 'confirm' as ToastType,
       actions: opts.options,
-      cancelLabel: opts.cancelLabel || 'Cancel',
+      cancelLabel: opts.cancelLabel || i18n.t('ui.cancel'),
     });
   },
 };
@@ -235,7 +236,7 @@ export function Toast() {
           <Pressable
             style={StyleSheet.absoluteFill}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss"
+            accessibilityLabel={i18n.t("ui.dismiss")}
             onPress={() => dismiss(callbackRef.current.onCancel)}
           />
         </Animated.View>
@@ -248,7 +249,7 @@ export function Toast() {
         <Pressable
           onPress={isConfirm ? undefined : () => dismiss()}
           accessibilityRole={isConfirm ? undefined : 'button'}
-          accessibilityLabel={isConfirm ? undefined : `${config.title}. Tap to dismiss.`}
+          accessibilityLabel={isConfirm ? undefined : i18n.t("ui.tapToDismiss", { title: config.title })}
           style={[styles.innerContainer, isConfirm && styles.confirmContainer]}
         >
           <View style={styles.topRow}>

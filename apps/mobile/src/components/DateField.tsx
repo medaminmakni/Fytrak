@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { useTranslation } from "react-i18next";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
@@ -60,12 +61,13 @@ export function DateField({
   errorText,
   minDateKey,
   maxDateKey,
-  placeholder = "Choose a date",
+  placeholder,
   clearable = false,
   disabled = false,
   disabledReason,
   containerStyle,
 }: DateFieldProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [boundsError, setBoundsError] = useState<string | null>(null);
 
@@ -115,7 +117,9 @@ export function DateField({
           }}
           style={[styles.well, shownError ? styles.wellError : null, disabled ? styles.wellDisabled : null]}
           accessibilityRole="button"
-          accessibilityLabel={chosen ? `${label ?? "Date"}: ${chosen}. Change it.` : `Choose ${label ?? "a date"}`}
+          accessibilityLabel={chosen
+            ? t("ui.date.chosenA11y", { label: label ?? t("ui.date.date"), date: chosen })
+            : t("ui.date.chooseA11y", { label: label ?? t("ui.date.aDate") })}
         >
           <Ionicons
             name="calendar-outline"
@@ -124,7 +128,7 @@ export function DateField({
           />
           {/* The weekday is spelled out — it is the fact a coach schedules on. */}
           <Text style={[styles.value, !chosen && styles.placeholder]} numberOfLines={1}>
-            {chosen ?? placeholder}
+            {chosen ?? placeholder ?? t("ui.date.placeholder")}
           </Text>
         </Pressable>
 
@@ -134,7 +138,7 @@ export function DateField({
             hitSlop={8}
             style={styles.clear}
             accessibilityRole="button"
-            accessibilityLabel="Clear the date"
+            accessibilityLabel={t("ui.date.clearA11y")}
           >
             <Ionicons name="close-circle" size={iconSize.md} color={colors.textSecondary} />
           </Pressable>
@@ -161,7 +165,7 @@ export function DateField({
       {/* iOS keeps the inline picker mounted, so it needs its own dismissal. */}
       {open && Platform.OS === "ios" ? (
         <Pressable onPress={() => setOpen(false)} style={styles.done} accessibilityRole="button">
-          <Text style={styles.doneText}>Done</Text>
+          <Text style={styles.doneText}>{t("ui.date.done")}</Text>
         </Pressable>
       ) : null}
     </View>

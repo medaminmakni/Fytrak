@@ -1,4 +1,5 @@
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../theme/tokens";
@@ -29,15 +30,16 @@ export type RestFieldProps = {
  * Presets cover almost every case; the stepper handles the rest. There is no
  * keyboard at all, so nothing can be entered that is not a number of seconds.
  */
-export function RestField({ label = "Rest between sets", value, onChange, containerStyle }: RestFieldProps) {
+export function RestField({ label, value, onChange, containerStyle }: RestFieldProps) {
+  const { t } = useTranslation();
   const shown = formatRest(value);
 
   return (
     <View style={[styles.container, containerStyle]}>
       <View style={styles.headerRow}>
-        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.label}>{label ?? t("ui.rest.label")}</Text>
         {/* "Not set" is a real answer — a coach may leave rest to the client. */}
-        <Text style={[styles.value, !shown && styles.valueUnset]}>{shown ?? "Not set"}</Text>
+        <Text style={[styles.value, !shown && styles.valueUnset]}>{shown ?? t("ui.rest.notSet")}</Text>
       </View>
 
       <View style={styles.presets}>
@@ -51,7 +53,7 @@ export function RestField({ label = "Rest between sets", value, onChange, contai
               style={[styles.chip, active && styles.chipActive]}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
-              accessibilityLabel={`Rest ${formatRest(preset)}`}
+              accessibilityLabel={t("ui.rest.presetA11y", { value: formatRest(preset) })}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
                 {formatRest(preset)}
@@ -67,7 +69,7 @@ export function RestField({ label = "Rest between sets", value, onChange, contai
           disabled={!value}
           style={[styles.stepper, !value && styles.stepperDisabled]}
           accessibilityRole="button"
-          accessibilityLabel={`Reduce rest by ${REST_STEP_SEC} seconds`}
+          accessibilityLabel={t("ui.rest.reduceA11y", { seconds: REST_STEP_SEC })}
         >
           <Ionicons name="remove" size={iconSize.sm} color={value ? colors.primary : colors.textTertiary} />
         </Pressable>
@@ -76,7 +78,7 @@ export function RestField({ label = "Rest between sets", value, onChange, contai
           onPress={() => onChange(stepRest(value, REST_STEP_SEC))}
           style={styles.stepper}
           accessibilityRole="button"
-          accessibilityLabel={`Increase rest by ${REST_STEP_SEC} seconds`}
+          accessibilityLabel={t("ui.rest.increaseA11y", { seconds: REST_STEP_SEC })}
         >
           <Ionicons name="add" size={iconSize.sm} color={colors.primary} />
         </Pressable>
