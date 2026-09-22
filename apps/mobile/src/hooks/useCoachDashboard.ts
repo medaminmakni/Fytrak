@@ -70,6 +70,7 @@ export function useCoachDashboard() {
                     },
                     assignmentStatus: "pending",
                     selectedCoachId: uid,
+                    introMessage: request.introMessage ?? null,
                 })));
             }),
             setPendingRequests
@@ -153,13 +154,17 @@ export function useCoachDashboard() {
         });
     }, []);
 
-    const handleReviewRequest = useCallback((traineeId: string, name: string) => {
+    const handleReviewRequest = useCallback((traineeId: string, name: string, introMessage?: string | null) => {
         // Three outcomes — accept, reject, or decide later — so this is a
         // choice rather than a confirmation. Dismissing leaves the request
         // pending, which is the safe default for someone else's application.
         ToastService.choose({
             title: "Review client request",
-            message: `${name} is waiting for your coaching decision.`,
+            // The trainee's own words, when they wrote any — the one thing
+            // on this dialog that is actually about them.
+            message: introMessage
+                ? `${name} is waiting for your coaching decision.\n\n“${introMessage}”`
+                : `${name} is waiting for your coaching decision.`,
             cancelLabel: "Decide later",
             options: [
                 {

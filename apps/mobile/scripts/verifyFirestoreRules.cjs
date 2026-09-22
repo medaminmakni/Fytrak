@@ -232,6 +232,39 @@ async function main() {
     });
     await assertSucceeds(requestBatch.commit());
 
+    // ---- The trainee's intro message: optional, bounded, a string ----------
+    const requestWithIntro = (introMessage) => {
+      const batch = writeBatch(traineeDb);
+      batch.set(doc(traineeDb, "users", "trainee_1"), {
+        assignmentStatus: "pending",
+        selectedCoachId: "coach_1",
+        selectedCoachName: "Coach One",
+        activeAssignmentId: null,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      batch.set(doc(traineeDb, "coachRequests", requestId), {
+        traineeId: "trainee_1",
+        coachId: "coach_1",
+        coachName: "Coach One",
+        traineeName: "Trainee One",
+        traineeGoal: "strength",
+        introMessage,
+        status: "pending",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        respondedAt: null,
+        cancelledAt: null,
+      });
+      return batch.commit();
+    };
+    await seedUsers(testEnv);
+    await assertFails(requestWithIntro("x".repeat(501)));
+    await assertFails(requestWithIntro({ text: "not a string" }));
+    await assertSucceeds(requestWithIntro("Hi coach, I want to get back to squatting after a knee injury."));
+    // Re-opening the same request (the update branch) is held to the same bound.
+    await assertFails(requestWithIntro("y".repeat(501)));
+    await assertSucceeds(requestWithIntro(null));
+
     await seedPendingRequest(testEnv);
     const coachDb = testEnv.authenticatedContext("coach_1").firestore();
     const outsiderCoachDb = testEnv.authenticatedContext("coach_2").firestore();

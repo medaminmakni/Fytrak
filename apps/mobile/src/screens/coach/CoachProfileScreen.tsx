@@ -3,6 +3,7 @@ import { ActivityIndicator, Animated, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { ScreenShell } from "../../components/ScreenShell";
+import { CoachInviteCard } from "../../features/coaching/components/CoachInviteCard";
 import { ToastService } from "../../components/Toast";
 import { colors } from "../../theme/colors";
 import { spacing } from "../../theme/tokens";
@@ -168,8 +169,6 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
       title="Profile"
       subtitle="Professional identity and settings"
       contentStyle={styles.shellContent}
-      rightActionIcon="settings-outline"
-      onRightAction={() => ToastService.info("Settings", "App settings coming soon.")}
     >
       {isLoading ? (
         <View style={styles.loader}>
@@ -208,6 +207,9 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
             onEdit={() => setIsEditingBio(true)}
             onSave={() => void handleUpdateBio()}
           />
+
+          {/* The only way a coach can hand a client the ID the Invite tab asks for. */}
+          <CoachInviteCard coachId={auth.currentUser?.uid ?? ""} />
 
           <CoachExpertiseSection 
             specialties={profile?.coachProfile?.specialties} 

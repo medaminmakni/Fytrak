@@ -372,8 +372,12 @@ export const saveUserRole = async (uid: string, role: UserRole): Promise<void> =
 
 // --- ASSIGNMENT ---
 
-export const saveCoachRequest = async (uid: string, coach: { id: string; name: string }): Promise<void> => {
-  await requestCoachAssignment(uid, coach);
+export const saveCoachRequest = async (
+  uid: string,
+  coach: { id: string; name: string },
+  introMessage?: string | null,
+): Promise<void> => {
+  await requestCoachAssignment(uid, coach, introMessage);
 };
 
 export const saveAssignmentStatus = async (uid: string, status: AssignmentStatus): Promise<void> => {

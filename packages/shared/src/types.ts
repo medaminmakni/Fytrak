@@ -62,6 +62,8 @@ export type CoachRequest = {
   coachName?: string;
   traineeName?: string;
   traineeGoal?: string;
+  /** The trainee's optional note, shown to the coach when reviewing. */
+  introMessage?: string | null;
   status: CoachRequestStatus;
   createdAt?: unknown;
   updatedAt?: unknown;

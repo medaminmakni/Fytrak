@@ -205,7 +205,7 @@ export function CoachHomeScreen() {
         // this says what it knows rather than guessing at "requested 2 days ago".
         detail: request.profile?.goalText || request.profile?.goal || undefined,
         actionLabel: "Review request",
-        onPress: () => handleReviewRequest(request.id, request.name || "Anonymous"),
+        onPress: () => handleReviewRequest(request.id, request.name || "Anonymous", request.introMessage),
       });
     }
 

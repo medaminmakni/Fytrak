@@ -751,6 +751,16 @@ service cloud.firestore {
       }
     }
 
+    // The trainee's optional note to the coach. Absent, null, or a bounded
+    // string — never an object and never unbounded, because the coach reads
+    // it in a confirmation dialog.
+    function introMessageIsValid() {
+      return !request.resource.data.keys().hasAny(["introMessage"])
+        || request.resource.data.introMessage == null
+        || (request.resource.data.introMessage is string
+          && request.resource.data.introMessage.size() <= 500);
+    }
+
     match /coachRequests/{requestId} {
       allow read: if isCoachRequestParticipant();
       allow create: if isSignedIn()
@@ -761,7 +771,8 @@ service cloud.firestore {
         && userDocAfter(request.resource.data.traineeId).data.assignmentStatus == "pending"
         && userDocAfter(request.resource.data.traineeId).data.selectedCoachId == request.resource.data.coachId
         && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+        && introMessageIsValid();
       allow update: if isSignedIn() && (
         // A trainee can open/re-open exactly the request represented by their
         // post-batch user state.
@@ -771,7 +782,8 @@ service cloud.firestore {
           && userDocAfter(request.resource.data.traineeId).data.assignmentStatus == "pending"
           && userDocAfter(request.resource.data.traineeId).data.selectedCoachId == request.resource.data.coachId
           && request.resource.data.createdAt == request.time
-          && request.resource.data.updatedAt == request.time)
+          && request.resource.data.updatedAt == request.time
+          && introMessageIsValid())
         ||
         // Cancellation is valid only when the same atomic batch detaches this
         // request or moves the trainee to a different pending coach.

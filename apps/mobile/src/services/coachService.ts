@@ -27,12 +27,15 @@ import {
 export type Coach = {
   id: string;
   name: string;
+  /** Empty when the coach has not chosen any. Never a placeholder. */
   specialties: string[];
-  rating: number;
+  /** No rating system exists yet; null unless a real number is stored. */
+  rating: number | null;
   /** Published by the coach's own app. `null` until they have opened it. */
   clients: number | null;
   verified: boolean;
-  responseTime: string;
+  /** Null unless the coach profile actually states one. */
+  responseTime: string | null;
   profileImageUrl?: string | null;
 };
 
@@ -77,6 +80,8 @@ export type CoachTrainee = {
   assignmentStatus?: "assigned" | "pending" | "rejected" | "expired" | "unassigned";
   selectedCoachId?: string | null;
   selectedCoachName?: string | null;
+  /** Present only on a pending request: the trainee's note to the coach. */
+  introMessage?: string | null;
   activeAssignmentId?: string | null;
   profileImageUrl?: string | null;
   timezone?: string | null;
@@ -143,8 +148,15 @@ export const fetchCoaches = async (): Promise<Coach[]> => {
     return {
       id: doc.id,
       name: data.name || "Unknown Coach",
-      specialties: cp?.specialties || ["Professional Coach"],
-      rating: data.rating || 4.9,
+      /*
+       * These used to be filled in when missing: every coach showed 4.9 stars
+       * and a "Fast" response time, and a coach with no specialties became a
+       * "Professional Coach". Nothing in the app writes a rating or a response
+       * time, so every one of those was invented and shown to trainees
+       * choosing who to pay. Absent now means absent.
+       */
+      specialties: Array.isArray(cp?.specialties) ? cp.specialties : [],
+      rating: typeof data.rating === "number" && Number.isFinite(data.rating) ? data.rating : null,
       /*
        * The count the coach's own app published, or null.
        *
@@ -156,12 +168,12 @@ export const fetchCoaches = async (): Promise<Coach[]> => {
        */
       clients: typeof cp?.clientCount === "number" ? cp.clientCount : null,
       verified: data.verified || false,
-      responseTime: data.responseTime || "Fast",
+      responseTime: typeof data.responseTime === "string" && data.responseTime.trim() ? data.responseTime : null,
       // Canonical field written by OAuth and profile uploads. The fallback is
       // temporary compatibility for old test documents.
       profileImageUrl: data.profileImageUrl || data.avatarUrl || null,
     };
-  }).sort((a, b) => Number(b.verified) - Number(a.verified) || b.rating - a.rating);
+  }).sort((a, b) => Number(b.verified) - Number(a.verified) || (b.rating ?? 0) - (a.rating ?? 0));
 };
 
 /**

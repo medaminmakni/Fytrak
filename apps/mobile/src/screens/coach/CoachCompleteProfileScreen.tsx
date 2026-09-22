@@ -11,6 +11,7 @@ import {
     Platform
 } from "react-native";
 import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
+import { COACH_SPECIALTIES } from "../../features/coaching/specialties";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,10 +21,8 @@ type CoachCompleteProfileScreenProps = {
     onComplete: (payload: CoachProfilePayload) => Promise<void>;
 };
 
-const SPECIALTIES = [
-    "Fat Loss", "Muscle Gain", "Bodybuilding", "Yoga",
-    "Powerlifting", "HIIT", "Nutrition", "Rehab"
-];
+// One list with trainee discovery, so every filter there can match a coach.
+const SPECIALTIES = COACH_SPECIALTIES;
 
 export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileScreenProps) {
   /* Android resizes for the keyboard but does not scroll the focused

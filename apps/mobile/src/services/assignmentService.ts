@@ -28,9 +28,12 @@ export const getCoachRequestId = (traineeId: string, coachId: string): string =>
   return `${traineeId}_${coachId}`;
 };
 
+export const INTRO_MESSAGE_MAX_LENGTH = 500;
+
 export const requestCoachAssignment = async (
   traineeId: string,
-  coach: { id: string; name: string }
+  coach: { id: string; name: string },
+  introMessage?: string | null,
 ): Promise<void> => {
   const currentUid = auth.currentUser?.uid;
   if (!currentUid || currentUid !== traineeId) {
@@ -85,6 +88,9 @@ export const requestCoachAssignment = async (
     coachName: coach.name.trim(),
     traineeName: trainee.name || "Anonymous",
     traineeGoal: basic.goal || trainee.goal || "General Fitness",
+    // The screen always collected this and never sent it, so the coach
+    // never read a word of it.
+    introMessage: introMessage?.trim().slice(0, INTRO_MESSAGE_MAX_LENGTH) || null,
     status: "pending",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -286,6 +292,9 @@ export const subscribeToPendingCoachRequests = (
           ...data,
           traineeName: data.traineeName || "Anonymous",
           traineeGoal: data.traineeGoal || "General Fitness",
+          introMessage: typeof data.introMessage === "string" && data.introMessage.trim()
+            ? data.introMessage
+            : null,
         };
       });
 

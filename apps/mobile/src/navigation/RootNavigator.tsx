@@ -201,10 +201,10 @@ export function RootNavigator() {
                         }
                         navigation.replace("TraineeTabs");
                       }}
-                      onSendRequest={async (coach) => {
+                      onSendRequest={async (coach, introMessage) => {
                         const user = auth.currentUser;
                         if (!user) throw new Error("Please login again.");
-                        await saveCoachRequest(user.uid, coach);
+                        await saveCoachRequest(user.uid, coach, introMessage);
                       }}
                     />
                   )}

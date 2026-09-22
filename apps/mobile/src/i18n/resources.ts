@@ -5,6 +5,7 @@ import { progressStrings } from "./progressStrings";
 import { homeStrings } from "./homeStrings";
 import { onboardingStrings } from "./onboardingStrings";
 import { authStrings } from "./authStrings";
+import { coachingStrings } from "./coachingStrings";
 
 export const resources = {
   en: {
@@ -50,6 +51,7 @@ export const resources = {
       ...homeStrings.en,
       ...onboardingStrings.en,
       ...authStrings.en,
+      ...coachingStrings.en,
     },
   },
   fr: {
@@ -91,6 +93,7 @@ export const resources = {
       ...homeStrings.fr,
       ...onboardingStrings.fr,
       ...authStrings.fr,
+      ...coachingStrings.fr,
     },
   },
   ar: {
@@ -132,6 +135,7 @@ export const resources = {
       ...homeStrings.ar,
       ...onboardingStrings.ar,
       ...authStrings.ar,
+      ...coachingStrings.ar,
     },
   },
 } as const;

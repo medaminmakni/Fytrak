@@ -4343,6 +4343,9 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
     "progress.tab": ["Daily", "Insights", "Metrics", "Photos"],
     programLevel: ["BEGINNER", "INTERMEDIATE", "ADVANCED"],
     tabs: ["Home", "Workouts", "Nutrition", "Progress", "Chat", "CoachHome", "CoachClients", "CoachLibrary", "CoachInbox", "CoachProfile"],
+    // specialtyKey(): every specialty a coach can pick has a label.
+    specialty: require(path.join(src, "features", "coaching", "specialties.ts")).COACH_SPECIALTIES
+      .map((value) => value.replace(/\s+/g, "_")),
   };
   Object.entries(dynamic).forEach(([base, values]) => values.forEach((value) =>
     ["en", "fr", "ar"].forEach((lang) =>
