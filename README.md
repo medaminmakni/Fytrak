@@ -27,7 +27,7 @@ On the other side, the coach prescribes a workout or a meal and it lands directl
 
 ## Why it is built this way
 
-**The security rules are the product, not a deployment detail.** A coaching app is a place where one person can read another person's body-composition history, meals and medication list. Getting that wrong is not a bug, it is a harm. So the access model lives in `firestore.rules` — 698 lines of it — and there is a script that runs those rules against the Firebase emulator to check that the boundaries actually hold, rather than trusting that they read correctly.
+**The security rules are the product, not a deployment detail.** A coaching app is a place where one person can read another person's body-composition history, meals and medication list. Getting that wrong is not a bug, it is a harm. So the access model lives in `firestore.rules`, and there is a script that runs those rules against the Firebase emulator to check that the boundaries actually hold, rather than trusting that they read correctly.
 
 **Aggregates are written, not computed on read.** Daily totals, streaks and summaries are maintained by Cloud Function triggers at write time. A client's dashboard should not cost a fan-out read every time it opens.
 
@@ -43,7 +43,7 @@ On the other side, the coach prescribes a workout or a meal and it lands directl
 apps/mobile       React Native (Expo) — trainee and coach in one app, role-routed
 apps/admin-web    Admin console — coach verification and moderation
 apps/functions    Cloud Functions (15)
-firestore.rules   Access model, 698 lines
+firestore.rules   Access model
 packages/shared   Shared types and constants
 ```
 
