@@ -6,6 +6,10 @@ export type ActiveWorkoutExerciseDraft = {
   exerciseId?: string;
   name: string;
   type: WorkoutSetType;
+  /** The coach's cue for this exercise, shown while the client performs it. */
+  instructions?: string;
+  /** The coach's prescribed rest. Drives the timer when present. */
+  restTimeSec?: number;
   sets: WorkoutSet[];
 };
 

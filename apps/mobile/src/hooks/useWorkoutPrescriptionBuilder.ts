@@ -35,8 +35,10 @@ export function useWorkoutPrescriptionBuilder(
     navigation: any,
     revision?: PlanRevisionContext | null,
     initialDateKey?: string | null,
+    /** Set when the coach came from a Library template: the form opens filled in. */
+    initialTemplate?: CoachTemplate | null,
 ) {
-    const [title, setTitle] = useState("");
+    const [title, setTitle] = useState(initialTemplate?.title ?? "");
     /*
      * Blank = unscheduled, which is the pre-Phase-D behaviour and stays valid.
      * An adjustment seeds it with the day being replaced and locks it: the
@@ -47,7 +49,7 @@ export function useWorkoutPrescriptionBuilder(
         revision?.effectiveFromDateKey ?? initialDateKey ?? ""
     );
     const isAdjustment = Boolean(revision);
-    const [exercises, setExercises] = useState<PrescribedExerciseInput[]>([
+    const [exercises, setExercises] = useState<PrescribedExerciseInput[]>(initialTemplate?.data?.exercises ?? [
         /*
          * ONE EMPTY SET, NO NUMBERS. This defaulted to 4 × 10-12 with 60s rest,
          * so a coach who never touched the fields still shipped a prescription

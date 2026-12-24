@@ -59,6 +59,13 @@ export function TrendChart({
 
   const stepValue = getNiceStep(range);
 
+  // A fixed 60 pushed the last points, the newest ones, off the right edge: a
+  // week's chart showed a flat line and hid today. Fit when the points can
+  // still be told apart; otherwise scroll, starting from the newest.
+  const chartWidth = windowWidth - (isCapture ? 60 : 80);
+  const yAxisWidth = 35;
+  const spacing = Math.max(32, Math.min(60, (chartWidth - yAxisWidth - 40) / Math.max(1, data.length - 1)));
+
   return (
     <View style={styles.container}>
       <LineChart
@@ -67,10 +74,13 @@ export function TrendChart({
         // Sharp Technical Lines (Matches Profile Page preference)
         curved={false} 
         height={height}
-        width={windowWidth - (isCapture ? 60 : 80)}
+        width={chartWidth - yAxisWidth}
+        yAxisLabelWidth={yAxisWidth}
         initialSpacing={20}
         endSpacing={20}
-        spacing={60}
+        spacing={spacing}
+        scrollToEnd
+        scrollAnimation={false}
         color={color}
         thickness={3}
         

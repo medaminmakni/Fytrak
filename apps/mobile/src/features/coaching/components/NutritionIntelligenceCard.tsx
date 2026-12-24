@@ -1,5 +1,6 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { Image, View, StyleSheet } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
@@ -17,6 +18,33 @@ type NutritionIntelligenceCardProps = {
 };
 
 export function NutritionIntelligenceCard({ meals, targets, totals, hasTargets = true }: NutritionIntelligenceCardProps) {
+  const { t } = useTranslation();
+  /*
+   * Every meal, with its photo. The list stopped at three, showed no photos,
+   * and vanished entirely for a client without macro targets — so the thing a
+   * nutrition coach most needs to look at was the thing left out.
+   */
+  const mealList = meals.length > 0 ? (
+    <View style={styles.mealList}>
+      {meals.map((meal) => (
+        <View key={meal.id} style={styles.mealItem}>
+          {meal.imageUrl ? (
+            <Image
+              source={{ uri: meal.imageUrl }}
+              style={styles.mealPhoto}
+              accessibilityLabel={t("coachNutrition.photoA11y", { name: meal.name })}
+            />
+          ) : null}
+          <View style={styles.mealText}>
+            <Typography variant="h2" style={styles.mealName} numberOfLines={2}>{meal.name}</Typography>
+            {meal.time ? <Typography variant="label" color={colors.textFaint}>{meal.time}</Typography> : null}
+          </View>
+          <Typography variant="label" color={colors.primary} style={styles.mealCals}>{meal.calories} kcal</Typography>
+        </View>
+      ))}
+    </View>
+  ) : null;
+
   return (
     <View style={styles.section}>
       <View style={styles.header}>
@@ -28,12 +56,12 @@ export function NutritionIntelligenceCard({ meals, targets, totals, hasTargets =
       {!hasTargets ? (
         <View style={styles.card}>
           <Typography variant="bodySmall" color={colors.textMuted}>
-            No macro plan set for this client yet. Prescribe a meal plan to set
-            their daily targets.
+            {t("coachNutrition.noTargets")}
           </Typography>
           <Typography variant="label" color={colors.textFaint} style={{ marginTop: spacing.sm }}>
-            LOGGED TODAY: {totals.calories} KCAL · P {totals.protein} · C {totals.carbs} · F {totals.fats}
+            {t("coachNutrition.logged", totals)}
           </Typography>
+          {mealList}
         </View>
       ) : (
       <View style={styles.card}>
@@ -47,16 +75,7 @@ export function NutritionIntelligenceCard({ meals, targets, totals, hasTargets =
             </View>
           </View>
         </View>
-        {meals.length > 0 && (
-          <View style={styles.mealList}>
-            {meals.slice(0, 3).map((meal) => (
-              <View key={meal.id} style={styles.mealItem}>
-                <Typography variant="h2" style={styles.mealName} numberOfLines={1}>{meal.name}</Typography>
-                <Typography variant="label" color={colors.primary} style={styles.mealCals}>{meal.calories} kcal</Typography>
-              </View>
-            ))}
-          </View>
-        )}
+        {mealList}
       </View>
       )}
     </View>
@@ -73,7 +92,9 @@ const styles = StyleSheet.create({
   ringSideStats: { flex: 1 },
   macrosRow: { flexDirection: 'row', gap: 8 },
   mealList: { marginTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: spacing.lg, gap: spacing.md },
-  mealItem: { flexDirection: 'row', alignItems: 'center' },
-  mealName: { fontSize: 13, flex: 1 },
+  mealItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  mealPhoto: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.bgDark },
+  mealText: { flex: 1, gap: spacing.xxs },
+  mealName: { fontSize: 13 },
   mealCals: { fontSize: 11 },
 });

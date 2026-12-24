@@ -96,6 +96,7 @@ export type CoachThreadSummary = ChatThreadSummary & {
   traineeId: string;
   coachId: string;
   unreadByCoach: number;
+  unreadByTrainee: number;
 };
 
 export const subscribeToChatMessages = (
@@ -183,6 +184,7 @@ export const subscribeToCoachThreadSummaries = (
           lastMessageAt: data.lastMessageAt ? toIsoString(data.lastMessageAt) : null,
           lastSenderId: typeof data.lastSenderId === "string" ? data.lastSenderId : null,
           unreadByCoach: Number(data.unreadByCoach) || 0,
+          unreadByTrainee: Number(data.unreadByTrainee) || 0,
         };
       }));
     },

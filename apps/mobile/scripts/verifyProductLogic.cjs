@@ -2442,6 +2442,23 @@ assert.equal(manualReview.sourceLabel, "Logged session");
 assert.deepEqual(manualReview.plannedExercises, [],
   "manual work is actual-only and cannot inherit a program's missed exercises");
 
+// A workout prescribed for a day is compared with that prescription.
+const dailyPrescriptions = [{
+  id: "rx-1",
+  title: "Leg day A",
+  exercises: [{ name: "Squat", type: "WEIGHT_REPS", restTime: "90s",
+    suggestedSets: [{ type: "WEIGHT_REPS", targetReps: 8, targetWeight: 42.5 }, { type: "WEIGHT_REPS", targetReps: 8, targetWeight: 42.5 }] }],
+}];
+const dailyReview = resolveWorkoutReviewPlan({ sourcePrescriptionId: "rx-1" }, [], "2026-08-18", null, dailyPrescriptions);
+assert.equal(dailyReview.sourceStatus, "exact");
+assert.equal(dailyReview.sourceLabel, "Leg day A - Prescribed session");
+assert.equal(dailyReview.plannedExercises[0].targetSets, 2);
+assert.equal(dailyReview.plannedExercises[0].restTime, "90s");
+assert.equal(
+  resolveWorkoutReviewPlan({ sourcePrescriptionId: "gone" }, [], "2026-08-18", null, dailyPrescriptions).sourceStatus,
+  "unavailable",
+);
+
 for (const unavailableSource of [
   { ...programLog, sourceProgramId: "missing" },
   { ...programLog, sourceProgramSessionId: "missing" },
@@ -4373,6 +4390,126 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.match(fmtDate("2026-08-17", "ar-TN-u-nu-latn"), /17/);
   assert.doesNotMatch(fmtDate("2026-08-17", "ar-TN-u-nu-latn"), /[٠-٩]/);
   assert.equal(fmtDate("bad", "fr-FR"), null);
+}
+
+// Deleting a photo must also withdraw it from the coach.
+{
+  const { photoRemovalEffect } = require(path.join(src, "features", "progress", "photoRemoval.ts"));
+  const base = { photoId: "p1", photoUrl: "https://x/1.jpg" };
+  // The shared photo, while others remain that day: the case that leaked.
+  assert.deepEqual(
+    photoRemovalEffect({ ...base, othersRemain: true, sharedPhotoId: "p1", sharedPhotoUrl: "https://x/1.jpg" }),
+    { clearPresence: false, clearShared: true });
+  // The shared photo, and the last one.
+  assert.deepEqual(
+    photoRemovalEffect({ ...base, othersRemain: false, sharedPhotoId: "p1", sharedPhotoUrl: "https://x/1.jpg" }),
+    { clearPresence: true, clearShared: true });
+  // A different photo is shared: deleting this one must not withdraw it.
+  assert.deepEqual(
+    photoRemovalEffect({ ...base, othersRemain: true, sharedPhotoId: "p2", sharedPhotoUrl: "https://x/2.jpg" }),
+    { clearPresence: false, clearShared: false });
+  // Matched by link when the id is missing.
+  assert.equal(photoRemovalEffect({ ...base, othersRemain: true, sharedPhotoUrl: "https://x/1.jpg" }).clearShared, true);
+  // Nothing shared.
+  assert.deepEqual(photoRemovalEffect({ ...base, othersRemain: false }), { clearPresence: true, clearShared: false });
+}
+
+// Weekly weight averages, on the client's calendar.
+{
+  const { buildWeightTrend } = require(path.join(src, "features", "coaching", "weightTrend.ts"));
+  const today = "2026-09-14";
+  const trend = buildWeightTrend([
+    { date: "2026-09-14", weight: 80 }, { date: "2026-09-08", weight: 81 },
+    { date: "2026-09-07", weight: 82 }, { date: "2026-09-01", weight: 81.4 },
+    { date: "2026-08-31", weight: 120 },   // 14 days back: outside both weeks
+    { date: "2026-09-14", weight: 99 },    // older duplicate of the same day
+    { date: "2026-09-10" }, { date: "bad", weight: 50 },
+  ], today);
+  assert.deepEqual(trend, {
+    currentAverage: 80.5, currentCount: 2, previousAverage: 81.7, previousCount: 2, changeKg: -1.2,
+  });
+  // One reading a week is not an average, so no change is stated.
+  assert.equal(buildWeightTrend([{ date: today, weight: 80 }, { date: "2026-09-05", weight: 82 }], today).changeKg, null);
+  assert.equal(buildWeightTrend([], today).currentAverage, null);
+  assert.equal(buildWeightTrend([], ""), null);
+}
+
+// The coach sees what the client reported, and can tell "none" from "not asked".
+{
+  const { buildClientBackground } = require(path.join(src, "features", "coaching", "clientBackground.ts"));
+  const answered = buildClientBackground({
+    injuries: "Torn ACL", healthIssues: "None", workoutProfileCompleted: true, nutritionProfileCompleted: true,
+    medical: { allergies: "Peanuts", medications: "None" },
+    nutrition: { specificDishes: "No specific preferences", supplements: "Creatine" },
+  });
+  assert.deepEqual(answered.health, [{ key: "injuries", value: "Torn ACL" }, { key: "allergies", value: "Peanuts" }]);
+  assert.deepEqual(answered.context, [{ key: "supplements", value: "Creatine" }]);
+  const blank = buildClientBackground({});
+  assert.deepEqual([blank.health.length, blank.trainingAnswered, blank.nutritionAnswered], [0, false, false]);
+  for (const lang of ["en", "fr", "ar"]) {
+    const { resources } = require(path.join(src, "i18n", "resources.ts"));
+    for (const key of ["injuries", "conditions", "allergies", "medications", "experience", "lastTrained", "workHours", "sleep", "food", "supplements"]) {
+      assert.equal(typeof resources[lang].translation.clientBackground[key], "string", `${lang}: ${key}`);
+    }
+  }
+}
+
+// A PR has to beat something, and 1RM is not estimated from high-rep sets.
+{
+  const perf = require(path.join(src, "features", "workouts", "workoutPerformance.ts"));
+  const log = (reps, weight) => [{ name: "Squat", sets: [{ type: "WEIGHT_REPS", reps, weight, isCompleted: true }] }];
+  assert.equal(perf.detectWorkoutPersonalRecords(log(5, 100), []).length, 0);
+  assert.equal(perf.detectWorkoutPersonalRecords(log(30, 60), [{ exercises: log(5, 100) }]).length, 0);
+  assert.equal(perf.detectWorkoutPersonalRecords(log(5, 110), [{ exercises: log(5, 100) }]).length, 1);
+  assert.equal(perf.estimateOneRepMax({ reps: 37, weight: 50 }), 0);
+  assert.equal(Math.round(perf.estimateOneRepMax({ reps: 1, weight: 100 })), 100);
+}
+
+// One meal must never become a whole day's target.
+{
+  const { isDailyTarget, nutritionPlanKind } = require(path.join(src, "features", "nutrition", "dailyTargets.ts"));
+  assert.equal(nutritionPlanKind({ calories: 550, protein: 35, carbs: 60, fats: 15 }), "single_meal");
+  assert.equal(nutritionPlanKind({ calories: 0 }), "guidelines");
+  assert.equal(nutritionPlanKind(undefined), "guidelines");
+  assert.equal(nutritionPlanKind({ calories: 2100 }), "daily_targets");
+  assert.equal(isDailyTarget({ calories: 999 }), false);
+  // Everything Fytrak calculates itself must still count as a daily target.
+  assert.equal(isDailyTarget(boundaryPlan), true);
+  const { resources } = require(path.join(src, "i18n", "resources.ts"));
+  for (const lang of ["en", "fr", "ar"]) for (const kind of ["daily_targets", "single_meal", "guidelines"]) {
+    const strings = resources[lang].translation;
+    assert.equal(typeof strings.nutrition.planAction[kind].todo, "string", `${lang}: ${kind}`);
+    assert.equal(typeof strings.nutrition.planAction[kind].done, "string", `${lang}: ${kind}`);
+    assert.equal(typeof strings.coachNutrition.planKind[kind], "string", `${lang}: ${kind}`);
+  }
+}
+
+/* Numbers typed on French and Arabic keyboards, and food amounts. */
+{
+  const { parseDecimal } = require(path.join(src, "utils", "decimal.ts"));
+  assert.equal(parseDecimal("62.5"), 62.5);
+  assert.equal(parseDecimal("62,5"), 62.5, "a French decimal comma is a decimal point");
+  assert.equal(parseDecimal("\u0666\u0662\u066B\u0665"), 62.5, "Arabic digits are digits");
+  assert.equal(parseDecimal("62."), 62, "mid-typing is still a number");
+  for (const bad of ["", " ", "-300", "1,2,3", "abc", "."]) assert.equal(parseDecimal(bad), null, `"${bad}" is not an amount`);
+
+  const { baseAmount, macrosForAmount } = require(path.join(src, "features", "nutrition", "foodPortion.ts"));
+  const couscous = { calories: 361, protein: 12, carbs: 72, fats: 1.5 };
+  assert.deepEqual(macrosForAmount(couscous, "100g", baseAmount("100g")), { calories: 361, protein: 12, carbs: 72, fats: 2 });
+  assert.equal(macrosForAmount(couscous, "100g", 250).calories, 903, "250 g is two and a half times the label");
+  assert.equal(macrosForAmount({ ...couscous, calories: 420 }, "serving", 2).calories, 840);
+}
+
+// A day has several meals: a later one must not hide the earlier ones.
+{
+  const { selectNutritionItems } = require(path.join(src, "features", "plans", "planAdapters.ts"));
+  const item = (id, calories, at, extra = {}) => ({ id, macros: { calories }, publishedAt: at, ...extra });
+  const ids = (items) => selectNutritionItems(items).map((entry) => entry.id);
+  const day = [item("lunch", 550, 4), item("old targets", 1800, 1), item("breakfast", 400, 3), item("targets", 2000, 2), item("note", 0, 5)];
+  assert.deepEqual(ids(day), ["targets", "note", "breakfast", "lunch"]);
+  assert.deepEqual(ids([...day, item("adjusted", 500, 6, { replacesDay: true })]), ["adjusted"], "Adjust plan replaces the day");
+  assert.deepEqual(ids([item("adjusted", 500, 1, { replacesDay: true }), item("later", 300, 2)]), ["adjusted", "later"]);
+  assert.deepEqual(ids([item("draft", 500, 1, { status: "draft" })]), []);
 }
 
 console.log("Product logic checks passed.");

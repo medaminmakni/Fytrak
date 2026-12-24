@@ -5,6 +5,44 @@
  */
 
 const en = {
+  clientBackground: {
+    title: "Client background",
+    injuries: "Injuries",
+    conditions: "Medical conditions",
+    allergies: "Food allergies",
+    medications: "Medications",
+    experience: "Training experience (months)",
+    lastTrained: "Last trained before Fytrak",
+    workHours: "Work hours",
+    sleep: "Sleep",
+    sleepHours: "{{value}} h per night",
+    food: "Food preferences",
+    supplements: "Supplements",
+    nothingReported: "No injuries, conditions, allergies or medication reported.",
+    trainingMissing: "Training questions not answered yet. Ask about injuries before you prescribe.",
+    nutritionMissing: "Nutrition questions not answered yet. Ask about allergies before you prescribe meals.",
+    more: "More about this client",
+    less: "Show less",
+  },
+  weightTrend: {
+    title: "Weekly average weight",
+    previous: "Previous 7 days",
+    current: "Last 7 days",
+    kg: "{{value}} kg",
+    weighIns: "Weigh-ins: {{count}}",
+    change: "Change: {{value}} kg",
+    notEnough: "At least 2 weigh-ins in each week are needed to compare.",
+  },
+  coachNutrition: {
+    planKind: {
+      daily_targets: "Sent as daily targets. Your client can apply them as their goal for the whole day.",
+      single_meal: "Under 1,000 kcal, so this is sent as one meal your client can log. It does not change their daily targets. For daily targets, enter the whole day's total.",
+      guidelines: "No calories set, so only your written guidelines are sent.",
+    },
+    noTargets: "No macro targets for this client yet. Prescribe a meal plan to set them.",
+    logged: "Logged: {{calories}} kcal · P {{protein}} · C {{carbs}} · F {{fats}}",
+    photoA11y: "Photo of {{name}}",
+  },
   coachDash: {
     title: "Today",
     loading: "Loading your dashboard",
@@ -31,7 +69,6 @@ const en = {
     },
     request: {
       headline: "{{name}} wants to join",
-      one: "New client request",
       many: "{{count}} client requests",
     },
     silent: {
@@ -122,6 +159,44 @@ const en = {
 type Strings = typeof en;
 
 const fr: Strings = {
+  clientBackground: {
+    title: "Profil du client",
+    injuries: "Blessures",
+    conditions: "Problèmes médicaux",
+    allergies: "Allergies alimentaires",
+    medications: "Médicaments",
+    experience: "Expérience d'entraînement (mois)",
+    lastTrained: "Dernier entraînement avant Fytrak",
+    workHours: "Horaires de travail",
+    sleep: "Sommeil",
+    sleepHours: "{{value}} h par nuit",
+    food: "Préférences alimentaires",
+    supplements: "Compléments",
+    nothingReported: "Aucune blessure, maladie, allergie ni médicament signalé.",
+    trainingMissing: "Questions d'entraînement sans réponse. Demandez s'il y a des blessures avant de prescrire.",
+    nutritionMissing: "Questions de nutrition sans réponse. Demandez s'il y a des allergies avant de prescrire des repas.",
+    more: "En savoir plus sur ce client",
+    less: "Afficher moins",
+  },
+  weightTrend: {
+    title: "Poids moyen par semaine",
+    previous: "7 jours précédents",
+    current: "7 derniers jours",
+    kg: "{{value}} kg",
+    weighIns: "Pesées : {{count}}",
+    change: "Évolution : {{value}} kg",
+    notEnough: "Il faut au moins 2 pesées par semaine pour comparer.",
+  },
+  coachNutrition: {
+    planKind: {
+      daily_targets: "Envoyé comme objectifs du jour. Votre client pourra les appliquer à toute sa journée.",
+      single_meal: "Moins de 1 000 kcal : envoyé comme un seul repas à enregistrer. Les objectifs du jour ne changent pas. Pour des objectifs du jour, saisissez le total de la journée.",
+      guidelines: "Aucune calorie saisie : seules vos consignes écrites sont envoyées.",
+    },
+    noTargets: "Pas encore d'objectifs macros pour ce client. Prescrivez un plan repas pour les définir.",
+    logged: "Enregistré : {{calories}} kcal · P {{protein}} · G {{carbs}} · L {{fats}}",
+    photoA11y: "Photo de {{name}}",
+  },
   coachDash: {
     title: "Aujourd'hui",
     loading: "Chargement du tableau de bord",
@@ -148,7 +223,6 @@ const fr: Strings = {
     },
     request: {
       headline: "{{name}} souhaite vous rejoindre",
-      one: "Nouvelle demande de client",
       many: "{{count}} demandes de clients",
     },
     silent: {
@@ -237,6 +311,44 @@ const fr: Strings = {
 };
 
 const ar: Strings = {
+  clientBackground: {
+    title: "معلومات العميل",
+    injuries: "الإصابات",
+    conditions: "الحالات الطبية",
+    allergies: "الحساسية الغذائية",
+    medications: "الأدوية",
+    experience: "خبرة التمرين (بالأشهر)",
+    lastTrained: "آخر تمرين قبل Fytrak",
+    workHours: "ساعات العمل",
+    sleep: "النوم",
+    sleepHours: "{{value}} ساعات في الليلة",
+    food: "تفضيلات الطعام",
+    supplements: "المكمّلات",
+    nothingReported: "لم يتم الإبلاغ عن إصابات أو حالات طبية أو حساسية أو أدوية.",
+    trainingMissing: "لم تتم الإجابة عن أسئلة التمرين بعد. اسأل عن الإصابات قبل وصف التمارين.",
+    nutritionMissing: "لم تتم الإجابة عن أسئلة التغذية بعد. اسأل عن الحساسية قبل وصف الوجبات.",
+    more: "المزيد عن هذا العميل",
+    less: "عرض أقل",
+  },
+  weightTrend: {
+    title: "متوسط الوزن الأسبوعي",
+    previous: "الأيام السبعة السابقة",
+    current: "آخر 7 أيام",
+    kg: "{{value}} كغ",
+    weighIns: "مرات الوزن: {{count}}",
+    change: "التغيّر: {{value}} كغ",
+    notEnough: "يلزم وزنان على الأقل في كل أسبوع للمقارنة.",
+  },
+  coachNutrition: {
+    planKind: {
+      daily_targets: "تُرسل كأهداف يومية. يمكن لعميلك تطبيقها على يومه كاملًا.",
+      single_meal: "أقل من 1000 سعرة، لذلك تُرسل كوجبة واحدة يمكن لعميلك تسجيلها. لا تتغيّر أهدافه اليومية. لتحديد أهداف يومية، أدخل مجموع اليوم كاملًا.",
+      guidelines: "لم تُحدَّد سعرات، لذلك تُرسل إرشاداتك المكتوبة فقط.",
+    },
+    noTargets: "لا توجد أهداف ماكروز لهذا العميل بعد. صِف خطة وجبات لتحديدها.",
+    logged: "المسجّل: {{calories}} سعرة · بروتين {{protein}} · كارب {{carbs}} · دهون {{fats}}",
+    photoA11y: "صورة {{name}}",
+  },
   coachDash: {
     title: "اليوم",
     loading: "جارٍ تحميل لوحتك",
@@ -263,7 +375,6 @@ const ar: Strings = {
     },
     request: {
       headline: "{{name}} يريد الانضمام",
-      one: "طلب انضمام جديد",
       many: "طلبات انضمام: {{count}}",
     },
     silent: {

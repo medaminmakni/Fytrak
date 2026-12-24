@@ -8,10 +8,10 @@ import { Typography } from "../../../components/Typography";
 import type { WorkoutLog } from "../../../types/domain";
 
 type DailyTrainingReportProps = {
-  workout?: WorkoutLog;
+  workouts: WorkoutLog[];
 };
 
-export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
+export function DailyTrainingReport({ workouts }: DailyTrainingReportProps) {
   const { t, tCount } = useLocaleFormat();
   return (
     <View style={styles.section}>
@@ -19,8 +19,8 @@ export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
         <Ionicons name="barbell" size={18} color={colors.primary} />
         <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t("dailyReport.training")}</Text>
       </View>
-      {workout ? (
-        <View style={styles.card}>
+      {workouts.length > 0 ? workouts.map((workout) => (
+        <View key={workout.id} style={styles.card}>
           <View style={styles.cardHeader}>
             <View>
               <Typography variant="h2" style={{ fontSize: 18 }}>{workout.name}</Typography>
@@ -41,7 +41,7 @@ export function DailyTrainingReport({ workout }: DailyTrainingReportProps) {
             ))}
           </View>
         </View>
-      ) : (
+      )) : (
         <View style={styles.emptyCard}>
           <Typography variant="label" color={colors.textDim}>{t("dailyReport.noWorkout")}</Typography>
         </View>

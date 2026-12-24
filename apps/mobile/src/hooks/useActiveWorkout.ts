@@ -1,4 +1,6 @@
+import i18n from "../i18n";
 import { prescriptionSets } from "../features/workouts/prescriptionSets";
+import { parseRestSeconds } from "../features/shared/restValue";
 import { ToastService } from "../components/Toast";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useIsFocused } from "@react-navigation/native";
@@ -34,7 +36,10 @@ type ExerciseLog = ActiveWorkoutExerciseDraft;
 /** Beyond a day an unfinished session is litter, not an interruption. */
 const STALE_DRAFT_MINUTES = 24 * 60;
 
-/** "2 exercises, 3 sets logged · 15 minutes ago" — enough to decide on. */
+/** Only when the coach prescribed no rest for the exercise. */
+const DEFAULT_REST_SEC = 60;
+
+/** "Exercises: 2 · Sets logged: 3 · 15 min ago" — enough to decide on. */
 function describeWorkoutDraft(
   draft: { exercises: ActiveWorkoutExerciseDraft[] },
   ageMinutes: number
@@ -48,22 +53,18 @@ function describeWorkoutDraft(
     0
   );
 
-  const parts: string[] = [];
-  parts.push(named === 1 ? "1 exercise" : `${named} exercises`);
   // Zero logged sets is stated, not omitted. It is the case where discarding
   // costs nothing, and the reader deserves to know that before choosing.
-  parts.push(logged === 0 ? "no sets logged yet" : logged === 1 ? "1 set logged" : `${logged} sets logged`);
+  const when =
+    ageMinutes < 1 ? i18n.t("workout.toast.draftJustNow")
+      : ageMinutes < 60 ? i18n.t("workout.toast.draftMinutes", { n: ageMinutes })
+      : i18n.t("workout.toast.draftHours", { n: Math.round(ageMinutes / 60) });
 
-  const age =
-    ageMinutes < 1 ? "just now"
-      : ageMinutes < 60 ? `${ageMinutes} min ago`
-      : `${Math.round(ageMinutes / 60)} h ago`;
-
-  return `${parts.join(", ")} · ${age}`;
+  return i18n.t("workout.toast.draftSummary", { exercises: named, sets: logged, when });
 }
 
 export function useActiveWorkout(workouts: WorkoutLog[]) {
-  const [workoutName, setWorkoutName] = useState("Today's Session");
+  const [workoutName, setWorkoutName] = useState(""); // empty shows and saves the translated default name
   const [exercises, setExercises] = useState<ExerciseLog[]>([]);
   const [activePrescriptionId, setActivePrescriptionId] = useState<string | null>(null);
   /*
@@ -75,6 +76,20 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
    */
   const [programSource, setProgramSource] = useState<ProgramSourceMetadata | null>(null);
   const [workoutStartedAt, setWorkoutStartedAt] = useState(new Date().toISOString());
+  /*
+   * The clock starts with the first exercise. It started when the tab first
+   * loaded, so opening the app in the morning and training in the evening logged
+   * a nine-hour session. A resumed draft keeps the start time it was saved with.
+   */
+  const wasEmptyRef = useRef(true);
+  const isResumingRef = useRef(false);
+  useEffect(() => {
+    if (wasEmptyRef.current && exercises.length > 0 && !isResumingRef.current) {
+      setWorkoutStartedAt(new Date().toISOString());
+    }
+    if (exercises.length > 0) isResumingRef.current = false;
+    wasEmptyRef.current = exercises.length === 0;
+  }, [exercises.length]);
   
   const hasLoadedDraftRef = useRef(false);
   const isCompletingWorkoutRef = useRef(false);
@@ -126,18 +141,21 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
       }
 
       ToastService.confirm({
-        title: "Resume your workout?",
+        title: i18n.t("workout.toast.resumeTitle"),
         // Says WHAT is saved. "An unfinished session" gave the reader no way
         // to judge whether discarding would lose anything.
         message: describeWorkoutDraft(draft, ageMinutes),
-        confirmLabel: "Resume",
-        cancelLabel: "Discard",
+        confirmLabel: i18n.t("workout.toast.resume"),
+        cancelLabel: i18n.t("workout.toast.discard"),
+        // Discard deletes the logged sets, so a tap outside must not count.
+        requireChoice: true,
         onCancel: () => void clearActiveWorkoutDraft(user.uid),
         onConfirm: () => {
           trackEvent("active_workout_resumed", {
             exerciseCount: draft.exercises.length,
             ageMinutes,
           });
+          isResumingRef.current = draft.exercises.length > 0;
           setWorkoutName(draft.workoutName);
           setActivePrescriptionId(draft.activePrescriptionId);
           // Restores the link to the program session. v1 drafts carry null,
@@ -237,6 +255,7 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
       return {
         name: ex.name,
         type: exType,
+        restTimeSec: parseRestSeconds(ex.restTime),
         /*
          * Reads per-set targets when the prescription has them and expands the
          * legacy summary when it does not, so a document written before this
@@ -268,7 +287,7 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
    *    client's `reps`/`weight`. The ask and the outcome were therefore the same
    *    number the moment the log saved, and no later screen could tell whether
    *    the client had hit the target or entered anything at all. Targets now
-   *    ride alongside, and the client's own fields start empty.
+   *    ride alongside the loaded numbers, and nothing counts until it is ticked.
    * 3. Nothing recorded WHICH session was being performed, so a finished
    *    workout could never be matched back to the prescription that asked for
    *    it. The source metadata is carried to the save.
@@ -292,14 +311,24 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
       type: exercise.type as WorkoutSetType,
       instructions: exercise.instructions,
       restTimeSec: exercise.restTimeSec,
-      sets: exercise.sets.map((set) => ({
-        type: set.type as WorkoutSetType,
-        targetReps: set.targetReps,
-        targetWeight: set.targetWeight,
-        targetDurationSec: set.targetDurationSec,
-        isCompleted: false,
-      })),
+      // Whole sets. Copying field by field dropped the loaded numbers, so the
+      // client opened the coach's session and saw dashes instead of 40 kg x 6.
+      sets: exercise.sets.map((set) => ({ ...set, type: set.type as WorkoutSetType })),
     })));
+  }, []);
+
+  /**
+   * After a workout is saved: the next one is its own. The name, the start time
+   * and the link to the coach's prescription used to stay, so a free workout
+   * logged next was saved under the coach's title and counted as their session.
+   */
+  const resetWorkout = useCallback(() => {
+    setExercises([]);
+    setWorkoutName("");
+    setActivePrescriptionId(null);
+    setProgramSource(null);
+    setTimerActive(false);
+    setRestTimeLeft(0);
   }, []);
 
   const addExerciseCard = useCallback(() => {
@@ -329,15 +358,16 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
 
     if (willComplete) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setRestTimeLeft(60);
+      setRestTimeLeft(exercise.restTimeSec ?? DEFAULT_REST_SEC);
       setTimerActive(true);
 
       const estimatedMax = estimateOneRepMax(updatedSet);
       const previousBest = getBestEstimatedOneRepMaxForExercise(exercise.name, workouts);
-      if (estimatedMax > 0 && estimatedMax > previousBest + 0.5) {
+      // A first attempt is a starting point, not a record.
+      if (previousBest > 0 && estimatedMax > previousBest + 0.5) {
         ToastService.success(
-          "Potential PR",
-          `${Math.round(estimatedMax)}kg estimated 1RM on ${exercise.name || "this exercise"}.`
+          i18n.t("workout.toast.potentialPr"),
+          i18n.t("workout.toast.potentialPrMessage", { exercise: exercise.name, kg: Math.round(estimatedMax) })
         );
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -386,7 +416,8 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
 
       if (previousSets.length > nextSets.length) {
         previousSets.slice(nextSets.length).forEach((previous) => {
-          nextSets.push(duplicateSetForNextEntry(previous, exercise.type));
+          // Effort is today's answer, never last session's.
+          nextSets.push({ ...duplicateSetForNextEntry(previous, exercise.type), rpe: undefined });
         });
       }
 
@@ -394,7 +425,7 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
     }));
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    ToastService.success("Loaded", "Previous values filled in.");
+    ToastService.success(i18n.t("workout.toast.loadedTitle"), i18n.t("workout.toast.loadedMessage"));
   }, []);
 
   const removeExercise = useCallback((exIdx: number) => {
@@ -426,7 +457,7 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
           setTimerActive(false);
           setRestTimeLeft(0);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          ToastService.info("Undone", `Set ${setIdx + 1} marked incomplete.`);
+          ToastService.info(i18n.t("workout.toast.undoneTitle"), i18n.t("workout.toast.undoneMessage", { set: setIdx + 1 }));
           return;
         }
       }
@@ -445,6 +476,7 @@ setActivePrescriptionId,
     timerActive, setTimerActive,
     initFromPrescribed,
     initFromProgramSession,
+    resetWorkout,
     addExerciseCard,
     toggleSet,
     updateSet,

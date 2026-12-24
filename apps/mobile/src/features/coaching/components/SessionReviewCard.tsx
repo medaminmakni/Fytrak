@@ -39,6 +39,9 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
    * cannot answer — `top 10kg` and an average hide the set that went wrong.
    * The row is a destination; the detail pairs asked against performed.
    */
+  // With no plan to compare against, nobody can say who chose the exercise.
+  const extraNote = review.totalPlannedSets !== null ? " · added by the client" : "";
+  const setCount = (count: number) => `${count} set${count === 1 ? "" : "s"}`;
   const [openExercise, setOpenExercise] = useState<ExerciseReviewRow | null>(null);
 
   if (review.rows.length === 0 && review.notDone.length === 0) return null;
@@ -94,7 +97,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
           onPress={() => setOpenExercise(row)}
           style={styles.exerciseRow}
           accessibilityRole="button"
-          accessibilityLabel={`${row.name}. ${row.completedSets} sets logged. Open set detail.`}
+          accessibilityLabel={`${row.name}. ${setCount(row.completedSets)} logged. Open set detail.`}
         >
           <View style={styles.grow}>
             <Typography variant="bodyStrong" numberOfLines={1}>{row.name}</Typography>
@@ -112,7 +115,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
             >
               {row.plannedSets !== null
                 ? `${row.completedSets} of ${row.plannedSets} set${row.plannedSets === 1 ? "" : "s"}`
-                : `${row.completedSets} set${row.completedSets === 1 ? "" : "s"} · added by the client`}
+                : `${setCount(row.completedSets)}${extraNote}`}
             </Typography>
           </View>
           {row.averageRpe !== null ? (
@@ -158,7 +161,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
               {[
                 openExercise?.plannedSets != null
                   ? `${openExercise.completedSets} of ${openExercise.plannedSets} sets done`
-                  : `${openExercise?.completedSets ?? 0} sets · added by the client`,
+                  : `${setCount(openExercise?.completedSets ?? 0)}${extraNote}`,
                 openExercise?.plannedReps ? `asked ${openExercise.plannedReps}` : null,
                 openExercise?.topWeight != null ? `top ${openExercise.topWeight}kg` : null,
               ].filter(Boolean).join(" · ")}
@@ -207,7 +210,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
                   </View>
                 );
               })}
-              {openExercise?.sets.some((set) => set.extra) ? (
+              {review.totalPlannedSets !== null && openExercise?.sets.some((set) => set.extra) ? (
                 <Typography variant="label" color={colors.textTertiary} style={styles.footnote}>
                   Sets beyond the plan were added by the client.
                 </Typography>

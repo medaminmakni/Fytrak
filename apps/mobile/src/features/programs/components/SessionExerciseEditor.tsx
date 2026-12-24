@@ -110,6 +110,8 @@ export function SessionExerciseEditor({
       animationType="slide"
       onRequestClose={() => (searchFor !== null ? setSearchFor(null) : onClose())}
     >
+      {/* The dark backdrop shows, not white, where the avoiding view stays short. */}
+      <View style={styles.screen}>
       {/* Set inputs sit low in a long form; the keyboard covered them. */}
       <KeyboardAvoidingView
         style={styles.screen}
@@ -220,6 +222,7 @@ export function SessionExerciseEditor({
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
+      </View>
 
       <ExerciseSearchModal
         visible={searchFor !== null}

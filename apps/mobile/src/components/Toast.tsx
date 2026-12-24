@@ -27,6 +27,8 @@ type ToastConfig = {
   confirmLabel?: string;
   cancelLabel?: string;
   confirmDestructive?: boolean;
+  /** The backdrop does nothing: only a button answers. */
+  requireChoice?: boolean;
   /** Set by `choose`. When present these replace the confirm/cancel pair. */
   actions?: ToastAction[];
 };
@@ -53,6 +55,11 @@ export const ToastService = {
     confirmLabel?: string;
     cancelLabel?: string;
     destructive?: boolean;
+    /**
+     * Set when the cancel button DOES something. Tapping outside counts as
+     * cancel, so without this a stray tap runs `onCancel`.
+     */
+    requireChoice?: boolean;
   }) => {
     DeviceEventEmitter.emit(ToastEvent, {
       title: opts.title,
@@ -63,6 +70,7 @@ export const ToastService = {
       confirmLabel: opts.confirmLabel || i18n.t('ui.confirm'),
       cancelLabel: opts.cancelLabel || i18n.t('ui.cancel'),
       confirmDestructive: opts.destructive ?? false,
+      requireChoice: opts.requireChoice ?? false,
     });
   },
   /**
@@ -237,6 +245,7 @@ export function Toast() {
             style={StyleSheet.absoluteFill}
             accessibilityRole="button"
             accessibilityLabel={i18n.t("ui.dismiss")}
+            disabled={active?.requireChoice}
             onPress={() => dismiss(callbackRef.current.onCancel)}
           />
         </Animated.View>

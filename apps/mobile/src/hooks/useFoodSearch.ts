@@ -10,9 +10,12 @@ export function useFoodSearch(options: UseFoodSearchOptions = {}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FoodItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  /** Why the list is empty. Null while typing, searching, or with results. */
+  const [emptyReason, setEmptyReason] = useState<"noMatch" | "failed" | null>(null);
 
   useEffect(() => {
     const trimmed = query.trim();
+    setEmptyReason(null);
     if (trimmed.length < 2) {
       setResults([]);
       setIsSearching(false);
@@ -29,10 +32,16 @@ export function useFoodSearch(options: UseFoodSearchOptions = {}) {
       setIsSearching(true);
       try {
         const found = await searchFood(trimmed);
-        if (isActive) setResults(found);
+        if (isActive) {
+          setResults(found);
+          if (found.length === 0) setEmptyReason("noMatch");
+        }
       } catch (e) {
-        console.error("Food search failed:", e);
-        if (isActive) setResults([]);
+        console.warn("Food search failed:", e);
+        if (isActive) {
+          setResults([]);
+          setEmptyReason("failed");
+        }
       } finally {
         if (isActive) setIsSearching(false);
       }
@@ -49,5 +58,6 @@ export function useFoodSearch(options: UseFoodSearchOptions = {}) {
     setQuery,
     results,
     isSearching,
+    emptyReason,
   };
 }

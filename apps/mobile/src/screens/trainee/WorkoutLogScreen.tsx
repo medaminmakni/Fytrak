@@ -77,14 +77,15 @@ export function WorkoutLogScreen() {
     }),
     [dateKey, prescribed]
   );
+  // A finished plan is not offered again.
   const visiblePrescription = todayPrescription.sourceType === "daily"
-    ? todayPrescription.payload
-    : selectUnscheduled(scheduledPrescriptions)[0] ?? null;
+    ? (todayPrescription.payload.isCompleted === true ? null : todayPrescription.payload)
+    : selectUnscheduled(scheduledPrescriptions).find((plan) => plan.isCompleted !== true) ?? null;
 
   const {
     workoutName, setWorkoutName,
     exercises, setExercises,
-    activePrescriptionId, setActivePrescriptionId,
+    activePrescriptionId, resetWorkout,
     programSource, setProgramSource,
     workoutStartedAt, setWorkoutStartedAt,
     isCompletingWorkoutRef,
@@ -182,6 +183,12 @@ export function WorkoutLogScreen() {
 
   // CHECK-IN STATES
   const [isCheckingIn, setIsCheckingIn] = useState(false);
+  // Training stops when the client presses Finish. Counting to the moment of
+  // saving added the time spent on the check-in, so the coach read a longer
+  // session than the one the client was just shown.
+  const finishedAtRef = useRef<number | null>(null);
+  const minutesTrained = () =>
+    Math.max(1, Math.round(((finishedAtRef.current ?? Date.now()) - new Date(workoutStartedAt).getTime()) / 60000));
   /*
    * One nullable draft, all fields starting unanswered. The previous version
    * seeded energy/soreness/mood at 3 and sleep at 7.5h and wrote them whether
@@ -323,7 +330,7 @@ export function WorkoutLogScreen() {
       const completedExercises = getCompletedWorkoutExercises(exercises);
       const personalRecords = detectWorkoutPersonalRecords(completedExercises, workouts);
       const totalVolume = calculateWorkoutVolume(completedExercises);
-      const duration = Math.max(1, Math.round((Date.now() - new Date(workoutStartedAt).getTime()) / 60000));
+      const duration = minutesTrained();
 
       // Only write the workout log once. If a later step below throws and
       // the user retries, savedWorkoutIdRef already being set skips this
@@ -341,7 +348,7 @@ export function WorkoutLogScreen() {
              * Absent on a freely logged workout — and that absence is exactly
              * what stops an unrelated session from completing a prescription.
              */
-            ...(programSource ?? {}),
+            ...(programSource ?? (activePrescriptionId ? { sourcePrescriptionId: activePrescriptionId } : {})),
             // `undefined` when the client skipped, so the field is absent from
             // the document rather than stored as an empty object or defaults.
             ...(storedCheckIn ? { checkIn: storedCheckIn } : {}),
@@ -358,7 +365,7 @@ export function WorkoutLogScreen() {
         source: programSource ? "program_session" : activePrescriptionId ? "coach_prescribed" : "manual",
       });
       setIsCheckingIn(false);
-      setExercises([]); // Clear local state so beforeRemove discard alert is bypassed
+      resetWorkout(); // Also bypasses the beforeRemove discard alert
       ToastService.success(
         personalRecords.length > 0 ? t("workout.toast.newPr") : t("workout.toast.complete"),
         personalRecords.length > 0
@@ -372,10 +379,9 @@ export function WorkoutLogScreen() {
       setIsSubmittingWorkout(false);
       navigation.navigate("Home");
 
-      // saveWorkoutLog's addDoc() resolves as soon as the write is queued
-      // locally, not once the server confirms it — this SDK configuration
-      // has no durable offline cache on React Native (memory-only), so a
-      // killed app before a queued write syncs would otherwise lose it.
+      // The steps above resolved once the server had them, but writes they
+      // queued behind (summaries) may not have synced yet, and this SDK has no
+      // durable offline cache on React Native (memory-only).
       // Give the write a bounded window to reach the server before deleting
       // the AsyncStorage draft backup. isCompletingWorkoutRef stays true
       // (blocking the autosave effect from touching the draft) until this
@@ -390,9 +396,6 @@ export function WorkoutLogScreen() {
         .catch(() => {})
         .finally(() => {
           isCompletingWorkoutRef.current = false;
-          // The session has been logged. Anything started next is its own
-          // workout, not another attempt at this one.
-          setProgramSource(null);
         });
     } catch (error) {
       console.error("Workout submission error:", error);
@@ -409,13 +412,13 @@ export function WorkoutLogScreen() {
 
   const reviewCompletedExercises = getCompletedWorkoutExercises(exercises);
   const reviewPersonalRecords = detectWorkoutPersonalRecords(reviewCompletedExercises, workouts);
-  const reviewDuration = Math.max(1, Math.round((Date.now() - new Date(workoutStartedAt).getTime()) / 60000));
+  const reviewDuration = minutesTrained();
 
   if (showIntake) {
     return (
       <ScreenShell
             keyboardAvoiding={false} title={t("workout.screenTitle")} subtitle={t("workout.onboardingDetails")} contentStyle={styles.shellContent}>
-        <WorkoutIntakeView onComplete={() => setShowIntake(false)} />
+        <WorkoutIntakeView initialLevel={profile?.level} onComplete={() => setShowIntake(false)} />
       </ScreenShell>
     );
   }
@@ -424,7 +427,7 @@ export function WorkoutLogScreen() {
     return (
       <ScreenShell title={t("workout.checkInTitle")} subtitle={t("workout.feedback")} contentStyle={styles.shellContent}>
         <WorkoutCheckInView
-          workoutName={workoutName}
+          workoutName={workoutName.trim() || t("workout.defaultName")}
           totalSetsCompleted={totalSetsCompleted}
           totalVolume={totalVolume}
           durationMinutes={reviewDuration}
@@ -469,7 +472,7 @@ export function WorkoutLogScreen() {
                   style={styles.workoutNameInput}
                   value={workoutName}
                   onChangeText={setWorkoutName}
-                  placeholder={t("workout.namePlaceholder")}
+                  placeholder={t("workout.defaultName")}
                   placeholderTextColor={colors.textDim}
                 />
               </View>
@@ -593,6 +596,7 @@ export function WorkoutLogScreen() {
                 ToastService.error(t("workout.toast.emptyWorkoutTitle"), t("workout.toast.emptyWorkoutMessage"));
                 return;
               }
+              finishedAtRef.current = Date.now();
               setIsCheckingIn(true);
             }}
           >

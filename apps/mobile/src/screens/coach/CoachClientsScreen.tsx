@@ -1,3 +1,4 @@
+import { selectPendingPainReports } from "../../features/coaching/painQueue";
 import { ToastService } from "../../components/Toast";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, TextInput, type ListRenderItem } from "react-native";
@@ -104,6 +105,17 @@ export function CoachClientsScreen() {
         return map;
     }, [clientSignals]);
 
+    // Quiet, or in pain and not yet seen to. Without pain here, a client raised
+    // as "Highest priority" on Today was missing from "Needs attention".
+    const inPain = useMemo(
+        () => new Set(selectPendingPainReports(trainees).map((report) => report.traineeId)),
+        [trainees],
+    );
+    const needsAttention = useCallback(
+        (id: string) => inPain.has(id) || activityById.get(id)?.kind === "silent",
+        [activityById, inPain],
+    );
+
     /*
      * Chip counts are computed over the FULL roster, not the filtered list —
      * a count that shrank as you typed in the search box would be counting
@@ -113,11 +125,11 @@ export function CoachClientsScreen() {
         let needs = 0;
         let fresh = 0;
         for (const trainee of trainees) {
-            if (activityById.get(trainee.id)?.kind === "silent") needs += 1;
+            if (needsAttention(trainee.id)) needs += 1;
             if (activityById.get(trainee.id)?.kind === "never_logged") fresh += 1;
         }
         return { needs, new: fresh };
-    }, [activityById, trainees]);
+    }, [activityById, needsAttention, trainees]);
 
     const filtered = useMemo(() => {
         let list = trainees.filter((trainee) => {
@@ -128,17 +140,12 @@ export function CoachClientsScreen() {
         });
 
         if (activeFilter === "needs") {
-            // "Needs attention" = actually quiet, not a composite score.
-            list = list.filter(
-                (trainee) => activityById.get(trainee.id)?.kind === "silent",
-            );
+            list = list.filter((trainee) => needsAttention(trainee.id));
         }
 
         if (activeFilter === "new") {
-            list = list.filter((trainee) => {
-                const signal = clientSignals.find((item) => item.traineeId === trainee.id);
-                return !signal?.lastWorkoutAt;
-            });
+            // Same rule as the chip's count.
+            list = list.filter((trainee) => activityById.get(trainee.id)?.kind === "never_logged");
         }
 
         if (sortMode === "priority") {
@@ -160,7 +167,7 @@ export function CoachClientsScreen() {
         }
 
         return list;
-    }, [activeFilter, activityById, clientSignals, searchTerm, sortMode, trainees]);
+    }, [activeFilter, activityById, needsAttention, searchTerm, sortMode, trainees]);
 
     const openDetail = useCallback((trainee: CoachTrainee) => {
         navigation.navigate("TraineeDetail", {
@@ -424,7 +431,7 @@ const styles = StyleSheet.create({
         color: colors.textSecondary,
     },
     filterTextActive: {
-        color: colors.primaryText,
+        color: colors.text,
     },
     sortRow: {
         flexDirection: "row",

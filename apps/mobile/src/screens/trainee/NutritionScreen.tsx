@@ -1,3 +1,5 @@
+import { nutritionPlanKind } from "../../features/nutrition/dailyTargets";
+import { completePrescribedMeal } from "../../services/nutritionService";
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState } from "react";
 import { I18nManager, Pressable, ScrollView, StyleSheet, View, ActivityIndicator, Alert, Image } from "react-native";
@@ -32,10 +34,9 @@ import { Surface } from "../../components/Surface";
 import { ErrorState } from "../../components/ErrorState";
 import { LogMealModal } from "../../features/nutrition/components/LogMealModal";
 import { NutritionIntakeForm } from "../../features/nutrition/components/NutritionIntakeForm";
-import { resolvePlanDimension } from "../../features/plans/planResolution";
 import {
+  selectNutritionItems,
   selectUnscheduled,
-  toMealCandidates,
   type ScheduledPrescribedMeal,
 } from "../../features/plans/planAdapters";
 
@@ -123,20 +124,16 @@ export function NutritionScreen() {
   ), [meals]);
 
   const scheduledMeals = prescribed as ScheduledPrescribedMeal[];
-  const todayNutritionPlan = useMemo(
-    () => resolvePlanDimension({
-      dateKey,
-      dailyCandidates: toMealCandidates(scheduledMeals),
-    }),
-    [dateKey, prescribed]
-  );
-  const unscheduledPlans = useMemo(
-    () => selectUnscheduled(scheduledMeals).filter((plan) => plan.isApplied !== true),
-    [prescribed]
-  );
-  const visibleCoachPlan = todayNutritionPlan.sourceType === "daily"
-    ? todayNutritionPlan.payload
-    : unscheduledPlans[0] ?? null;
+  const coachPlans = useMemo(() => {
+    const today = selectNutritionItems(scheduledMeals.filter((plan) => plan.scheduledDateKey === dateKey));
+    const isToday = today.length > 0;
+    return {
+      isToday,
+      items: isToday
+        ? today
+        : selectUnscheduled(scheduledMeals).filter((plan) => plan.isApplied !== true).slice(0, 1),
+    };
+  }, [dateKey, prescribed]);
 
   const handleSaveIntake = async (data: any) => {
     if (!auth.currentUser) return;
@@ -151,8 +148,8 @@ export function NutritionScreen() {
     }
   };
 
-  const handleSaveMeal = async (data: any) => {
-    if (!uid) return;
+  const handleSaveMeal = async (data: any): Promise<boolean> => {
+    if (!uid) return false;
 
     try {
       setIsSavingMeal(true);
@@ -171,9 +168,11 @@ export function NutritionScreen() {
         ...(imageUrl && { imageUrl }),
       }, profile?.timezone);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      return true;
     } catch (error) {
       console.error(error);
       ToastService.error(t("nutrition.toast.errorTitle"), t("nutrition.toast.logFailed"));
+      return false;
     } finally {
       setIsSavingMeal(false);
     }
@@ -194,8 +193,15 @@ export function NutritionScreen() {
   const handleApplyCoachPlan = async (plan: PrescribedMeal) => {
     const uid = auth.currentUser?.uid;
     if (!uid) return;
+    const kind = nutritionPlanKind(plan.macros);
     try {
       setApplyingPlanId(plan.id);
+      if (kind !== "daily_targets") {
+        // A single meal is logged as a meal; it never changes the day's targets.
+        if (kind === "single_meal" && !(await handleSaveMeal({ name: plan.title, ...plan.macros }))) return;
+        await completePrescribedMeal(uid, plan.id);
+        return;
+      }
       await applyPrescribedMeal(uid, plan.id, plan.macros);
       ToastService.success(t("nutrition.toast.appliedTitle"), t("nutrition.toast.appliedMessage"));
     } catch (error) { console.error(error); ToastService.error(t("nutrition.toast.errorTitle"), t("nutrition.toast.applyFailed")); }
@@ -263,31 +269,39 @@ export function NutritionScreen() {
             </Surface>
 
             {/* 2. COACH PLAN — the easiest path, so it comes first. */}
-            {(profile?.isPremium || profile?.assignmentStatus === "assigned") && visibleCoachPlan && (
-              <View style={styles.coachBanner}>
+            {(profile?.isPremium || profile?.assignmentStatus === "assigned") && coachPlans.items.map((plan) => (
+              <View key={plan.id} style={styles.coachBanner}>
                 <View style={styles.bannerHeader}>
                   <Ionicons name="sparkles" size={18} color={colors.primary} />
                   <Typography variant="label" color={colors.primary} style={{ fontWeight: '900' }}>
-                    {todayNutritionPlan.sourceType === "daily" ? t("nutrition.todaysCoachPlan") : t("nutrition.unscheduledCoachPlan")}
+                    {coachPlans.isToday ? t("nutrition.todaysCoachPlan") : t("nutrition.unscheduledCoachPlan")}
                   </Typography>
                 </View>
-                <Typography variant="h2" style={styles.bannerTitle}>{visibleCoachPlan.title}</Typography>
+                <Typography variant="h2" style={styles.bannerTitle}>{plan.title}</Typography>
+                {(plan.macros?.calories ?? 0) > 0 ? (
                 <View style={styles.bannerMacros}>
-                  <MacroStat val={visibleCoachPlan.macros.calories} label={t("nutrition.statKcal")} />
-                  <MacroStat val={visibleCoachPlan.macros.protein} label={t("nutrition.statProtein")} />
-                  <MacroStat val={visibleCoachPlan.macros.carbs} label={t("nutrition.statCarbs")} />
+                  <MacroStat val={plan.macros.calories} label={t("nutrition.statKcal")} />
+                  <MacroStat val={plan.macros.protein} label={t("nutrition.statProtein")} />
+                  <MacroStat val={plan.macros.carbs} label={t("nutrition.statCarbs")} />
+                  <MacroStat val={plan.macros.fats} label={t("nutrition.statFats")} />
                 </View>
+                ) : null}
+                {plan.description ? (
+                  <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: 12 }}>
+                    {plan.description}
+                  </Typography>
+                ) : null}
                 <Pressable
                   style={styles.applyBtn}
-                  onPress={() => handleApplyCoachPlan(visibleCoachPlan)}
-                  disabled={!!applyingPlanId || visibleCoachPlan.isApplied === true}
+                  onPress={() => handleApplyCoachPlan(plan)}
+                  disabled={!!applyingPlanId || plan.isApplied === true}
                 >
-                  {applyingPlanId === visibleCoachPlan.id
+                  {applyingPlanId === plan.id
                     ? <ActivityIndicator size="small" color="#000" />
-                    : <><Typography style={styles.applyBtnText}>{visibleCoachPlan.isApplied ? t("nutrition.targetsApplied") : t("nutrition.applyTargets")}</Typography><Ionicons name="checkmark-circle" size={18} color="#000" /></>}
+                    : <><Typography style={styles.applyBtnText}>{t(`nutrition.planAction.${nutritionPlanKind(plan.macros)}.${plan.isApplied ? "done" : "todo"}`)}</Typography><Ionicons name="checkmark-circle" size={18} color="#000" /></>}
                 </Pressable>
               </View>
-            )}
+            ))}
 
             {/* 3. LOG ACTION */}
             <Pressable 

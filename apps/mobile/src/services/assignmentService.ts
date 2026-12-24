@@ -62,6 +62,10 @@ export const requestCoachAssignment = async (
   if (trainee.profileCompleted !== true) throw new Error("Complete your profile before requesting a coach.");
   if (trainee.assignmentStatus === "assigned") throw new Error("You already have an assigned coach.");
   if (!coachSnapshot.exists() || coachProfile?.role !== "coach") throw new Error("This coach is unavailable.");
+  // An invite carries only an ID, so the screen can only offer a placeholder
+  // name. The coach's own profile was just read: that name is the real one, and
+  // it is what the client sees as their coach from here on.
+  const coachName = String(coachProfile?.name || coach.name).trim();
 
   const profile = trainee.profile ?? {};
   const basic = profile.basic ?? profile;
@@ -78,14 +82,14 @@ export const requestCoachAssignment = async (
   batch.set(traineeRef, {
     assignmentStatus: "pending",
     selectedCoachId: coach.id,
-    selectedCoachName: coach.name.trim(),
+    selectedCoachName: coachName,
     activeAssignmentId: null,
     updatedAt: serverTimestamp(),
   }, { merge: true });
   batch.set(requestRef, {
     traineeId,
     coachId: coach.id,
-    coachName: coach.name.trim(),
+    coachName,
     traineeName: trainee.name || "Anonymous",
     traineeGoal: basic.goal || trainee.goal || "General Fitness",
     // The screen always collected this and never sent it, so the coach

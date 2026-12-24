@@ -9,8 +9,6 @@ import {
   onSnapshot,
   collection,
   addDoc,
-  deleteDoc,
-  updateDoc,
   getDocs,
   query,
   where,
@@ -39,6 +37,8 @@ import {
   dailyReportRef,
   readDailyReportFlags,
 } from "./dailyReportService";
+import { isDailyTarget } from "../features/nutrition/dailyTargets";
+import { photoRemovalEffect } from "../features/progress/photoRemoval";
 
 import type { UserProfile, ProfileLevel } from "../types/domain";
 export type { UserProfile, ProfileLevel };
@@ -236,6 +236,9 @@ export const subscribeToUserProfile = (
         goal: basic.goal || profile.goal || data.goal || "Not set",
         level: training.level || basic.level || profile.level,
         injuries: training.injuries || profile.injuries,
+        healthIssues: training.healthIssues || profile.healthIssues,
+        trainingExperience: training.trainingExperience,
+        lastTrainedDate: training.lastTrainedDate,
         name: data.name,
         bio: data.bio || profile.bio,
         /*
@@ -244,7 +247,8 @@ export const subscribeToUserProfile = (
          * their plan, and `hasTargets` was true, so no screen ever offered the
          * "no plan set" state that exists for exactly this case.
          */
-        macroTargets: data.macroTargets,
+        // Also hides a single meal's calories saved as a day's target by older versions.
+        macroTargets: isDailyTarget(data.macroTargets) ? data.macroTargets : undefined,
         workoutProfileCompleted: data.workoutProfileCompleted || false,
         nutritionProfileCompleted: data.nutritionProfileCompleted || false,
         isPremium: data.isPremium || false,
@@ -268,6 +272,7 @@ export const subscribeToUserProfile = (
         timezoneCapturedAt: data.timezoneCapturedAt ?? null,
         activeAssignmentId: data.activeAssignmentId ?? null,
         verified: data.verified === true,
+        coachProfile: data.coachProfile,
       });
     },
     (error) => {
@@ -614,8 +619,11 @@ export const subscribeToProgressPhotos = (
 };
 
 /**
- * Deletes a progress photo and clears the day's photo flag when it was the last
- * one for that date.
+ * Deletes a progress photo and removes every trace of it from the day's report:
+ * the photo flag when it was the last one that day, and the shared link when it
+ * was the photo the coach could see.
+ *
+ * One batch, so the photo can never be gone while the coach still sees it.
  *
  * Only the Firestore document is removed. The uploaded image itself stays on
  * the media provider — deleting the bytes needs an authenticated admin call
@@ -634,24 +642,39 @@ export const deleteProgressPhoto = async (uid: string, photoId: string): Promise
     ? data.clientDateKey
     : typeof data.date === "string" ? data.date : null;
 
-  await deleteDoc(ref);
+  const batch = writeBatch(db);
+  batch.delete(ref);
 
-  if (!dateKey) return;
+  const report = dateKey ? await readDailyReportFlags(uid, dateKey) : null;
+  if (dateKey && report) {
+    // Two are enough to know whether any photo other than this one remains.
+    const sameDay = await getDocs(query(
+      collection(db, usersCollection, uid, "photos"),
+      where("date", "==", dateKey),
+      limit(2)
+    ));
+    const effect = photoRemovalEffect({
+      photoId,
+      photoUrl: typeof data.url === "string" ? data.url : null,
+      othersRemain: sameDay.docs.some((photo) => photo.id !== photoId),
+      sharedPhotoId: report.sharedPhotoId,
+      sharedPhotoUrl: report.sharedPhotoUrl,
+    });
 
-  const remaining = await getDocs(query(
-    collection(db, usersCollection, uid, "photos"),
-    where("date", "==", dateKey),
-    limit(1)
-  ));
-  if (!remaining.empty) return;
+    if (effect.clearPresence || effect.clearShared) {
+      batch.update(dailyReportRef(uid, dateKey), {
+        ...(effect.clearPresence ? dailyReportPresenceClearPatch("Photo", report) : {}),
+        ...(effect.clearShared
+          ? { sharedPhotoUrl: null, sharedPhotoId: null, sharedPhotoAt: null }
+          : {}),
+        // The rules require both on every owner write to a report.
+        lastActivityAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
 
-  const flags = await readDailyReportFlags(uid, dateKey);
-  if (!flags) return;
-
-  await updateDoc(
-    dailyReportRef(uid, dateKey),
-    dailyReportPresenceClearPatch("Photo", flags)
-  );
+  await batch.commit();
 };
 
 // --- PROFILE IMAGE ---

@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
         fontWeight: "700",
     },
     tabTextActive: {
-        color: colors.primaryText,
+        color: colors.text,
     },
     searchBar: {
         flexDirection: "row",

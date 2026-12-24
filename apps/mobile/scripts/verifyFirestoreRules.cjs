@@ -39,6 +39,13 @@ async function seed(testEnv, seedFn) {
   });
 }
 
+/** Like `seed`, but keeps what is already there. */
+async function addDocs(testEnv, addFn) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await addFn(context.firestore());
+  });
+}
+
 async function seedUsers(testEnv, traineeOverrides = {}) {
   await seed(testEnv, async (db) => {
     await setDoc(doc(db, "users", "coach_1"), {
@@ -1512,6 +1519,108 @@ async function main() {
     // 6. The client, with a correctly matched date key. This is the case the
     //    whole split exists for.
     await assertFails(updateDoc(doc(painTraineeDb, "users", "trainee_1"), ackPayload));
+
+    // --- DELETING A SHARED PHOTO WITHDRAWS IT FROM THE COACH ---
+    // Same batch shapes as deleteProgressPhoto.
+    for (const othersRemain of [true, false]) {
+      await testEnv.clearFirestore();
+      await seedAssignedRelationship(testEnv);
+      const day = "2026-09-01";
+      await addDocs(testEnv, async (db) => {
+        await setDoc(doc(db, "users", "trainee_1", "photos", "p1"), { url: "https://x/1.jpg", date: day });
+        await setDoc(doc(db, "users", "trainee_1", "dailyReports", day), {
+          clientDateKey: day, timezone: "Africa/Tunis", traineeId: "trainee_1",
+          hasActivity: true, hasWorkout: false, hasMeals: true, hasWater: false,
+          hasMetrics: false, hasPhoto: true, schemaVersion: 1,
+          sharedPhotoUrl: "https://x/1.jpg", sharedPhotoId: "p1", sharedPhotoAt: serverTimestamp(),
+          lastActivityAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+      });
+      const ownerDb = testEnv.authenticatedContext("trainee_1").firestore();
+      const batch = writeBatch(ownerDb);
+      batch.delete(doc(ownerDb, "users", "trainee_1", "photos", "p1"));
+      batch.update(doc(ownerDb, "users", "trainee_1", "dailyReports", day), {
+        ...(othersRemain ? {} : {
+          hasWorkout: false, hasMeals: true, hasWater: false, hasMetrics: false,
+          hasPhoto: false, hasActivity: true,
+        }),
+        sharedPhotoUrl: null, sharedPhotoId: null, sharedPhotoAt: null,
+        lastActivityAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      });
+      await assertSucceeds(batch.commit());
+      const seenByCoach = await assertSucceeds(getDoc(doc(
+        testEnv.authenticatedContext("coach_1").firestore(), "users", "trainee_1", "dailyReports", day)));
+      if (seenByCoach.data().sharedPhotoUrl !== null) throw new Error("Coach can still see a deleted photo.");
+    }
+
+    // --- APPLYING A NUTRITION PLAN: targets and "applied" in one batch ---
+    {
+      await testEnv.clearFirestore();
+      await seedAssignedRelationship(testEnv);
+      await addDocs(testEnv, (db) => setDoc(doc(db, "users", "trainee_1", "prescribed_meals", "plan_1"), {
+        coachId: "coach_1", coachName: "Coach One", title: "Cut", description: "",
+        macros: { calories: 2000, protein: 150, carbs: 200, fats: 60 },
+        isApplied: false, assignedAt: serverTimestamp(),
+      }));
+      const apply = (uid) => {
+        const db = testEnv.authenticatedContext(uid).firestore();
+        const batch = writeBatch(db);
+        batch.set(doc(db, "users", "trainee_1"),
+          { macroTargets: { calories: 2000, protein: 150, carbs: 200, fats: 60 } }, { merge: true });
+        batch.update(doc(db, "users", "trainee_1", "prescribed_meals", "plan_1"),
+          { isApplied: true, appliedAt: serverTimestamp() });
+        return batch.commit();
+      };
+      await assertFails(apply("coach_1"));
+      await assertFails(apply("stranger"));
+      await assertSucceeds(apply("trainee_1"));
+    }
+
+    // --- EITHER SIDE CAN END COACHING, AND THE COACH LOSES ACCESS ---
+    // Same batch shape as endCoachAssignment.
+    for (const [caller, endReason] of [
+      ["trainee_1", "client_ended"], ["coach_1", "coach_ended"], ["stranger", "client_ended"],
+    ]) {
+      await testEnv.clearFirestore();
+      await seedAssignedRelationship(testEnv);
+      const endId = "assignment_end";
+      await addDocs(testEnv, async (db) => {
+        await updateDoc(doc(db, "users", "trainee_1"), { activeAssignmentId: endId });
+        await setDoc(doc(db, "assignments", endId), {
+          traineeId: "trainee_1", coachId: "coach_1", threadId: endId, status: "active",
+          endedAt: null, endedBy: null, endReason: null, schemaVersion: 2,
+          startedAt: serverTimestamp(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+        await setDoc(doc(db, "chatThreads", endId), {
+          threadId: endId, assignmentId: endId, status: "active",
+          traineeId: "trainee_1", coachId: "coach_1", participants: ["trainee_1", "coach_1"],
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+        await setDoc(doc(db, "users", "trainee_1", "meals", "m1"), { name: "Couscous" });
+      });
+      const callerDb = testEnv.authenticatedContext(caller).firestore();
+      const batch = writeBatch(callerDb);
+      batch.update(doc(callerDb, "assignments", endId), {
+        status: "ended", endedAt: serverTimestamp(), endedBy: caller, endReason,
+        endNote: null, updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(callerDb, "chatThreads", endId), {
+        status: "ended", endedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(callerDb, "users", "trainee_1"), {
+        assignmentStatus: "unassigned", selectedCoachId: null, selectedCoachName: null,
+        activeAssignmentId: null, updatedAt: serverTimestamp(),
+      }, { merge: true });
+      if (caller === "stranger") {
+        await assertFails(batch.commit());
+        continue;
+      }
+      await assertSucceeds(batch.commit());
+      const formerCoachDb = testEnv.authenticatedContext("coach_1").firestore();
+      await assertFails(getDoc(doc(formerCoachDb, "users", "trainee_1")));
+      await assertFails(getDoc(doc(formerCoachDb, "users", "trainee_1", "meals", "m1")));
+      await assertFails(getDoc(doc(formerCoachDb, "chatThreads", endId)));
+    }
 
     console.log("Firestore rules checks passed.");
   } finally {

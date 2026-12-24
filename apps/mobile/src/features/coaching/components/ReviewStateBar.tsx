@@ -143,7 +143,7 @@ export function ReviewStateBar({
           onPress={onMarkReviewed}
         >
           {isBusy ? (
-            <ActivityIndicator size="small" color={colors.primaryText} />
+            <ActivityIndicator size="small" color={colors.text} />
           ) : (
             <Text style={styles.actionLabel}>{copy.action}</Text>
           )}

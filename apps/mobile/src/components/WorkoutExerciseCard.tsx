@@ -9,6 +9,7 @@ import { ToastService } from "./Toast";
 import type { ActiveWorkoutExerciseDraft } from "../features/workouts/activeWorkoutDraft";
 import type { WorkoutSetType, WorkoutSet } from "../types/domain";
 import { WorkoutSetRow } from "./WorkoutSetRow";
+import { formatRest } from "../features/shared/restValue";
 
 type ExerciseLog = ActiveWorkoutExerciseDraft;
 
@@ -61,6 +62,7 @@ export function WorkoutExerciseCard({
 }: WorkoutExerciseCardProps) {
   const { t } = useTranslation();
   const prescribing = mode === "prescribe";
+  const prescribedRest = prescribing ? null : formatRest(ex.restTimeSec);
   const types = setTypes ?? (["WEIGHT_REPS", "TIME", "BODYWEIGHT"] as WorkoutSetType[]);
   /*
    * REPS_ONLY is no longer offered — it required the same single field as
@@ -141,6 +143,20 @@ export function WorkoutExerciseCard({
         </View>
         {headerExtra}
       </View>
+
+      {!prescribing && (ex.instructions || prescribedRest) ? (
+        <View style={styles.coachNote}>
+          {ex.instructions ? (
+            <>
+              <Text style={styles.coachNoteLabel}>{t("exerciseCard.coachNote")}</Text>
+              <Text style={styles.coachNoteText}>{ex.instructions}</Text>
+            </>
+          ) : null}
+          {prescribedRest ? (
+            <Text style={styles.coachNoteRest}>{t("exerciseCard.restFor", { value: prescribedRest })}</Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {!prescribing && previousSets && previousSets.length > 0 && previousSummary ? (
         <Pressable style={styles.previousValuesCard} onPress={() => onApplyPrevious?.(previousSets)}>
@@ -244,6 +260,10 @@ const styles = StyleSheet.create({
   columnLabelStart: { textAlign: I18nManager.isRTL ? "right" : "left" },
   addSetBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 8, paddingVertical: 12, backgroundColor: colors.surfaceInset, borderRadius: 16, borderStyle: "dashed", borderWidth: 1, borderColor: "#333" },
   addSetText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
+  coachNote: { backgroundColor: colors.surfaceInset, borderRadius: 16, padding: 12, marginBottom: 16, gap: 4 },
+  coachNoteLabel: { color: colors.primary, fontSize: 11, fontWeight: "900" },
+  coachNoteText: { ...typography.body, color: colors.text },
+  coachNoteRest: { color: colors.textMuted, fontSize: 13, fontWeight: "600" },
   previousValuesCard: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceInset, borderRadius: 16, padding: 12, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: colors.surfaceInset, borderLeftWidth: 3, borderLeftColor: colors.primary },
   previousValuesIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + "20", alignItems: "center", justifyContent: "center" },
   previousValuesLabel: { color: colors.primary, fontSize: 11, fontWeight: "900", letterSpacing: 0.5, marginBottom: 2 },

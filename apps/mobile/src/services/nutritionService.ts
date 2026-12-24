@@ -2,9 +2,10 @@
  * Nutrition Service — Meal logging, prescribed meal plans, and macro tracking.
  * Part of Feature-Sliced Design (FSD) refactoring.
  */
+import { isDailyTarget } from "../features/nutrition/dailyTargets";
 import {
   doc,
-  setDoc,
+  updateDoc,
   onSnapshot,
   collection,
   addDoc,
@@ -238,33 +239,7 @@ export const savePrescribedMeal = async (
 
 };
 
-export const subscribeToPrescribedMeals = (traineeId: string, callback: (meals: PrescribedMeal[]) => void) => {
-  const q = query(
-    collection(db, usersCollection, traineeId, "prescribed_meals"),
-    where("isApplied", "==", false),
-    limit(20)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const meals = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      } as PrescribedMeal)).sort((a, b) => {
-        const timeA = a.assignedAt?.seconds || 0;
-        const timeB = b.assignedAt?.seconds || 0;
-        return timeB - timeA;
-      });
-      callback(meals);
-    },
-    (error) => {
-      console.error("[NutritionService] Prescribed meals subscription failed:", error);
-      callback([]);
-    }
-  );
-};
-
-/** Bounded meal-plan history used by coach-side dated reports. */
+/** The newest meal plans, for both sides. Ordered in the query: a bare limit returns an arbitrary hundred. */
 export const subscribeToPrescribedMealHistory = (
   traineeId: string,
   callback: (meals: PrescribedMeal[]) => void,
@@ -272,6 +247,7 @@ export const subscribeToPrescribedMealHistory = (
 ) => {
   const q = query(
     collection(db, usersCollection, traineeId, "prescribed_meals"),
+    orderBy("assignedAt", "desc"),
     limit(100)
   );
   return onSnapshot(
@@ -295,8 +271,20 @@ export const subscribeToPrescribedMealHistory = (
 };
 
 export const applyPrescribedMeal = async (traineeId: string, mealId: string, macros: PrescribedMeal["macros"]): Promise<void> => {
-  const traineeRef = doc(db, usersCollection, traineeId);
-  const mealRef = doc(db, usersCollection, traineeId, "prescribed_meals", mealId);
-  await setDoc(traineeRef, { macroTargets: macros }, { merge: true });
-  await setDoc(mealRef, { isApplied: true, appliedAt: serverTimestamp() }, { merge: true });
+  if (!isDailyTarget(macros)) throw new Error("This plan does not hold a full day's targets.");
+  const batch = writeBatch(db);
+  batch.set(doc(db, usersCollection, traineeId), { macroTargets: macros }, { merge: true });
+  batch.update(doc(db, usersCollection, traineeId, "prescribed_meals", mealId), {
+    isApplied: true,
+    appliedAt: serverTimestamp(),
+  });
+  await batch.commit();
+};
+
+/** Marks a single meal or a guidelines-only plan as dealt with. Targets are untouched. */
+export const completePrescribedMeal = async (traineeId: string, mealId: string): Promise<void> => {
+  await updateDoc(doc(db, usersCollection, traineeId, "prescribed_meals", mealId), {
+    isApplied: true,
+    appliedAt: serverTimestamp(),
+  });
 };

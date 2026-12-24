@@ -120,7 +120,7 @@ const fr: Strings = {
     noTarget: "Aucun objectif défini",
     kcalUnit: " kcal",
     gUnit: " g",
-    quick: { meal: "Enregistrer un repas", weigh: "Se peser", photo: "Photo" },
+    quick: { meal: "Ajouter repas", weigh: "Se peser", photo: "Photo" },
     checkInsTitle: "Tâches du coach",
     openCount: "{{count}} OUVERTE(S)",
     due: "Échéance : {{date}}",

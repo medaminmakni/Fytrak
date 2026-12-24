@@ -11,6 +11,7 @@ import { saveWaterIntake, setWaterIntake } from '../services/waterService';
 import { useDailyWater } from '../hooks/useDailyWater';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { parseDecimal } from "../utils/decimal";
 
 type Props = {
   onLog?: (amount: number) => void;
@@ -47,8 +48,8 @@ export function WaterTracker({ onLog }: Props) {
   };
 
   const handleCustomAdd = async () => {
-    const val = Number(customAmount);
-    if (isNaN(val) || val <= 0) return;
+    const val = Math.round(parseDecimal(customAmount) ?? 0);
+    if (val <= 0) return;
     await handleAdd(val);
     setCustomAmount("");
   };

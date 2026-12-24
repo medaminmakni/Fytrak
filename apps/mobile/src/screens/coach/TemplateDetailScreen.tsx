@@ -22,7 +22,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { auth, db } from "../../config/firebase";
 import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { CoachTemplate, subscribeToCoachTrainees, savePrescribedWorkout, savePrescribedMeal, saveProgram } from "../../services/userSession";
+import { CoachTemplate, subscribeToCoachTrainees, saveProgram } from "../../services/userSession";
 
 /** Two initials, same rule as the clients screen. */
 const initialsFor = (name: string): string => {
@@ -90,7 +90,7 @@ export function TemplateDetailScreen() {
         if (type === "program") {
             const user = auth.currentUser;
             if (!user) return;
-            const startDateKey = getClientTodayDateKey(null);
+            const startDateKey = getClientTodayDateKey(trainee.timezone ?? null);
             const weeks = Array.isArray(template.data?.weeks) ? template.data.weeks : [];
 
             if (weeks.length === 0) {
@@ -129,37 +129,20 @@ export function TemplateDetailScreen() {
             return;
         }
 
-        try {
-            setIsAssigning(true);
-            const user = auth.currentUser;
-            if (!user) return;
-
-            if (type === "workout") {
-                await savePrescribedWorkout(trainee.id, {
-                    coachId: user.uid,
-                    coachName: user.displayName || "Your Coach",
-                    title: template.title,
-                    exercises: template.data.exercises,
-                    isCompleted: false
-                });
-                ToastService.success("Routine assigned", `${trainee.name} will see it on their plan.`);
-            } else {
-                await savePrescribedMeal(trainee.id, {
-                    coachId: user.uid,
-                    coachName: user.displayName || "Your Coach",
-                    title: template.title,
-                    description: template.data.description,
-                    macros: template.data.macros,
-                    isApplied: false
-                });
-                ToastService.success("Nutrition plan assigned", `${trainee.name} can apply the targets from Nutrition.`);
-            }
-            setPickerVisible(false);
-        } catch (error) {
-            ToastService.error("Error", "Failed to assign template.");
-        } finally {
-            setIsAssigning(false);
-        }
+        /*
+         * Opens the prescribe screen, filled in and dated today.
+         *
+         * This used to save on the first tap with no date. An undated workout is
+         * offered ahead of the client's program every day until it is done, which
+         * the coach was never told. Here they check the day before it is sent.
+         */
+        setPickerVisible(false);
+        navigation.navigate(type === "workout" ? "PrescribeWorkout" : "PrescribeMeal", {
+            traineeId: trainee.id,
+            traineeName: trainee.name ?? "",
+            initialDateKey: getClientTodayDateKey(trainee.timezone ?? null),
+            template,
+        });
     };
 
     const handleDelete = () => {
@@ -269,7 +252,7 @@ export function TemplateDetailScreen() {
                                         <Text style={styles.exMeta}>
                                             {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
                                             {sessions.length > 0
-                                                ? ` • ${sessions.reduce((n: number, session: any) => n + (session?.exercises?.length ?? 0), 0)} exercises`
+                                                ? ` • ${((n: number) => `${n} exercise${n === 1 ? "" : "s"}`)(sessions.reduce((n: number, session: any) => n + (session?.exercises?.length ?? 0), 0))}`
                                                 : ""}
                                         </Text>
                                     </View>
@@ -477,7 +460,7 @@ const styles = StyleSheet.create({
        renders as a square over the rounded background. */
     avatarMini: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceInset, alignItems: "center", justifyContent: "center", overflow: "hidden" },
     avatarImage: { width: "100%", height: "100%" },
-    avatarTxt: { color: colors.primaryText, fontWeight: "900", fontSize: 16 },
+    avatarTxt: { color: colors.text, fontWeight: "900", fontSize: 16 },
     traineeName: { flex: 1, color: "#fff", fontSize: 16, fontWeight: "700" },
     emptyText: { color: colors.textMuted, textAlign: "center", marginTop: 40, fontSize: 15 },
     modalSearch: {

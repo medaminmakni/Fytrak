@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { subscribeWithCache } from "../data/subscriptions/subscriptionCache";
-import { subscribeToPrescribedWorkouts, type PrescribedWorkout } from "../services/workoutService";
+import { subscribeToPrescriptionHistory, type PrescribedWorkout } from "../services/workoutService";
 import { useCurrentUser } from "./useCurrentUser";
 
 export function usePrescribedWorkouts() {
@@ -15,7 +15,7 @@ export function usePrescribedWorkouts() {
 
     return subscribeWithCache(
       `prescribedWorkouts:${uid}`,
-      (emit) => subscribeToPrescribedWorkouts(uid, emit),
+      (emit) => subscribeToPrescriptionHistory(uid, emit),
       setPrescribed
     );
   }, [uid]);
