@@ -88,6 +88,16 @@ export function useTraineeDashboard() {
   const [profileRetryToken, setProfileRetryToken] = useState(0);
   const dateKey = useClientDateKey(profile?.timezone);
 
+  /*
+   * Must stay ABOVE the subscriptions. A profile that is already cached is
+   * delivered while they are being set up, and turning the spinner on after
+   * that left it on for good.
+   */
+  useEffect(() => {
+    if (!uid) return;
+    setIsLoading(true);
+  }, [uid]);
+
   useEffect(() => {
     if (!uid) {
       setIsLoading(false);
@@ -204,11 +214,6 @@ export function useTraineeDashboard() {
       unsubThread?.();
     };
   }, [uid, dateKey, profile?.activeAssignmentId, profileRetryToken]);
-
-  useEffect(() => {
-    if (!uid) return;
-    setIsLoading(true);
-  }, [uid]);
 
   const isPremium = profile?.isPremium === true;
 

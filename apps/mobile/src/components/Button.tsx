@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, ViewStyle } from "react-native";
+import { ActivityIndicator, StyleProp, StyleSheet, Text, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { PressableScale } from "./PressableScale";
 import { colors } from "../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../theme/tokens";
 
@@ -57,18 +58,17 @@ export function PrimaryButton({
   ) : null;
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={isBlocked}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isBlocked, busy: loading }}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         styles[variant],
         isBlocked && variant !== "ghost" && styles.blocked,
-        pressed && !isBlocked && styles.pressed,
         style,
       ]}
     >
@@ -81,7 +81,7 @@ export function PrimaryButton({
         {title}
       </Text>
       {!loading && iconPosition === "trailing" && glyph}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -114,9 +114,6 @@ const styles = StyleSheet.create({
    */
   blocked: {
     backgroundColor: colors.surfaceInset,
-  },
-  pressed: {
-    opacity: 0.82,
   },
   label: {
     ...typography.button,

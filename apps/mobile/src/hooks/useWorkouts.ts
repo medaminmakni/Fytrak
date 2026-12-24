@@ -7,22 +7,36 @@ import { subscribeWithCache } from "../data/subscriptions/subscriptionCache";
 import { subscribeToWorkouts, type WorkoutLog } from "../services/workoutService";
 import { useCurrentUser } from "./useCurrentUser";
 
-export function useWorkouts() {
+/**
+ * The history, plus whether it has actually been read. "No sessions" and "not
+ * loaded yet" look the same in an empty list, and only one may be shown.
+ */
+export function useWorkoutHistory(): { workouts: WorkoutLog[]; isLoaded: boolean } {
   const uid = useCurrentUser();
   const [workouts, setWorkouts] = useState<WorkoutLog[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
+    setIsLoaded(false);
     if (!uid) {
       setWorkouts([]);
       return;
     }
 
-    return subscribeWithCache(
+    return subscribeWithCache<WorkoutLog[]>(
       `workouts:${uid}`,
-      (emit) => subscribeToWorkouts(uid, emit),
-      setWorkouts
+      (emit, onError) => subscribeToWorkouts(uid, emit, onError),
+      (data) => {
+        setWorkouts(data);
+        setIsLoaded(true);
+      },
+      () => setWorkouts([])
     );
   }, [uid]);
 
-  return workouts;
+  return { workouts, isLoaded };
+}
+
+export function useWorkouts() {
+  return useWorkoutHistory().workouts;
 }

@@ -33,6 +33,8 @@ import {
   getLatestExercisePerformance,
   getCompletedWorkoutExercises,
 } from "../../features/workouts/workoutPerformance";
+import { WorkoutCelebration, type FinishedWorkout } from "../../features/motivation/components/WorkoutCelebration";
+import { buildWeekProgress } from "../../features/motivation/weekProgress";
 import { trackEvent } from "../../services/analytics";
 import { toLocalDateKey } from "../../utils/dateKeys";
 import { radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -197,6 +199,7 @@ export function WorkoutLogScreen() {
    */
   const [checkInDraft, setCheckInDraft] = useState<CheckInDraft>(emptyCheckInDraft);
   const [isSubmittingWorkout, setIsSubmittingWorkout] = useState(false);
+  const [finishedWorkout, setFinishedWorkout] = useState<(FinishedWorkout & { dateKey: string }) | null>(null);
   // Tracks the id returned by saveWorkoutLog once it succeeds, so that if a
   // later step (completePrescribedWorkout / clearActiveWorkoutDraft) throws
   // and the user retries, we don't create a second duplicate workout doc.
@@ -366,18 +369,16 @@ export function WorkoutLogScreen() {
       });
       setIsCheckingIn(false);
       resetWorkout(); // Also bypasses the beforeRemove discard alert
-      ToastService.success(
-        personalRecords.length > 0 ? t("workout.toast.newPr") : t("workout.toast.complete"),
-        personalRecords.length > 0
-          ? t("workout.toast.prMessage", {
-              exercise: personalRecords[0].exerciseName,
-              kg: personalRecords[0].estimatedOneRepMax,
-            })
-          : t("workout.toast.completeMessage")
-      );
+      setFinishedWorkout({
+        name: workoutName.trim() || t("workout.defaultName"),
+        minutes: duration,
+        sets: completedExercises.reduce((sum, exercise) => sum + exercise.sets.length, 0),
+        volume: totalVolume,
+        records: personalRecords,
+        dateKey,
+      });
       savedWorkoutIdRef.current = null;
       setIsSubmittingWorkout(false);
-      navigation.navigate("Home");
 
       // The steps above resolved once the server had them, but writes they
       // queued behind (summaries) may not have synced yet, and this SDK has no
@@ -420,6 +421,33 @@ export function WorkoutLogScreen() {
             keyboardAvoiding={false} title={t("workout.screenTitle")} subtitle={t("workout.onboardingDetails")} contentStyle={styles.shellContent}>
         <WorkoutIntakeView initialLevel={profile?.level} onComplete={() => setShowIntake(false)} />
       </ScreenShell>
+    );
+  }
+
+  if (finishedWorkout) {
+    const coachId = profile?.assignmentStatus === "assigned" ? profile.selectedCoachId : null;
+    return (
+      <WorkoutCelebration
+        workout={finishedWorkout}
+        firstName={profile?.name?.split(" ")[0] || null}
+        // The new log may not have come back from the server yet. Today is
+        // added by day, so counting it twice is impossible.
+        week={buildWeekProgress(
+          [...workouts, { date: finishedWorkout.dateKey }],
+          finishedWorkout.dateKey,
+          profile?.weeklyGoal ?? null,
+        )}
+        coach={coachId && profile?.activeAssignmentId ? {
+          name: profile.selectedCoachName || t("tabs.Chat"),
+          assignmentId: profile.activeAssignmentId,
+          traineeId: profile.uid,
+          coachId,
+        } : null}
+        onClose={() => {
+          setFinishedWorkout(null);
+          navigation.navigate("Home");
+        }}
+      />
     );
   }
 

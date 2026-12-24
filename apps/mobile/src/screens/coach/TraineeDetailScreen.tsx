@@ -13,6 +13,8 @@ import { canStepBack, canStepForward, stepClientDay } from "../../features/coach
 import { combineDimensionStatus } from "../../features/coaching/dimensionStatus";
 import { buildFortnight } from "../../features/coaching/fortnight";
 import { buildSessionReview, resolveWorkoutReviewPlan } from "../../features/coaching/sessionReview";
+import { QuickMessages } from "../../features/motivation/components/QuickMessages";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import { SessionReviewCard } from "../../features/coaching/components/SessionReviewCard";
 import { FortnightStrip } from "../../features/coach/dashboard/components/FortnightStrip";
 import { subscribeToDailyReportRange } from "../../services/dailyReportService";
@@ -70,6 +72,7 @@ export function TraineeDetailScreen() {
     const navigation = useNavigation<any>();
     const traineeId = route.params?.traineeId || "";
     const traineeName = route.params?.traineeName || "Trainee";
+    const { t, formatDate } = useLocaleFormat();
     const routeTimezone = route.params?.traineeTimezone ?? null;
     const [traineeTimezone, setTraineeTimezone] = useState<string | null>(routeTimezone);
 
@@ -937,6 +940,21 @@ export function TraineeDetailScreen() {
                             );
                         })
                         : null}
+
+                    {status.workouts === "loaded" && workouts.length > 0 && traineeProfile?.activeAssignmentId && auth.currentUser ? (
+                        <Surface>
+                            <QuickMessages
+                                // Another day is another message.
+                                key={`${traineeId}:${selectedDate}`}
+                                title={t("motivation.encourage", { name: traineeName.split(" ")[0] })}
+                                messages={[t("motivation.praise.great"), t("motivation.praise.strong"), t("motivation.praise.proud")]}
+                                about={workouts.length === 1 ? workouts[0].name : formatDate(selectedDate) ?? selectedDate}
+                                assignmentId={traineeProfile.activeAssignmentId}
+                                traineeId={traineeId}
+                                coachId={auth.currentUser.uid}
+                            />
+                        </Surface>
+                    ) : null}
 
                     {/*
                       Check-in cards, one per session, each still attached to

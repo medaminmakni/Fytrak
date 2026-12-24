@@ -14,7 +14,10 @@ import { TodaySessionCard } from "../../features/today/components/TodaySessionCa
 import { TodayTargets } from "../../features/today/components/TodayTargets";
 import { TodayQuickActions } from "../../features/today/components/TodayQuickActions";
 import { Surface } from "../../components/Surface";
-import { updateCheckInTaskStatus } from "../../services/userSession";
+import { saveWeeklyGoal, updateCheckInTaskStatus } from "../../services/userSession";
+import { WeekCard } from "../../features/motivation/components/WeekCard";
+import { buildWeekProgress, pickTodayLine } from "../../features/motivation/weekProgress";
+import { useWorkoutHistory } from "../../hooks/useWorkouts";
 import { logOut } from "../../services/auth";
 import { toSafeDate } from "../../utils/chartFilters";
 import { auth } from "../../config/firebase";
@@ -128,6 +131,14 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
     if (Number.isNaN(parsed.getTime())) return "";
     return parsed.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
   }, [dateKey, locale]);
+
+  // Hidden until the history is read: an unread week is not an empty one.
+  const history = useWorkoutHistory();
+  const week = useMemo(
+    () => (history.isLoaded ? buildWeekProgress(history.workouts, dateKey, profile?.weeklyGoal ?? null) : null),
+    [history.isLoaded, history.workouts, dateKey, profile?.weeklyGoal]
+  );
+  const todayLine = week ? pickTodayLine(week) : null;
 
   /** Protein logged today. Same reduce the nutrition screen uses. */
   const proteinLogged = useMemo(
@@ -256,6 +267,11 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
                 <Typography variant="h1" style={styles.todayName}>
                   {t("home.greetingLine", { greeting, name: profile?.name?.split(" ")[0] || t("home.athlete") })}
                 </Typography>
+                {todayLine ? (
+                  <Typography variant="body" color={colors.textSecondary} style={styles.todayName}>
+                    {t(`motivation.line.${todayLine.key}`, "count" in todayLine ? { count: todayLine.count } : {})}
+                  </Typography>
+                ) : null}
               </View>
               {isPremium && <PremiumBadge />}
             </View>
@@ -269,6 +285,19 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
               onRetry={retryProfile}
             />
 
+            <TodayQuickActions actions={quickActions} />
+
+            {week ? (
+              <WeekCard
+                week={week}
+                onChooseGoal={async (goal) => {
+                  const uid = auth.currentUser?.uid;
+                  if (!uid) throw new Error("You must be signed in.");
+                  await saveWeeklyGoal(uid, goal);
+                }}
+              />
+            ) : null}
+
             <ProgramEntryRow
               state={programEntryState}
               onPress={() => navigation.navigate("MyProgram")}
@@ -281,8 +310,6 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
                 { label: t("home.protein"), current: proteinLogged, target: profile?.macroTargets?.protein ?? null, unit: t("home.gUnit") },
               ]}
             />
-
-            <TodayQuickActions actions={quickActions} />
 
             {hasAssignedCoach && checkInTasks.length > 0 && (
               <Surface tone="muted" style={styles.card}>

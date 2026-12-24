@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Animated, Easing, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors } from "../theme/colors";
 import { radius, typography } from "../theme/tokens";
@@ -147,6 +148,7 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
             });
 
             if (!isFocused && !event.defaultPrevented) {
+              void Haptics.selectionAsync();
               navigation.navigate(route.name);
             }
           };

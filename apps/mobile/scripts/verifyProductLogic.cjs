@@ -4533,4 +4533,39 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(reauthMethodFor([]), null);
 }
 
+// ---------------------------------------------------------------------------
+// YOUR WEEK - only true statements, and rest never breaks anything
+// ---------------------------------------------------------------------------
+{
+  const { buildWeekProgress, mondayOf, pickTodayLine, readWeeklyGoal } =
+    require(path.join(src, "features", "motivation", "weekProgress.ts"));
+  // 2026-12-24 is a Thursday.
+  const today = "2026-12-24";
+  const week = (keys, goal = null) => buildWeekProgress(keys.map((date) => ({ date })), today, goal);
+
+  assert.equal(mondayOf(today), "2026-12-21");
+  assert.equal(mondayOf("2026-12-21"), "2026-12-21");
+  assert.equal(mondayOf("2026-12-27"), "2026-12-21", "Sunday closes the week");
+
+  const busy = week(["2026-12-21", "2026-12-21", "2026-12-23", "2026-12-20"], 3);
+  assert.equal(busy.trainedDays, 2, "two sessions in one day are one day; last Sunday is last week");
+  assert.equal(busy.goalReached, false);
+  assert.equal(busy.weeksInARow, 2);
+  assert.deepEqual(pickTodayLine(busy), { key: "oneToGo" });
+  assert.equal(week(["2026-12-14", "2026-12-07"]).weeksInARow, 2, "not having trained yet this week breaks nothing");
+  assert.equal(week(["2026-12-21", "2026-12-07"]).weeksInARow, 1, "a week without training does");
+  assert.equal(week(["2026-12-26"]).trainedDays, 0, "a date in the future is not training");
+  assert.equal(week(["2026-12-21"]).goalReached, false, "no goal chosen, none reached");
+
+  assert.deepEqual(pickTodayLine(week([])), { key: "first" });
+  assert.deepEqual(pickTodayLine(week([today], 1)), { key: "goalReached" });
+  assert.deepEqual(pickTodayLine(week([today], 3)), { key: "trainedToday" });
+  assert.deepEqual(pickTodayLine(week(["2026-12-10"], 1)), { key: "comeback" }, "a return is welcomed before a goal is mentioned");
+  assert.deepEqual(pickTodayLine(week(["2026-12-21", "2026-12-14"], 4)), { key: "weeks", count: 2 });
+  assert.equal(pickTodayLine(week(["2026-12-21"], 4)), null, "nothing true to say, nothing said");
+
+  for (const bad of [undefined, null, 0, 8, 2.5, "3"]) assert.equal(readWeeklyGoal(bad), null);
+  assert.equal(readWeeklyGoal(4), 4);
+}
+
 console.log("Product logic checks passed.");

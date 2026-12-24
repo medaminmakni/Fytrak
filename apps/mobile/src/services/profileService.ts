@@ -3,6 +3,7 @@
  * Part of Feature-Sliced Design (FSD) refactoring.
  */
 import { isDeletingAccount } from "../features/account/accountData";
+import { readWeeklyGoal } from "../features/motivation/weekProgress";
 import {
   doc,
   getDoc,
@@ -241,6 +242,7 @@ export const subscribeToUserProfile = (
         trainingExperience: training.trainingExperience,
         lastTrainedDate: training.lastTrainedDate,
         name: data.name,
+        weeklyGoal: readWeeklyGoal(profile.weeklyGoal),
         bio: data.bio || profile.bio,
         /*
          * Undefined when the user has no targets. `|| {...}` meant a trainee
@@ -369,6 +371,15 @@ export const saveNutritionIntake = async (uid: string, payload: NutritionIntakeP
 export const saveUserProfile = async (uid: string, profile: Partial<UserProfile>): Promise<void> => {
   const ref = doc(db, usersCollection, uid);
   await setDoc(ref, { ...profile, updatedAt: serverTimestamp() }, { merge: true });
+};
+
+/** Training days a week, chosen by the person. Lives in the owner-editable profile map. */
+export const saveWeeklyGoal = async (uid: string, goal: number): Promise<void> => {
+  await setDoc(
+    doc(db, usersCollection, uid),
+    { profile: { weeklyGoal: goal }, updatedAt: serverTimestamp() },
+    { merge: true }
+  );
 };
 
 export const saveUserRole = async (uid: string, role: UserRole): Promise<void> => {
