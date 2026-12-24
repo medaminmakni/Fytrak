@@ -144,7 +144,13 @@ async function run() {
     }
 
     const expectedThreadId = legacyThreadId(traineeId, coachId);
-    if (!threadsById.has(expectedThreadId)) {
+    // The current app names a conversation after its assignment. Only a pair with
+    // no conversation at all needs one, or the coach would see an empty double.
+    const pairHasThread = [...threadsById.values()].some((thread) =>
+      String(thread.data.traineeId || "") === traineeId
+      && String(thread.data.coachId || "") === coachId
+    );
+    if (!pairHasThread && !threadsById.has(expectedThreadId)) {
       const messagesSnapshot = await db.collection("chats").doc(expectedThreadId)
         .collection("messages").orderBy("createdAt", "desc").get();
       const messages = messagesSnapshot.docs.map((doc) => doc.data());
@@ -291,7 +297,13 @@ async function run() {
     }
 
     const active = activeByTrainee.get(traineeId);
-    const isActive = Boolean(linked && active?.doc.id === linked.doc.id && String(linked.data.coachId || "") === coachId);
+    const isActive = Boolean(
+      linked
+      && active?.doc.id === linked.doc.id
+      && String(linked.data.coachId || "") === coachId
+      // One active conversation per assignment: the one it points to.
+      && resolvedThreadByAssignment.get(linked.doc.id) === doc.id
+    );
     if (isActive) stats.threadsActive += 1;
     else stats.threadsEnded += 1;
 
