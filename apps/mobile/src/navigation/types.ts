@@ -35,6 +35,7 @@ export type RootStackParamList = {
   TraineeTabs: NavigatorScreenParams<TraineeTabsParamList> | undefined;
   CoachTabs: NavigatorScreenParams<CoachTabsParamList> | undefined;
   Profile: undefined;
+  DeleteAccount: undefined;
   TraineeDetail: { traineeId: string; traineeName: string; traineeTimezone?: string | null };
   /**
    * `revision` is present only when the coach arrived via Adjust plan. It

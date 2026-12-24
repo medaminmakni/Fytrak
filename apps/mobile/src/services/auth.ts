@@ -1,11 +1,14 @@
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   FacebookAuthProvider,
   sendPasswordResetEmail,
   GoogleAuthProvider,
+  reauthenticateWithCredential,
   signInWithCredential,
   signInWithEmailAndPassword,
   updateProfile,
+  type AuthCredential,
 } from "firebase/auth";
 import {
   GoogleSignin,
@@ -54,6 +57,7 @@ const firebaseErrorKeys: Record<string, string> = {
   "auth/operation-not-allowed": "providerDisabled",
   "auth/too-many-requests": "tooManyRequests",
   "auth/network-request-failed": "network",
+  "auth/user-mismatch": "wrongAccount",
 };
 
 const mapAuthError = (error: unknown): AuthError => {
@@ -92,7 +96,7 @@ export const signUpWithEmailPassword = async (
   }
 };
 
-export const signInWithGoogle = async (): Promise<void> => {
+const withGoogleCredential = async (use: (credential: AuthCredential) => Promise<unknown>): Promise<void> => {
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const result = await GoogleSignin.signIn();
@@ -106,8 +110,7 @@ export const signInWithGoogle = async (): Promise<void> => {
       throw new AuthError("googleNoToken");
     }
 
-    const credential = GoogleAuthProvider.credential(idToken);
-    await signInWithCredential(auth, credential);
+    await use(GoogleAuthProvider.credential(idToken));
   } catch (error) {
     if (error instanceof AuthError) throw error;
 
@@ -121,7 +124,10 @@ export const signInWithGoogle = async (): Promise<void> => {
   }
 };
 
-export const signInWithFacebook = async (): Promise<void> => {
+export const signInWithGoogle = (): Promise<void> =>
+  withGoogleCredential((credential) => signInWithCredential(auth, credential));
+
+const withFacebookCredential = async (use: (credential: AuthCredential) => Promise<unknown>): Promise<void> => {
   try {
     const result = await LoginManager.logInWithPermissions(["public_profile", "email"]);
 
@@ -134,10 +140,30 @@ export const signInWithFacebook = async (): Promise<void> => {
       throw new AuthError("facebookNoToken");
     }
 
-    const credential = FacebookAuthProvider.credential(tokenData.accessToken);
-    await signInWithCredential(auth, credential);
+    await use(FacebookAuthProvider.credential(tokenData.accessToken));
   } catch (error) {
     throw mapAuthError(error);
+  }
+};
+
+export const signInWithFacebook = (): Promise<void> =>
+  withFacebookCredential((credential) => signInWithCredential(auth, credential));
+
+/** Asks the signed-in person to prove it is them, the way they sign in. */
+export const reauthenticate = async (
+  method: "password" | "google" | "facebook",
+  password = "",
+): Promise<void> => {
+  const user = auth.currentUser;
+  if (!user) throw new AuthError("generic");
+  const confirm = (credential: AuthCredential) => reauthenticateWithCredential(user, credential);
+  if (method === "google") return withGoogleCredential(confirm);
+  if (method === "facebook") return withFacebookCredential(confirm);
+  try {
+    await confirm(EmailAuthProvider.credential(user.email ?? "", password));
+  } catch (error) {
+    const mapped = mapAuthError(error);
+    throw mapped.key === "invalidCredential" ? new AuthError("wrongPassword") : mapped;
   }
 };
 

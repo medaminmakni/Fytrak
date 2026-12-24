@@ -19,6 +19,7 @@ import { PendingCoachScreen } from "../screens/trainee/PendingCoachScreen";
 import { TraineeTabs } from "./TraineeTabs";
 import { MyProgramScreen } from "../screens/trainee/MyProgramScreen";
 import { CoachTabs } from "./CoachTabs";
+import { DeleteAccountScreen } from "../screens/account/DeleteAccountScreen";
 import { ProfileScreen } from "../screens/trainee/ProfileScreen";
 import { AdjustPlanScreen } from "../screens/coach/AdjustPlanScreen";
 import { TraineeDetailScreen } from "../screens/coach/TraineeDetailScreen";
@@ -220,6 +221,9 @@ export function RootNavigator() {
             )}
             <Stack.Screen name="Profile">
               {() => <ProfileScreen session={session} />}
+            </Stack.Screen>
+            <Stack.Screen name="DeleteAccount">
+              {() => <DeleteAccountScreen role={session.role === "coach" ? "coach" : "trainee"} />}
             </Stack.Screen>
             <Stack.Screen name="TraineeDetail" component={TraineeDetailScreen} />
             <Stack.Screen name="AdjustPlan" component={AdjustPlanScreen} />

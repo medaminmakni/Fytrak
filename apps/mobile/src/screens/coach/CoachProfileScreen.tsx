@@ -224,6 +224,7 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
           <ProfileAccountPanel
             profile={profile}
             onLogout={handleLogout}
+            onDeleteAccount={() => navigation.navigate("DeleteAccount")}
           />
         </Animated.ScrollView>
       )}

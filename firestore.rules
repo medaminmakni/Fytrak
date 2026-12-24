@@ -28,6 +28,24 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    /*
+     * The owner has asked for their account to be deleted.
+     *
+     * Plans, reports and conversations are append-only while an account is in
+     * use. This record is the one thing that lifts that, for the owner only,
+     * so history still cannot be edited away by accident or quietly.
+     */
+    function isDeletingAccount(userId) {
+      return isOwner(userId)
+        && exists(/databases/$(database)/documents/deletionRequests/$(userId));
+    }
+
+    function deletingParticipant() {
+      return isSignedIn()
+        && request.auth.uid in [resource.data.traineeId, resource.data.coachId]
+        && isDeletingAccount(request.auth.uid);
+    }
+
     function userDoc(userId) {
       return get(/databases/$(database)/documents/users/$(userId));
     }
@@ -569,7 +587,7 @@ service cloud.firestore {
         || assignedCoachCanAcknowledgePain(userId)
         || participantCanDetachEndedAssignment(userId)
       );
-      allow delete: if false;
+      allow delete: if isDeletingAccount(userId);
 
       match /metrics/{docId} {
         allow read: if isOwner(userId) || isAssignedCoach(userId);
@@ -622,7 +640,7 @@ service cloud.firestore {
         allow create: if ownerCanCreateDailyActivity(userId, clientDateKey);
         allow update: if ownerCanUpdateDailyActivity(userId)
           || assignedCoachCanReviewDailyActivity(userId);
-        allow delete: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       /*
@@ -651,7 +669,7 @@ service cloud.firestore {
           && request.resource.data.coachId == request.auth.uid
           && scheduleFieldsAreWellFormed();
         allow update: if isOwner(userId) && traineeCanCompletePrescription();
-        allow delete: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       match /prescribed_meals/{docId} {
@@ -660,7 +678,7 @@ service cloud.firestore {
           && request.resource.data.coachId == request.auth.uid
           && scheduleFieldsAreWellFormed();
         allow update: if isOwner(userId) && traineeCanApplyPrescribedMeal();
-        allow delete: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       /*
@@ -679,7 +697,7 @@ service cloud.firestore {
           && request.resource.data.coachId == request.auth.uid
           && programScheduleIsWellFormed();
         allow update: if false;
-        allow delete: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       match /templates/{docId} {
@@ -688,13 +706,14 @@ service cloud.firestore {
 
       match /subscriptionEvents/{docId} {
         allow read: if isOwner(userId);
-        allow write: if false;
+        allow create, update: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       match /summaries/{docId} {
         allow read: if isOwner(userId) || isAssignedCoach(userId);
         allow create, update: if false;
-        allow delete: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       match /coachNotes/{docId} {
@@ -706,7 +725,7 @@ service cloud.firestore {
         allow read: if isOwner(userId) || isAssignedCoach(userId);
         allow create: if isAssignedCoach(userId);
         allow update: if isAssignedCoach(userId) || traineeCanUpdateCheckInTask(userId);
-        allow delete: if false;
+        allow delete: if isDeletingAccount(userId);
       }
 
       // Dated, reasoned changes to a client's plan.
@@ -717,7 +736,7 @@ service cloud.firestore {
       //
       // Append-only by design. A revision is a record of a decision that was
       // made; editing one would rewrite history the client already trained
-      // against, so there is no update and no delete for anybody. The
+      // against, so there is no update, and no delete short of deleting the account. The
       // effective-date check ("never a day that has already closed") lives in
       // the client, because rules cannot evaluate the trainee's local calendar.
       match /planRevisions/{docId} {
@@ -747,7 +766,8 @@ service cloud.firestore {
           // matching prescription. Pointing at an old or missing document is
           // the revision-only state this flow was built to eliminate.
           && revisionHasMatchingNewPrescription(userId);
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isDeletingAccount(userId);
       }
     }
 
@@ -820,7 +840,7 @@ service cloud.firestore {
               && userDocAfter(resource.data.traineeId).data.selectedCoachId == null)
           ))
       );
-      allow delete: if false;
+      allow delete: if deletingParticipant();
     }
 
     match /auditEvents/{eventId} {
@@ -854,7 +874,8 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && userDocAfter(resource.data.traineeId).data.activeAssignmentId == null
         && threadAfter(resource.data.threadId).data.status == "ended";
-      allow delete: if false;
+      // Ended first: deleting an active one would strand the other person.
+      allow delete: if resource.data.status == "ended" && deletingParticipant();
     }
 
     match /chatThreads/{threadId} {
@@ -891,7 +912,9 @@ service cloud.firestore {
           && assignmentAfter(resource.data.assignmentId).data.status == "ended"
           && request.resource.data.endedAt == request.time
           && request.resource.data.updatedAt == request.time);
-      allow delete: if false;
+      // Older relationships may have no thread; removing nothing is allowed.
+      allow delete: if (resource == null && isSignedIn() && isDeletingAccount(request.auth.uid))
+        || deletingParticipant();
     }
 
     match /chats/{threadId}/messages/{messageId} {
@@ -909,7 +932,31 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && threadAfter(threadId).data.lastSenderId == request.auth.uid
         && threadAfter(threadId).data.lastMessageAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isDeletingAccount(request.auth.uid)
+        && request.auth.uid in threadDataFor(threadId).participants;
+    }
+
+    /*
+     * One record per deleted account: what the app could not remove itself.
+     * Written by the owner, read back only by them, and removed by hand once
+     * the image files are gone. See docs/account-deletion.md.
+     */
+    match /deletionRequests/{userId} {
+      function deletionRequestIsWellFormed() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(["uid", "requestedAt", "imageUrls", "threadIds", "dataDeletedAt"])
+          && data.uid == userId
+          && data.requestedAt is timestamp
+          && data.get("imageUrls", []) is list
+          && data.get("imageUrls", []).size() <= 5000
+          && data.get("threadIds", []) is list
+          && data.get("threadIds", []).size() <= 2000;
+      }
+      allow get: if isOwner(userId);
+      allow create, update: if isOwner(userId) && deletionRequestIsWellFormed();
+      allow list, delete: if false;
     }
 
     match /exercises/{exerciseId} {

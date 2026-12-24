@@ -46,6 +46,8 @@ const en = {
       failed: "Sign up failed.",
     },
     errors: {
+      wrongPassword: "That password is not correct.",
+      wrongAccount: "That is a different account. Use the one you signed in to Fytrak with.",
       invalidEmail: "Please enter a valid email address.",
       missingPassword: "Password is required.",
       invalidCredential: "Invalid email or password.",
@@ -114,6 +116,8 @@ const fr: Strings = {
       failed: "Échec de l'inscription.",
     },
     errors: {
+      wrongPassword: "Ce mot de passe est incorrect.",
+      wrongAccount: "Ce n'est pas le même compte. Utilisez celui avec lequel vous vous connectez à Fytrak.",
       invalidEmail: "Saisissez une adresse e-mail valide.",
       missingPassword: "Le mot de passe est obligatoire.",
       invalidCredential: "E-mail ou mot de passe incorrect.",
@@ -180,6 +184,8 @@ const ar: Strings = {
       failed: "فشل إنشاء الحساب.",
     },
     errors: {
+      wrongPassword: "كلمة المرور غير صحيحة.",
+      wrongAccount: "هذا حساب مختلف. استخدم الحساب الذي تسجّل به الدخول إلى Fytrak.",
       invalidEmail: "أدخل بريدًا إلكترونيًا صالحًا.",
       missingPassword: "كلمة المرور مطلوبة.",
       invalidCredential: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",

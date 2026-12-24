@@ -4512,4 +4512,25 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.deepEqual(ids([item("draft", 500, 1, { status: "draft" })]), []);
 }
 
+// ---------------------------------------------------------------------------
+// ACCOUNT DELETION - every collection under a user has a decided fate
+// ---------------------------------------------------------------------------
+{
+  const {
+    OWNED_SUBCOLLECTIONS, MANUAL_SUBCOLLECTIONS, collectUploadedImages, reauthMethodFor,
+  } = require(path.join(src, "features", "account", "accountData.ts"));
+  const rulesText = fs.readFileSync(path.resolve(__dirname, "../../../firestore.rules"), "utf8");
+  const userBlock = rulesText.slice(rulesText.indexOf("match /users/{userId}"), rulesText.indexOf("match /coachRequests/"));
+  const inRules = [...userBlock.matchAll(/^      match \/(\w+)\/\{/gm)].map((match) => match[1]).sort();
+  assert.deepEqual([...OWNED_SUBCOLLECTIONS, ...MANUAL_SUBCOLLECTIONS].sort(), inRules,
+    "a collection under users/ must be listed in accountData.ts, or deleting an account leaves it behind");
+
+  const photo = "https://res.cloudinary.com/demo/image/upload/v1/fytrak/progress/a.jpg";
+  assert.deepEqual(collectUploadedImages([{ a: { b: [photo, photo] } }, { c: "https://images.openfoodfacts.org/x.jpg" }, undefined]), [photo]);
+  assert.equal(reauthMethodFor(["google.com", "password"]), "password");
+  assert.equal(reauthMethodFor(["google.com"]), "google");
+  assert.equal(reauthMethodFor(["facebook.com"]), "facebook");
+  assert.equal(reauthMethodFor([]), null);
+}
+
 console.log("Product logic checks passed.");
