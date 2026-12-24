@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   macroGrid: { flexDirection: 'row', width: '100%', gap: 12, marginTop: 10 },
   macroBox: { flex: 1, backgroundColor: '#000', borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: '#222' },
   macroValue: { fontSize: 18, marginTop: 4 },
-  macroLabel: { marginTop: 2, fontSize: 11 },
+  macroLabel: { marginTop: 2, fontSize: 12 },
   infoBox: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginTop: 30 },
   infoText: { flex: 1, fontSize: 13, lineHeight: 18 },
   footer: { padding: 24, paddingBottom: 40, width: '100%' },

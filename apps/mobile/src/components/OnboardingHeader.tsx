@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +13,7 @@ export function OnboardingHeader({ onBack, progress }: OnboardingHeaderProps) {
   return (
     <View style={styles.header}>
       {onBack && (
-        <Pressable onPress={onBack} style={styles.backButton}>
+        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.back")} onPress={onBack} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </Pressable>
       )}

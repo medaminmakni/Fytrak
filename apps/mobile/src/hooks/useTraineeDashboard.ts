@@ -82,11 +82,21 @@ export function useTraineeDashboard() {
    */
   const [workoutPlanStatus, setWorkoutPlanStatus] = useState<DataStatus>("loading");
   const [programPlanStatus, setProgramPlanStatus] = useState<DataStatus>("loading");
-  const [lastMessage, setLastMessage] = useState<ChatThreadSummary | null>(null);
+  const [lastMessage, setLastMessage] = useState<(ChatThreadSummary & { unreadByTrainee: number }) | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileRetryToken, setProfileRetryToken] = useState(0);
   const dateKey = useClientDateKey(profile?.timezone);
+
+  /*
+   * Must stay ABOVE the subscriptions. A profile that is already cached is
+   * delivered while they are being set up, and turning the spinner on after
+   * that left it on for good.
+   */
+  useEffect(() => {
+    if (!uid) return;
+    setIsLoading(true);
+  }, [uid]);
 
   useEffect(() => {
     if (!uid) {
@@ -204,11 +214,6 @@ export function useTraineeDashboard() {
       unsubThread?.();
     };
   }, [uid, dateKey, profile?.activeAssignmentId, profileRetryToken]);
-
-  useEffect(() => {
-    if (!uid) return;
-    setIsLoading(true);
-  }, [uid]);
 
   const isPremium = profile?.isPremium === true;
 
@@ -465,6 +470,7 @@ export function useTraineeDashboard() {
     unscheduledWorkouts,
     unscheduledMeals,
     checkInTasks,
+    lastMessage,
     isLoading,
     profileError,
     retryProfile,

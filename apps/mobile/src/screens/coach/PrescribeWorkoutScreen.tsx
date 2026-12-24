@@ -98,7 +98,7 @@ export function PrescribeWorkoutScreen() {
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     
                     {/* LIBRARY SHORTCUT */}
-                    <Pressable
+                    <Pressable accessibilityRole="button"
                         style={styles.card}
                         onPress={() => templates.length > 0 ? setLibModalVisible(true) : ToastService.error("Library Empty", "Save a template first.")}
                     >
@@ -119,8 +119,8 @@ export function PrescribeWorkoutScreen() {
                             <Typography variant="h2">Workout Details</Typography>
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>ROUTINE TITLE</Typography>
-                            <TextInput
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>ROUTINE TITLE</Typography>
+                            <TextInput accessibilityLabel="Routine title"
                                 placeholder="e.g. Upper Body Power"
                                 placeholderTextColor={colors.textDim}
                                 style={styles.textInput}
@@ -129,7 +129,7 @@ export function PrescribeWorkoutScreen() {
                             />
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>
                                 {isAdjustment ? "REPLACING THE PLAN FOR" : "SCHEDULE FOR (OPTIONAL)"}
                             </Typography>
                             {/*
@@ -145,7 +145,7 @@ export function PrescribeWorkoutScreen() {
                                 clearable={!isAdjustment}
                                 placeholder="No date · standing plan"
                             />
-                            <Typography variant="label" color={colors.textDim} style={{ fontSize: 11 }}>
+                            <Typography variant="label" color={colors.textDim} style={{ fontSize: 12 }}>
                                 {isAdjustment
                                     ? `Scheduled for ${scheduledDate} — this one day only. Later days are unchanged.`
                                     : scheduledDate.trim()
@@ -153,7 +153,7 @@ export function PrescribeWorkoutScreen() {
                                         : "Unscheduled — shown in your client's plan list, not tied to a day."}
                             </Typography>
                             {isAdjustment && revision?.reason ? (
-                                <Typography variant="label" color={colors.textDim} style={{ fontSize: 11 }}>
+                                <Typography variant="label" color={colors.textDim} style={{ fontSize: 12 }}>
                                     Reason on the record: {revision.reason}
                                 </Typography>
                             ) : null}
@@ -235,7 +235,7 @@ export function PrescribeWorkoutScreen() {
                             />
                         ))}
 
-                        <Pressable style={styles.addBtn} onPress={addExercise}>
+                        <Pressable accessibilityRole="button" style={styles.addBtn} onPress={addExercise}>
                             <Ionicons name="add" size={20} color={colors.primary} />
                             <Typography variant="label" color={colors.primary}>Add exercise</Typography>
                         </Pressable>
@@ -246,7 +246,7 @@ export function PrescribeWorkoutScreen() {
                         revision pair so a template failure cannot invite a
                         duplicate adjustment retry. */}
                     {!isAdjustment ? (
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={[styles.card, saveAsTemplate && { borderColor: colors.primary }]}
                             onPress={() => setSaveAsTemplate(!saveAsTemplate)}
                         >
@@ -262,7 +262,7 @@ export function PrescribeWorkoutScreen() {
 
                     {/* FOOTER */}
                     <View style={styles.footer}>
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={[styles.primaryAction, isSubmitting && { opacity: 0.7 }]}
                             onPress={handleSave}
                             disabled={isSubmitting}
@@ -348,14 +348,14 @@ const styles = StyleSheet.create({
     exerciseItem: { backgroundColor: colors.bg, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.surfaceInset, gap: 16 },
     exTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     exIndexBox: { width: 24, height: 24, borderRadius: 6, backgroundColor: colors.surfaceInset, alignItems: 'center', justifyContent: 'center' },
-    exIndexText: { color: colors.primary, fontSize: 11, fontWeight: '900' },
+    exIndexText: { color: colors.primary, fontSize: 12, fontWeight: '900' },
     exSelector: { flex: 1 },
     exActions: { flexDirection: 'row', gap: 8 },
     exActionIcon: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.surfaceInset },
 
     exParams: { flexDirection: 'row', gap: 10 },
     paramBox: { flex: 1, gap: 4 },
-    paramLabel: { textAlign: 'center', fontSize: 11, fontWeight: '900' },
+    paramLabel: { textAlign: 'center', fontSize: 12, fontWeight: '900' },
     paramInput: { backgroundColor: colors.surface, borderRadius: 10, paddingVertical: 10, textAlign: 'center', color: colors.primary, fontSize: 16, fontWeight: '900', borderWidth: 1, borderColor: colors.surfaceInset },
 
     addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, gap: 8, borderStyle: 'dashed', borderWidth: 1, borderColor: colors.surfaceInset, borderRadius: 16 },

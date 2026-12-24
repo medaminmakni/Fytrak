@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import React from "react";
 import { View, StyleSheet, Pressable, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,11 +15,11 @@ export function MetricStepper({ label, value, onAdjust }: MetricStepperProps) {
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.stepperContainer}>
-        <Pressable style={styles.stepperBtn} onPress={() => onAdjust(-1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label })} style={styles.stepperBtn} onPress={() => onAdjust(-1)}>
           <Ionicons name="remove" size={18} color={colors.primary} />
         </Pressable>
         <Text style={styles.stepperValueText}>{value}</Text>
-        <Pressable style={styles.stepperBtn} onPress={() => onAdjust(1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label })} style={styles.stepperBtn} onPress={() => onAdjust(1)}>
           <Ionicons name="add" size={18} color={colors.primary} />
         </Pressable>
       </View>

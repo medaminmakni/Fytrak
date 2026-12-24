@@ -90,7 +90,7 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
               <Typography variant="h2" style={styles.modalTitle}>{t("mealForm.modalTitle")}</Typography>
               <Typography variant="label" color={colors.textMuted}>{t("mealForm.modalSubtitle")}</Typography>
             </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.close")} onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#fff" />
             </Pressable>
           </View>
@@ -118,7 +118,7 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
               onRemovePhoto={() => setMealImageUri(null)}
             />
 
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={[styles.saveBtn, (!mealName.trim() || !parseDecimal(calories) || isSaving) && styles.saveBtnDisabled]}
               onPress={handleSave}
               disabled={isSaving}

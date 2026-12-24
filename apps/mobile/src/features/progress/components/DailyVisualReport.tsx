@@ -59,7 +59,7 @@ export function DailyVisualReport({
       </View>
       {todayPhoto ? (
         <View style={styles.card}>
-          <Pressable onPress={() => setViewerPhoto(todayPhoto.url)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.openPhoto")} onPress={() => setViewerPhoto(todayPhoto.url)}>
             <Image source={{ uri: todayPhoto.url }} style={styles.todayPhoto} resizeMode="cover" />
           </Pressable>
           <View style={styles.photoMeta}>
@@ -141,7 +141,7 @@ export function DailyVisualReport({
 
       <Modal visible={!!viewerPhoto} transparent={true} animationType="fade" onRequestClose={() => setViewerPhoto(null)}>
         <View style={styles.viewerOverlay}>
-          <Pressable style={styles.viewerClose} onPress={() => setViewerPhoto(null)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.close")} style={styles.viewerClose} onPress={() => setViewerPhoto(null)}>
             <Ionicons name="close" size={32} color="#fff" />
           </Pressable>
           {viewerPhoto && (
@@ -156,7 +156,7 @@ export function DailyVisualReport({
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 4 },
-  sectionTitle: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: "#222" },
   todayPhoto: { width: "100%", height: 260, borderRadius: radius.lg, backgroundColor: colors.surface },
   photoMeta: { marginTop: spacing.md, alignItems: 'center' },

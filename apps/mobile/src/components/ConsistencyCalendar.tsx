@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textMuted,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 1,
   },
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     marginStart: 4,
   },

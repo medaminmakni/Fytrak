@@ -321,7 +321,7 @@ export function WorkoutCheckInView({
         <Text style={styles.offlineText} accessibilityLiveRegion="polite">{t("checkIn.offline")}</Text>
       ) : null}
 
-      <Pressable style={styles.cancelLink} onPress={onBack} disabled={isSubmitting}>
+      <Pressable accessibilityRole="button" style={styles.cancelLink} onPress={onBack} disabled={isSubmitting}>
         <Text style={styles.cancelLinkText}>{t("checkIn.back")}</Text>
       </Pressable>
     </ScrollView>

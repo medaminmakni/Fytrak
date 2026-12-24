@@ -53,7 +53,7 @@ export const MacroRing = ({ current, target, label }: { current: number, target:
         </Svg>
         <View style={{ position: 'absolute', alignItems: 'center' }}>
           <Typography variant="h2" style={{ fontSize: 24, lineHeight: 28 }}>{current}</Typography>
-          <Typography variant="label" style={{ color: '#888', fontSize: 11 }}>
+          <Typography variant="label" style={{ color: '#888', fontSize: 12 }}>
             {hasTarget ? `/ ${target} kcal` : "kcal logged"}
           </Typography>
         </View>

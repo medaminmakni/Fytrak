@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   },
   macroValue: {
     color: "#ffffff",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
   },
 });

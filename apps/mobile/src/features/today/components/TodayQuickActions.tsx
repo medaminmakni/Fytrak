@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { PressableScale } from "../../../components/PressableScale";
 import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
@@ -28,18 +29,18 @@ export function TodayQuickActions({ actions }: Props) {
   return (
     <View style={styles.row}>
       {actions.map((action) => (
-        <Pressable
+        <PressableScale
           key={action.key}
           onPress={action.onPress}
           accessibilityRole="button"
           accessibilityLabel={action.label}
-          style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+          style={styles.action}
         >
           <Ionicons name={action.icon} size={iconSize.lg} color={colors.text} />
           <Typography variant="label" color={colors.textSecondary} numberOfLines={1}>
             {action.label}
           </Typography>
-        </Pressable>
+        </PressableScale>
       ))}
     </View>
   );
@@ -58,5 +59,4 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.xs,
   },
-  actionPressed: { backgroundColor: colors.surfaceInset },
 });

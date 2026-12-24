@@ -3,6 +3,7 @@
 // navigation/RootNavigator.tsx). It's kept in reserve rather than deleted
 // because its async-submit/error-toast pattern is solid and may be reused;
 // if that's no longer true, delete this file along with this comment.
+import i18n from "../../i18n";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
 import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
@@ -94,7 +95,7 @@ export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps
           <View style={styles.card}>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Primary Fitness Goal</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Primary Fitness Goal"
                 placeholder="e.g. Lose fat, Build muscle"
                 placeholderTextColor={colors.textMuted}
                 style={styles.input}
@@ -111,11 +112,11 @@ export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps
             <View style={styles.row}>
               <View style={[styles.inputGroup, { flex: 1 }]}>
                 <Text style={styles.label}>City</Text>
-                <TextInput placeholder="Tunis" placeholderTextColor={colors.textMuted} style={styles.input} value={city} onChangeText={setCity} />
+                <TextInput accessibilityLabel="City" placeholder="Tunis" placeholderTextColor={colors.textMuted} style={styles.input} value={city} onChangeText={setCity} />
               </View>
               <View style={[styles.inputGroup, { flex: 1 }]}>
                 <Text style={styles.label}>Country</Text>
-                <TextInput placeholder="Tunisia" placeholderTextColor={colors.textMuted} style={styles.input} value={country} onChangeText={setCountry} />
+                <TextInput accessibilityLabel="Country" placeholder="Tunisia" placeholderTextColor={colors.textMuted} style={styles.input} value={country} onChangeText={setCountry} />
               </View>
             </View>
 
@@ -133,7 +134,7 @@ export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps
             </View>
           </View>
 
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={[styles.finishBtn, !canSubmit && styles.disabledButton]}
             disabled={!canSubmit || isSubmitting}
             onPress={() => void handleContinue()}
@@ -175,11 +176,11 @@ function MetricStepper({ label, value, onAdjust }: { label: string, value: numbe
     <View style={[styles.inputGroup, { flex: 1 }]}>
       <Text style={[styles.label, { fontSize: 13 }]}>{label}</Text>
       <View style={styles.stepperContainer}>
-        <Pressable style={styles.stepperBtn} onPress={() => onAdjust(-1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label })} style={styles.stepperBtn} onPress={() => onAdjust(-1)}>
           <Ionicons name="remove" size={18} color={colors.primary} />
         </Pressable>
         <Text style={styles.stepperValueText}>{value}</Text>
-        <Pressable style={styles.stepperBtn} onPress={() => onAdjust(1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label })} style={styles.stepperBtn} onPress={() => onAdjust(1)}>
           <Ionicons name="add" size={18} color={colors.primary} />
         </Pressable>
       </View>
@@ -189,7 +190,7 @@ function MetricStepper({ label, value, onAdjust }: { label: string, value: numbe
 
 function DateButton({ date, onPress }: { date: Date, onPress: () => void }) {
   return (
-    <Pressable style={styles.dateSelector} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={styles.dateSelector} onPress={onPress}>
       <Ionicons name="calendar-outline" size={20} color={colors.primary} />
       <Text style={styles.dateText}>
         {date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
@@ -217,7 +218,7 @@ const styles = StyleSheet.create({
   levelRow: { flexDirection: "row", gap: 8 },
   levelPill: { flex: 1, backgroundColor: colors.surfaceInset, borderRadius: 12, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: colors.surfaceInset },
   levelPillActive: { borderColor: colors.primary, backgroundColor: "#22251a" },
-  levelPillText: { color: colors.textDim, fontWeight: "900", fontSize: 11, textAlign: "center" },
+  levelPillText: { color: colors.textDim, fontWeight: "900", fontSize: 12, textAlign: "center" },
   levelPillTextActive: { color: colors.primary },
   finishBtn: { backgroundColor: colors.primary, borderRadius: 18, height: 62, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 12, shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
   finishBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 16, letterSpacing: 1 },

@@ -53,13 +53,13 @@ export function DailyTrainingReport({ workouts }: DailyTrainingReportProps) {
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 4 },
-  sectionTitle: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: "#222" },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: spacing.xl },
   checkBadge: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   exerciseList: { gap: spacing.sm },
   exItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: "#222" },
   exName: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  exSets: { color: "#888", fontSize: 11, fontWeight: "800" },
+  exSets: { color: "#888", fontSize: 12, fontWeight: "800" },
   emptyCard: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing["4xl"], alignItems: 'center', borderWidth: 1, borderColor: "#222", borderStyle: "dashed" },
 });

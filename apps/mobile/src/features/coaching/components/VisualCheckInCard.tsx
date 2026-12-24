@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 4 },
   iconBox: { width: 26, height: 26, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
+  title: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
   card: { backgroundColor: colors.surfaceMuted, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   note: { lineHeight: 16 },

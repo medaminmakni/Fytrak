@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { iconSize, radius, spacing, touchTarget, typography } from '../theme/tokens';
 import { Typography } from './Typography';
+import { moveMs, readReduceMotion } from '../utils/reduceMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const ToastEvent = 'SHOW_TOAST';
@@ -134,7 +135,7 @@ export function Toast() {
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: OFFSCREEN_Y,
-          duration: EXIT_DURATION,
+          duration: moveMs(EXIT_DURATION),
           useNativeDriver: true,
         }),
         Animated.timing(opacity, {
@@ -186,12 +187,14 @@ export function Toast() {
     backdropOpacity.setValue(0);
 
     const entrance = Animated.parallel([
-      Animated.spring(translateY, {
-        toValue: insets.top + spacing.md,
-        useNativeDriver: true,
-        bounciness: 6,
-        speed: 14,
-      }),
+      readReduceMotion()
+        ? Animated.timing(translateY, { toValue: insets.top + spacing.md, duration: 0, useNativeDriver: true })
+        : Animated.spring(translateY, {
+          toValue: insets.top + spacing.md,
+          useNativeDriver: true,
+          bounciness: 6,
+          speed: 14,
+        }),
       Animated.timing(opacity, {
         toValue: 1,
         duration: FADE_DURATION,
@@ -207,7 +210,7 @@ export function Toast() {
 
     const timer = isConfirm
       ? null
-      : setTimeout(() => dismiss(), active.duration ?? 3000);
+      : setTimeout(() => dismiss(), active.duration ?? (active.type === 'error' ? 6000 : 3000));
 
     return () => {
       entrance.stop();
@@ -256,6 +259,8 @@ export function Toast() {
         accessibilityLiveRegion="polite"
       >
         <Pressable
+          // A question is read piece by piece, so its buttons can be reached.
+          accessible={!isConfirm}
           onPress={isConfirm ? undefined : () => dismiss()}
           accessibilityRole={isConfirm ? undefined : 'button'}
           accessibilityLabel={isConfirm ? undefined : i18n.t("ui.tapToDismiss", { title: config.title })}

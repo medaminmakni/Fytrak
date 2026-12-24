@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
+import { readReduceMotion } from "../../../utils/reduceMotion";
 import { OnboardingHeader } from '../../../components/OnboardingHeader';
 import { Typography } from '../../../components/Typography';
 import { PrimaryButton } from '../../../components/Button';
@@ -29,6 +30,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
 
   const handleSelect = (gender: 'male' | 'female') => {
     setSelected(gender);
+    if (readReduceMotion()) return;
     const anim = gender === 'male' ? scaleMale : scaleFemale;
     Animated.sequence([
       Animated.timing(anim, { toValue: 1.05, duration: 150, useNativeDriver: true }),
@@ -45,7 +47,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
 
         <View style={styles.selectionContainer}>
           <Animated.View style={[styles.genderOption, { transform: [{ scale: scaleMale }] }]}>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: selected === "male" }}
               style={styles.pressableArea}
               onPress={() => handleSelect('male')}
             >
@@ -69,7 +71,7 @@ export function GenderStep({ onNext, onBack, initialGender = null }: GenderStepP
           </Animated.View>
 
           <Animated.View style={[styles.genderOption, { transform: [{ scale: scaleFemale }] }]}>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: selected === "female" }}
               style={styles.pressableArea}
               onPress={() => handleSelect('female')}
             >

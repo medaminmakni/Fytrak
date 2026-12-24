@@ -11,6 +11,8 @@ export interface UserProfile {
   name?: string;
   profileImageUrl?: string;
   bio?: string;
+  /** Training days a week the person chose. Null until they choose. */
+  weeklyGoal?: number | null;
   gender?: "male" | "female" | null;
   goal?: string;
   level?: ProfileLevel;

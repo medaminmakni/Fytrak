@@ -94,7 +94,7 @@ export function ProgressScreen() {
 
 function TabButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <Pressable 
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} 
       onPress={onPress} 
       style={[styles.tabBtn, active && styles.tabBtnActive]}
     >

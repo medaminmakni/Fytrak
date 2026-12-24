@@ -130,7 +130,7 @@ export function WorkoutExerciseCard({
         </View>
         <View style={styles.typeSelectorRow}>
           {types.map((setType) => (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedType === setType }}
               key={setType}
               style={[styles.typePill, selectedType === setType && styles.typePillActive]}
               onPress={() => onUpdateType(setType)}
@@ -159,7 +159,7 @@ export function WorkoutExerciseCard({
       ) : null}
 
       {!prescribing && previousSets && previousSets.length > 0 && previousSummary ? (
-        <Pressable style={styles.previousValuesCard} onPress={() => onApplyPrevious?.(previousSets)}>
+        <Pressable accessibilityRole="button" style={styles.previousValuesCard} onPress={() => onApplyPrevious?.(previousSets)}>
           <View style={styles.previousValuesIcon}>
             <Ionicons name="time-outline" size={16} color={colors.primary} />
           </View>
@@ -213,7 +213,7 @@ export function WorkoutExerciseCard({
         />
       ))}
 
-      <Pressable style={styles.addSetBtn} onPress={onDuplicateSet}>
+      <Pressable accessibilityRole="button" style={styles.addSetBtn} onPress={onDuplicateSet}>
         <Ionicons name="copy-outline" size={18} color={colors.primary} />
         <Text style={styles.addSetText}>{prescribing ? t("exerciseCard.addSetPrescribe") : t("exerciseCard.duplicateSet")}</Text>
       </Pressable>
@@ -253,21 +253,21 @@ const styles = StyleSheet.create({
   typeSelectorRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   typePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.surfaceInset, borderWidth: 1, borderColor: colors.surfaceInset },
   typePillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  typePillText: { color: colors.textMuted, fontSize: 11, fontWeight: "800" },
+  typePillText: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
   typePillTextActive: { color: "#000" },
   tableHeader: { flexDirection: "row", marginBottom: 12, paddingHorizontal: 12, alignItems: "center" },
-  columnLabel: { flex: 1, color: colors.textMuted, fontSize: 11, fontWeight: "900", textAlign: "center", letterSpacing: 0.5 },
+  columnLabel: { flex: 1, color: colors.textMuted, fontSize: 12, fontWeight: "900", textAlign: "center", letterSpacing: 0.5 },
   columnLabelStart: { textAlign: I18nManager.isRTL ? "right" : "left" },
   addSetBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 8, paddingVertical: 12, backgroundColor: colors.surfaceInset, borderRadius: 16, borderStyle: "dashed", borderWidth: 1, borderColor: "#333" },
   addSetText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
   coachNote: { backgroundColor: colors.surfaceInset, borderRadius: 16, padding: 12, marginBottom: 16, gap: 4 },
-  coachNoteLabel: { color: colors.primary, fontSize: 11, fontWeight: "900" },
+  coachNoteLabel: { color: colors.primary, fontSize: 12, fontWeight: "900" },
   coachNoteText: { ...typography.body, color: colors.text },
   coachNoteRest: { color: colors.textMuted, fontSize: 13, fontWeight: "600" },
   previousValuesCard: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceInset, borderRadius: 16, padding: 12, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: colors.surfaceInset, borderLeftWidth: 3, borderLeftColor: colors.primary },
   previousValuesIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + "20", alignItems: "center", justifyContent: "center" },
-  previousValuesLabel: { color: colors.primary, fontSize: 11, fontWeight: "900", letterSpacing: 0.5, marginBottom: 2 },
+  previousValuesLabel: { color: colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 0.5, marginBottom: 2 },
   previousValuesText: { color: "#aaa", fontSize: 13, fontWeight: "600" },
   previousValuesAction: { backgroundColor: colors.surfaceInset, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
-  previousValuesActionText: { color: "#fff", fontSize: 11, fontWeight: "800" },
+  previousValuesActionText: { color: "#fff", fontSize: 12, fontWeight: "800" },
 });

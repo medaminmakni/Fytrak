@@ -209,7 +209,7 @@ export function PrescribeMealScreen() {
                     
                     {/* SEARCH & LIBRARY ROW */}
                     <View style={styles.topActionRow}>
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={styles.actionCard}
                             onPress={() => templates.length > 0 ? setLibModalVisible(true) : ToastService.error("Library Empty", "Save a meal plan first.")}
                         >
@@ -226,7 +226,7 @@ export function PrescribeMealScreen() {
                         </View>
                         <View style={styles.searchBarWrapper}>
                             <Ionicons name="search" size={18} color={colors.iconFaint} style={styles.searchIcon} />
-                            <TextInput
+                            <TextInput accessibilityLabel="Search nutrition data..."
                                 style={styles.searchInput}
                                 placeholder="Search nutrition data..."
                                 placeholderTextColor={colors.textDim}
@@ -238,13 +238,13 @@ export function PrescribeMealScreen() {
                         {results.length > 0 && query.length >= 2 && (
                             <View style={styles.resultsList}>
                                 {results.slice(0, 5).map(food => (
-                                    <Pressable key={food.id} style={styles.resultItem} onPress={() => selectFood(food)}>
+                                    <Pressable accessibilityRole="button" key={food.id} style={styles.resultItem} onPress={() => selectFood(food)}>
                                         <View style={styles.resultIconBg}>
                                             <Ionicons name="fast-food" size={14} color={food.isVerified ? colors.primary : colors.iconFaint} />
                                         </View>
                                         <View style={{ flex: 1 }}>
                                             <Typography variant="h2" style={{ fontSize: 13 }} numberOfLines={1}>{food.name}</Typography>
-                                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>{food.calories} kcal • {food.protein}g P • {food.per === "100g" ? "100 g" : food.servingSize ?? "1 serving"}</Typography>
+                                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>{food.calories} kcal • {food.protein}g P • {food.per === "100g" ? "100 g" : food.servingSize ?? "1 serving"}</Typography>
                                         </View>
                                         <Ionicons name="add-circle" size={18} color={colors.primary} />
                                     </Pressable>
@@ -260,8 +260,8 @@ export function PrescribeMealScreen() {
                             <Typography variant="h2">Plan Core</Typography>
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>PLAN TITLE</Typography>
-                            <TextInput
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>PLAN TITLE</Typography>
+                            <TextInput accessibilityLabel="Plan title"
                                 placeholder="e.g. Aggressive Lean Bulk"
                                 placeholderTextColor={colors.textDim}
                                 style={styles.textInput}
@@ -270,7 +270,7 @@ export function PrescribeMealScreen() {
                             />
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>
                                 {isAdjustment ? "REPLACING THE PLAN FOR" : "SCHEDULE FOR (OPTIONAL)"}
                             </Typography>
                             <DateField
@@ -280,7 +280,7 @@ export function PrescribeMealScreen() {
                                 clearable={!isAdjustment}
                                 placeholder="No date · standing plan"
                             />
-                            <Typography variant="label" color={colors.textDim} style={{ fontSize: 11 }}>
+                            <Typography variant="label" color={colors.textDim} style={{ fontSize: 12 }}>
                                 {isAdjustment
                                     ? `Scheduled for ${scheduledDate} — this one day only. Later days are unchanged.`
                                     : scheduledDate.trim()
@@ -289,8 +289,8 @@ export function PrescribeMealScreen() {
                             </Typography>
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>GUIDELINES & PROTOCOL</Typography>
-                            <TextInput
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>GUIDELINES & PROTOCOL</Typography>
+                            <TextInput accessibilityLabel="Guidelines and protocol"
                                 style={[styles.textInput, { height: 100, textAlignVertical: 'top' }]}
                                 placeholder="Specify meal timing, portions, and supplementation..."
                                 placeholderTextColor={colors.textDim}
@@ -325,7 +325,7 @@ export function PrescribeMealScreen() {
                         adjustment. It is a third, non-atomic write and must not
                         turn a successful adjustment into a retryable error. */}
                     {!isAdjustment ? (
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={[styles.card, saveAsTemplate && { borderColor: colors.primary }]}
                             onPress={() => setSaveAsTemplate(!saveAsTemplate)}
                         >
@@ -340,7 +340,7 @@ export function PrescribeMealScreen() {
                     ) : null}
 
                     <View style={styles.footer}>
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={[styles.primaryAction, { backgroundColor: colors.primary }, isSubmitting && { opacity: 0.7 }]}
                             onPress={handleSave}
                             disabled={isSubmitting}
@@ -365,17 +365,17 @@ export function PrescribeMealScreen() {
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Typography variant="h2">Meal Library</Typography>
-                            <Pressable onPress={() => setLibModalVisible(false)} style={styles.closeBtn}>
+                            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.close")} onPress={() => setLibModalVisible(false)} hitSlop={8} style={styles.closeBtn}>
                                 <Ionicons name="close" size={24} color="#fff" />
                             </Pressable>
                         </View>
                         <View style={styles.modalSearch}>
                             <Ionicons name="search" size={18} color={colors.iconFaint} />
-                            <TextInput style={styles.modalSearchInput} placeholder="Search plans..." placeholderTextColor={colors.textMuted} value={libSearchQuery} onChangeText={setLibSearchQuery} />
+                            <TextInput accessibilityLabel="Search plans..." style={styles.modalSearchInput} placeholder="Search plans..." placeholderTextColor={colors.textMuted} value={libSearchQuery} onChangeText={setLibSearchQuery} />
                         </View>
                         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                             {filteredTemplates.map(t => (
-                                <Pressable key={t.id} style={styles.modalItem} onPress={() => applyTemplate(t)}>
+                                <Pressable accessibilityRole="button" key={t.id} style={styles.modalItem} onPress={() => applyTemplate(t)}>
                                     <View style={{ flex: 1 }}>
                                         <Typography variant="h2">{t.title}</Typography>
                                         <Typography variant="label" color={colors.textMuted}>{t.data.macros?.calories || 0} kcal | {t.data.macros?.protein || 0}g P</Typography>
@@ -394,8 +394,8 @@ export function PrescribeMealScreen() {
 function MacroField({ label, value, onChange, color }: any) {
     return (
         <View style={styles.macroBox}>
-            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11, textAlign: 'center' }}>{label}</Typography>
-            <TextInput
+            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12, textAlign: 'center' }}>{label}</Typography>
+            <TextInput accessibilityLabel={label}
                 keyboardType="numeric"
                 style={[styles.macroInput, { color }]}
                 value={value}

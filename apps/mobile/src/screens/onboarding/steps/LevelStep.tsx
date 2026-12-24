@@ -35,7 +35,7 @@ export function LevelStep({ onNext, onBack, initialLevel = null }: LevelStepProp
 
         <View style={styles.list}>
           {levels.map((l) => (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: selected === l.id }}
               key={l.id}
               style={[styles.card, selected === l.id && styles.cardActive]}
               onPress={() => setSelected(l.id)}

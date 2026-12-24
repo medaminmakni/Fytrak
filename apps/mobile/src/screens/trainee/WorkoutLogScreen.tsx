@@ -33,6 +33,8 @@ import {
   getLatestExercisePerformance,
   getCompletedWorkoutExercises,
 } from "../../features/workouts/workoutPerformance";
+import { WorkoutCelebration, type FinishedWorkout } from "../../features/motivation/components/WorkoutCelebration";
+import { buildWeekProgress } from "../../features/motivation/weekProgress";
 import { trackEvent } from "../../services/analytics";
 import { toLocalDateKey } from "../../utils/dateKeys";
 import { radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -197,6 +199,7 @@ export function WorkoutLogScreen() {
    */
   const [checkInDraft, setCheckInDraft] = useState<CheckInDraft>(emptyCheckInDraft);
   const [isSubmittingWorkout, setIsSubmittingWorkout] = useState(false);
+  const [finishedWorkout, setFinishedWorkout] = useState<(FinishedWorkout & { dateKey: string }) | null>(null);
   // Tracks the id returned by saveWorkoutLog once it succeeds, so that if a
   // later step (completePrescribedWorkout / clearActiveWorkoutDraft) throws
   // and the user retries, we don't create a second duplicate workout doc.
@@ -366,18 +369,16 @@ export function WorkoutLogScreen() {
       });
       setIsCheckingIn(false);
       resetWorkout(); // Also bypasses the beforeRemove discard alert
-      ToastService.success(
-        personalRecords.length > 0 ? t("workout.toast.newPr") : t("workout.toast.complete"),
-        personalRecords.length > 0
-          ? t("workout.toast.prMessage", {
-              exercise: personalRecords[0].exerciseName,
-              kg: personalRecords[0].estimatedOneRepMax,
-            })
-          : t("workout.toast.completeMessage")
-      );
+      setFinishedWorkout({
+        name: workoutName.trim() || t("workout.defaultName"),
+        minutes: duration,
+        sets: completedExercises.reduce((sum, exercise) => sum + exercise.sets.length, 0),
+        volume: totalVolume,
+        records: personalRecords,
+        dateKey,
+      });
       savedWorkoutIdRef.current = null;
       setIsSubmittingWorkout(false);
-      navigation.navigate("Home");
 
       // The steps above resolved once the server had them, but writes they
       // queued behind (summaries) may not have synced yet, and this SDK has no
@@ -423,6 +424,33 @@ export function WorkoutLogScreen() {
     );
   }
 
+  if (finishedWorkout) {
+    const coachId = profile?.assignmentStatus === "assigned" ? profile.selectedCoachId : null;
+    return (
+      <WorkoutCelebration
+        workout={finishedWorkout}
+        firstName={profile?.name?.split(" ")[0] || null}
+        // The new log may not have come back from the server yet. Today is
+        // added by day, so counting it twice is impossible.
+        week={buildWeekProgress(
+          [...workouts, { date: finishedWorkout.dateKey }],
+          finishedWorkout.dateKey,
+          profile?.weeklyGoal ?? null,
+        )}
+        coach={coachId && profile?.activeAssignmentId ? {
+          name: profile.selectedCoachName || t("tabs.Chat"),
+          assignmentId: profile.activeAssignmentId,
+          traineeId: profile.uid,
+          coachId,
+        } : null}
+        onClose={() => {
+          setFinishedWorkout(null);
+          navigation.navigate("Home");
+        }}
+      />
+    );
+  }
+
   if (isCheckingIn) {
     return (
       <ScreenShell title={t("workout.checkInTitle")} subtitle={t("workout.feedback")} contentStyle={styles.shellContent}>
@@ -456,7 +484,7 @@ export function WorkoutLogScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {(profile?.isPremium || profile?.assignmentStatus === "assigned") && visiblePrescription && workoutName !== visiblePrescription.title && (
-            <Pressable style={styles.prescribedBanner} onPress={() => initFromPrescribed(visiblePrescription)}>
+            <Pressable accessibilityRole="button" style={styles.prescribedBanner} onPress={() => initFromPrescribed(visiblePrescription)}>
               <Ionicons name="flash" size={18} color="#000" />
               <Text style={styles.bannerText}>
                 {todayPrescription.sourceType === "daily" ? t("workout.loadTodaysPlan") : t("workout.loadUnscheduledPlan")}: {visiblePrescription.title}
@@ -468,7 +496,7 @@ export function WorkoutLogScreen() {
             <View style={styles.sessionFocusHeader}>
               <View style={{ flex: 1 }}>
                 <Typography variant="label" color={colors.primary}>{t("workout.activeSession")}</Typography>
-                <TextInput
+                <TextInput accessibilityLabel={t("workout.defaultName")}
                   style={styles.workoutNameInput}
                   value={workoutName}
                   onChangeText={setWorkoutName}
@@ -515,7 +543,7 @@ export function WorkoutLogScreen() {
               </View>
             </View>
             {totalSetsCompleted > 0 ? (
-              <Pressable style={styles.undoLastSetBtn} onPress={undoLastCompletedSet}>
+              <Pressable accessibilityRole="button" style={styles.undoLastSetBtn} onPress={undoLastCompletedSet}>
                 <Ionicons name="arrow-undo" size={16} color={colors.textMuted} />
                 <Text style={styles.undoLastSetText}>{t("workout.undoLastSet")}</Text>
               </Pressable>
@@ -568,7 +596,7 @@ export function WorkoutLogScreen() {
             })
           )}
 
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.addExBtn}
             onPress={() => {
               setActiveExerciseIndex(null);
@@ -589,7 +617,7 @@ export function WorkoutLogScreen() {
             entering numbers. Ending the list is also where it belongs: you
             reach it after the last exercise, not before the first.
           */}
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.dockFinishBtn}
             onPress={() => {
               if (totalSetsCompleted === 0) {
@@ -689,16 +717,16 @@ const styles = StyleSheet.create({
   typeSelectorRow: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   typePill: { minHeight: 32, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.borderSubtle },
   typePillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  typePillText: { color: colors.textMuted, ...typography.label, fontSize: 11 },
+  typePillText: { color: colors.textMuted, ...typography.label, fontSize: 12 },
   typePillTextActive: { color: colors.primaryText },
   previousValuesCard: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: colors.borderSubtle, marginBottom: spacing.md },
   previousValuesIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: colors.primaryMuted, alignItems: "center", justifyContent: "center" },
-  previousValuesLabel: { color: colors.textFaint, ...typography.label, fontSize: 11 },
+  previousValuesLabel: { color: colors.textFaint, ...typography.label, fontSize: 12 },
   previousValuesText: { color: colors.text, ...typography.bodySmall, fontWeight: "700" },
   previousValuesAction: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  previousValuesActionText: { color: colors.primaryText, ...typography.label, fontSize: 11 },
+  previousValuesActionText: { color: colors.primaryText, ...typography.label, fontSize: 12 },
   tableHeader: { flexDirection: "row", marginBottom: spacing.sm, paddingHorizontal: spacing.sm },
-  columnLabel: { flex: 1, color: colors.textFaint, ...typography.label, fontSize: 11, textAlign: "center" },
+  columnLabel: { flex: 1, color: colors.textFaint, ...typography.label, fontSize: 12, textAlign: "center" },
   columnLabelStart: { textAlign: I18nManager.isRTL ? "right" : "left" },
   setRow: { minHeight: 48, flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceMuted, borderRadius: radius.md, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, marginBottom: spacing.sm },
   setRowCompleted: { backgroundColor: colors.primaryMuted, borderWidth: 1, borderColor: "rgba(255,204,0,0.28)" },

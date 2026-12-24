@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Text, Pressable, Animated, Easing, TextInput } from 'react-native';
+import React, { useState } from 'react';
+import { View, StyleSheet, Text, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { ToastService } from './Toast';
@@ -26,20 +26,6 @@ export function WaterTracker({ onLog }: Props) {
   const target = 2500;
   const progress = Math.min(ml / target, 1);
   
-  // Wave Animation
-  const waveAnim = new Animated.Value(0);
-  
-  useEffect(() => {
-    Animated.loop(
-      Animated.timing(waveAnim, {
-        toValue: 1,
-        duration: 2000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    ).start();
-  }, []);
-
   const handleAdd = async (amount: number) => {
     if (!uid) return;
     await saveWaterIntake(uid, amount, profile?.timezone);
@@ -81,16 +67,16 @@ export function WaterTracker({ onLog }: Props) {
 
          <View style={styles.actions}>
             <View style={styles.quickButtons}>
-               <Pressable style={styles.quickBtn} onPress={() => handleAdd(250)}>
+               <Pressable accessibilityRole="button" style={styles.quickBtn} onPress={() => handleAdd(250)}>
                   <Text style={styles.quickBtnText}>+250ml</Text>
                </Pressable>
-               <Pressable style={styles.quickBtn} onPress={() => handleAdd(500)}>
+               <Pressable accessibilityRole="button" style={styles.quickBtn} onPress={() => handleAdd(500)}>
                   <Text style={styles.quickBtnText}>+500ml</Text>
                </Pressable>
             </View>
 
             <View style={styles.customInputRow}>
-               <TextInput 
+               <TextInput accessibilityLabel={t("water.customPlaceholder")} 
                   style={styles.customInput}
                   placeholder={t("water.customPlaceholder")}
                   placeholderTextColor={colors.textDim}
@@ -98,12 +84,12 @@ export function WaterTracker({ onLog }: Props) {
                   value={customAmount}
                   onChangeText={setCustomAmount}
                />
-               <Pressable style={styles.addBtn} onPress={handleCustomAdd}>
+               <Pressable accessibilityRole="button" accessibilityLabel={t("water.customPlaceholder")} style={styles.addBtn} onPress={handleCustomAdd}>
                   <Ionicons name="add" size={20} color="#000" />
                </Pressable>
             </View>
 
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.resetBtn}
               onPress={() => {
                 if (!uid || ml === 0) return;
@@ -117,7 +103,7 @@ export function WaterTracker({ onLog }: Props) {
                 });
               }}
             >
-               <Typography variant="label" color={colors.danger} style={{ fontSize: 11, fontWeight: "900" }}>{t("water.reset")}</Typography>
+               <Typography variant="label" color={colors.danger} style={{ fontSize: 12, fontWeight: "900" }}>{t("water.reset")}</Typography>
             </Pressable>
          </View>
       </View>

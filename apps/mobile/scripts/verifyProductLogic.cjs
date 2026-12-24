@@ -4533,4 +4533,133 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(reauthMethodFor([]), null);
 }
 
+// ---------------------------------------------------------------------------
+// YOUR WEEK - only true statements, and rest never breaks anything
+// ---------------------------------------------------------------------------
+{
+  const { buildWeekProgress, mondayOf, pickTodayLine, readWeeklyGoal } =
+    require(path.join(src, "features", "motivation", "weekProgress.ts"));
+  // 2026-12-24 is a Thursday.
+  const today = "2026-12-24";
+  const week = (keys, goal = null) => buildWeekProgress(keys.map((date) => ({ date })), today, goal);
+
+  assert.equal(mondayOf(today), "2026-12-21");
+  assert.equal(mondayOf("2026-12-21"), "2026-12-21");
+  assert.equal(mondayOf("2026-12-27"), "2026-12-21", "Sunday closes the week");
+
+  const busy = week(["2026-12-21", "2026-12-21", "2026-12-23", "2026-12-20"], 3);
+  assert.equal(busy.trainedDays, 2, "two sessions in one day are one day; last Sunday is last week");
+  assert.equal(busy.goalReached, false);
+  assert.equal(busy.weeksInARow, 2);
+  assert.deepEqual(pickTodayLine(busy), { key: "oneToGo" });
+  assert.equal(week(["2026-12-14", "2026-12-07"]).weeksInARow, 2, "not having trained yet this week breaks nothing");
+  assert.equal(week(["2026-12-21", "2026-12-07"]).weeksInARow, 1, "a week without training does");
+  assert.equal(week(["2026-12-26"]).trainedDays, 0, "a date in the future is not training");
+  assert.equal(week(["2026-12-21"]).goalReached, false, "no goal chosen, none reached");
+
+  assert.deepEqual(pickTodayLine(week([])), { key: "first" });
+  assert.deepEqual(pickTodayLine(week([today], 1)), { key: "goalReached" });
+  assert.deepEqual(pickTodayLine(week([today], 3)), { key: "trainedToday" });
+  assert.deepEqual(pickTodayLine(week(["2026-12-10"], 1)), { key: "comeback" }, "a return is welcomed before a goal is mentioned");
+  assert.deepEqual(pickTodayLine(week(["2026-12-21", "2026-12-14"], 4)), { key: "weeks", count: 2 });
+  assert.equal(pickTodayLine(week(["2026-12-21"], 4)), null, "nothing true to say, nothing said");
+
+  for (const bad of [undefined, null, 0, 8, 2.5, "3"]) assert.equal(readWeeklyGoal(bad), null);
+  assert.equal(readWeeklyGoal(4), 4);
+}
+
+// ---------------------------------------------------------------------------
+// COACH CARD - a one-tap reply never marks an unseen message as read
+// ---------------------------------------------------------------------------
+{
+  const { readCoachNote, READABLE_ON_CARD } =
+    require(path.join(src, "features", "motivation", "coachNote.ts"));
+  const thread = (over = {}) => ({
+    lastMessageText: "Rest today", lastMessageType: "text", lastSenderId: "coach", unreadByTrainee: 1, ...over,
+  });
+  assert.deepEqual(readCoachNote(thread(), "me"), { kind: "fromCoach", text: "Rest today", unread: 1, canReplyHere: true });
+  assert.equal(readCoachNote(thread({ unreadByTrainee: 2 }), "me").canReplyHere, false, "an earlier message is not on the card");
+  assert.equal(readCoachNote(thread({ unreadByTrainee: 0 }), "me").canReplyHere, false, "already read, nothing to answer");
+  assert.equal(readCoachNote(thread({ lastMessageText: "x".repeat(READABLE_ON_CARD + 1) }), "me").canReplyHere, false);
+  const photo = readCoachNote(thread({ lastMessageType: "image", lastMessageText: "Image" }), "me");
+  assert.equal(photo.text, null, "a photo is named in the reader's language");
+  assert.equal(photo.canReplyHere, false, "a photo has to be opened to be seen");
+  assert.deepEqual(readCoachNote(thread({ lastSenderId: "me" }), "me"), { kind: "fromMe", text: "Rest today" });
+  assert.deepEqual(readCoachNote(thread({ lastSenderId: null, lastMessageText: "" }), "me"), { kind: "empty" });
+  assert.deepEqual(readCoachNote(null, "me"), { kind: "unknown" }, "a failed read is not an empty conversation");
+  assert.deepEqual(readCoachNote(thread(), null), { kind: "unknown" });
+}
+
+// ---------------------------------------------------------------------------
+// WEEKLY REVIEW - facts of one week, and never half a day presented as a day
+// ---------------------------------------------------------------------------
+{
+  const { addSentence, buildWeeklyReview, defaultReviewWeek, stepReviewWeek, REVIEW_REPLY_MAX } =
+    require(path.join(src, "features", "weekly", "weeklyReview.ts"));
+  // 2026-12-24 is a Thursday, 2026-12-27 a Sunday.
+  assert.equal(defaultReviewWeek("2026-12-24"), "2026-12-14", "midweek opens the finished week");
+  assert.equal(defaultReviewWeek("2026-12-27"), "2026-12-21", "on Sunday the week is ready to read");
+  assert.equal(defaultReviewWeek("2026-12-28"), "2026-12-21", "and stays the one to read on Monday");
+  assert.equal(stepReviewWeek("2026-12-14", 1, "2026-12-24"), "2026-12-21");
+  assert.equal(stepReviewWeek("2026-12-21", 1, "2026-12-24"), null, "never into the future");
+  assert.equal(stepReviewWeek("2026-09-28", -1, "2026-12-24"), null, "twelve weeks back at most");
+
+  const build = (over = {}) => buildWeeklyReview({
+    monday: "2026-12-14", todayKey: "2026-12-24", workouts: [], meals: [], metrics: [], plannedDateKeys: new Set(), ...over,
+  });
+  const quiet = build();
+  assert.equal(quiet.food, null, "no meals is not zero calories");
+  assert.equal(quiet.sleep, null);
+  assert.deepEqual(quiet.pains, []);
+
+  const week = build({
+    workouts: [
+      { date: "2026-12-18", duration: 50, totalVolume: 3000.4, checkIn: { sleepHours: 6, energy: 2, painFlagged: true, painNote: " Left knee " } },
+      { date: "2026-12-14", duration: 40, totalVolume: 2000, checkIn: { sleepHours: 7.5, painFlagged: false } },
+      { date: "2026-12-14", duration: 20 },
+      { date: "2026-12-13", duration: 99, checkIn: { painFlagged: true } },
+      { date: "2026-12-21", duration: 99 },
+    ],
+    meals: [
+      { date: "2026-12-14", calories: 1000, protein: 50 }, { date: "2026-12-14", calories: 1000, protein: 60 },
+      { date: "2026-12-16", calories: 1500, protein: 90 }, { date: "2026-12-21", calories: 9000, protein: 900 },
+    ],
+    metrics: [
+      { date: "2026-12-20", weight: 70 }, { date: "2026-12-15", weight: 70.4 },
+      { date: "2026-12-11", weight: 71 }, { date: "2026-12-08", weight: 71 },
+    ],
+    plannedDateKeys: new Set(["2026-12-14", "2026-12-16", "2026-12-18", "2026-12-21"]),
+  });
+  assert.equal(week.sessions, 3, "two sessions in one day are two sessions");
+  assert.equal(week.days.filter((day) => day.trained).length, 2);
+  assert.equal(week.plannedSessions, 3, "next Monday is another week");
+  assert.equal(week.minutes, 110);
+  assert.equal(week.volumeKg, 5000);
+  assert.deepEqual(week.food, { daysLogged: 2, calories: 1750, protein: 100 }, "averaged over days logged, not seven");
+  assert.equal(week.weight.changeKg, -0.8);
+  assert.deepEqual(week.sleep, { hours: 6.8, answers: 2 });
+  assert.deepEqual(week.energy, { rating: 2, answers: 1 }, "an unanswered question is not in the average");
+  assert.deepEqual(week.pains, [{ dateKey: "2026-12-18", note: "Left knee" }]);
+
+  const running = build({
+    monday: "2026-12-21",
+    meals: [{ date: "2026-12-23", calories: 2000, protein: 100 }, { date: "2026-12-24", calories: 300, protein: 10 }],
+  });
+  assert.deepEqual(running.food, { daysLogged: 1, calories: 2000, protein: 100 }, "today is not over");
+  assert.equal(running.todayFoodLeftOut, true);
+  assert.equal(week.todayFoodLeftOut, false);
+
+  assert.equal(addSentence("", "Rest more."), "Rest more.");
+  assert.equal(addSentence("Well done. ", "Rest more."), "Well done. Rest more.");
+  assert.equal(addSentence("Rest more.", "Rest more."), "Rest more.", "tapping twice says it once");
+  assert.equal(addSentence("x".repeat(REVIEW_REPLY_MAX), "Rest more.").length, REVIEW_REPLY_MAX);
+}
+
+{
+  const { signedChange } = require(path.join(src, "features", "coaching", "weightTrend.ts"));
+  assert.equal(signedChange(0.5), "\u2066+0.5\u2069");
+  assert.equal(signedChange(-0.7, "-0,7"), "\u2066-0,7\u2069");
+  assert.equal(signedChange(0), "\u20660\u2069");
+}
+
 console.log("Product logic checks passed.");

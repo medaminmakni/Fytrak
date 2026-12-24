@@ -61,7 +61,7 @@ export function ProfileHero({
 
       <View style={styles.identityBlock}>
         {isEditingName ? (
-          <TextInput
+          <TextInput accessibilityLabel={t("profile.namePlaceholder")}
             value={name}
             onChangeText={onNameChange}
             onSubmitEditing={onSaveName}
@@ -72,7 +72,7 @@ export function ProfileHero({
             placeholderTextColor={colors.textDim}
           />
         ) : (
-          <Pressable onPress={onEditName} style={styles.nameRow}>
+          <Pressable accessibilityRole="button" onPress={onEditName} style={styles.nameRow}>
             <Text numberOfLines={1} style={styles.nameText}>{profile?.name || t("profile.athleteFallback")}</Text>
             <View style={styles.editBubble}>
               <Ionicons name="create-outline" size={14} color={colors.primary} />
@@ -91,7 +91,7 @@ export function ProfileHero({
         </View>
 
         <View style={styles.ctaRow}>
-          <Pressable style={[styles.ctaButton, styles.ctaButtonMuted]} onPress={onEditName}>
+          <Pressable accessibilityRole="button" style={[styles.ctaButton, styles.ctaButtonMuted]} onPress={onEditName}>
             <Text style={styles.ctaText}>{t("profile.editName")}</Text>
           </Pressable>
         </View>
@@ -150,7 +150,7 @@ export function CoachProfileHero({
 
       <View style={styles.identityBlock}>
         {isEditingName ? (
-          <TextInput
+          <TextInput accessibilityLabel={t("profile.namePlaceholder")}
             value={name}
             onChangeText={onNameChange}
             onSubmitEditing={onSaveName}
@@ -161,7 +161,7 @@ export function CoachProfileHero({
             placeholderTextColor={colors.textDim}
           />
         ) : (
-          <Pressable onPress={onEditName} style={styles.nameRow}>
+          <Pressable accessibilityRole="button" onPress={onEditName} style={styles.nameRow}>
             <Text numberOfLines={1} style={styles.nameText}>{profile?.name || t("profile.coachFallback")}</Text>
             <View style={styles.editBubble}>
               <Ionicons name="create-outline" size={14} color={colors.primary} />
@@ -180,7 +180,7 @@ export function CoachProfileHero({
         </View>
 
         <View style={styles.ctaRow}>
-          <Pressable style={[styles.ctaButton, styles.ctaButtonMuted]} onPress={onEditName}>
+          <Pressable accessibilityRole="button" style={[styles.ctaButton, styles.ctaButtonMuted]} onPress={onEditName}>
             <Text style={styles.ctaText}>{t("profile.editName")}</Text>
           </Pressable>
         </View>
@@ -216,7 +216,7 @@ export function ProfileBioSection({
     >
       {isEditing ? (
         <View style={styles.bioEditRow}>
-          <TextInput
+          <TextInput accessibilityLabel={t("profile.bioPlaceholder")}
             value={value}
             onChangeText={onChange}
             onBlur={onSave}
@@ -320,7 +320,7 @@ export function ProfileProgressPanel({
           const item = configs[key];
           const isActive = activeMetric === key;
           return (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: !!isActive }}
               key={key}
               style={[styles.metricToggle, isActive && styles.metricToggleActive]}
               onPress={() => setActiveMetric(key)}
@@ -351,7 +351,7 @@ export function ProfileAccountPanel({
   const { t } = useTranslation();
   return (
     <View style={styles.accountPanel}>
-      <Pressable 
+      <Pressable accessibilityRole="button" 
         style={({ pressed }) => [styles.accountButton, pressed && styles.pressed]} 
         onPress={onLogout}
       >
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 0.8,
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   },
   bioSaveText: {
     color: colors.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     textTransform: "uppercase",
   },
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
   },
   ringLabel: {
     color: colors.textMuted,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 13,
     fontWeight: "900",
     textTransform: "uppercase",
@@ -694,7 +694,7 @@ const styles = StyleSheet.create({
   },
   miniSignalLabel: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     textTransform: "uppercase",
   },
@@ -739,7 +739,7 @@ const styles = StyleSheet.create({
   },
   weeklyEyebrow: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
   weeklyValueRow: {
@@ -794,7 +794,7 @@ const styles = StyleSheet.create({
   },
   metricToggleText: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
   },
   metricToggleTextActive: {

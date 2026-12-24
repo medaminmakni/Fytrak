@@ -105,7 +105,7 @@ export function PhotosTab() {
           </View>
           <Typography variant="h2" style={{ marginBottom: 12 }}>{t("photos.lockedTitle")}</Typography>
           <Text style={styles.vaultLockedDesc}>{t("photos.lockedDesc")}</Text>
-          <Pressable style={styles.vaultLockedCta} onPress={() => navigation.navigate("CoachAssignment")}>
+          <Pressable accessibilityRole="button" style={styles.vaultLockedCta} onPress={() => navigation.navigate("CoachAssignment")}>
             <Ionicons name="sparkles" size={14} color="#000" />
             <Text style={styles.vaultLockedCtaText}>{t("photos.lockedCta")}</Text>
           </Pressable>
@@ -127,7 +127,7 @@ export function PhotosTab() {
         </View>
         <View style={styles.headerActions}>
           {isCompareMode || isSelectionMode ? (
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.cancelBtn}
               onPress={() => { setIsCompareMode(false); setIsSelectionMode(false); setSelection([]); setCompareSelection([]); }}
             >
@@ -135,23 +135,23 @@ export function PhotosTab() {
             </Pressable>
           ) : (
             <>
-              <Pressable style={styles.actionBtn} onPress={() => setIsCompareMode(true)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.comparePhotos")} style={styles.actionBtn} onPress={() => setIsCompareMode(true)}>
                 <Ionicons name="git-compare-outline" size={20} color={colors.primary} />
               </Pressable>
-              <Pressable style={styles.addBtn} disabled={isSaving} onPress={() => handlePickPhoto(() => setIsCameraVisible(true))}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.addPhoto")} style={styles.addBtn} disabled={isSaving} onPress={() => handlePickPhoto(() => setIsCameraVisible(true))}>
                 <Ionicons name="add" size={24} color="#000" />
               </Pressable>
             </>
           )}
           {isSelectionMode && (
-            <Pressable style={styles.deleteBtn} disabled={isSaving} onPress={handleDeleteSelected}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.deleteSelected")} style={styles.deleteBtn} disabled={isSaving} onPress={handleDeleteSelected}>
               {isSaving
                 ? <ActivityIndicator size="small" color={colors.danger} />
                 : <Ionicons name="trash-outline" size={20} color={colors.danger} />}
             </Pressable>
           )}
           {isCompareMode && compareSelection.length === 2 && (
-            <Pressable style={styles.compareActiveBtn} onPress={startComparison}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.comparePhotos")} style={styles.compareActiveBtn} onPress={startComparison}>
               <Ionicons name="swap-horizontal" size={20} color="#000" />
             </Pressable>
           )}
@@ -169,7 +169,7 @@ export function PhotosTab() {
           <View style={styles.emptyState}>
             <Ionicons name="camera-outline" size={48} color="#222" />
             <Text style={styles.emptyText}>{t("photos.empty")}</Text>
-            <Pressable style={styles.emptyAddBtn} onPress={() => setIsCameraVisible(true)}>
+            <Pressable accessibilityRole="button" style={styles.emptyAddBtn} onPress={() => setIsCameraVisible(true)}>
               <Text style={styles.emptyAddBtnText}>{t("photos.takeFirst")}</Text>
             </Pressable>
           </View>
@@ -190,7 +190,7 @@ export function PhotosTab() {
         )}
       />
 
-      <Pressable style={styles.fab} disabled={isSaving} onPress={() => setIsCameraVisible(true)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.takePhoto")} style={styles.fab} disabled={isSaving} onPress={() => setIsCameraVisible(true)}>
         <Ionicons name="camera" size={28} color="#000" />
       </Pressable>
 

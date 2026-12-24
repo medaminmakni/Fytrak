@@ -220,7 +220,7 @@ export function CoachClientsScreen() {
         >
             <View style={styles.searchBar}>
                 <Ionicons name="search" size={iconSize.md} color={colors.textTertiary} />
-                <TextInput
+                <TextInput accessibilityLabel={t("coachClients.search")}
                     placeholder={t("coachClients.search")}
                     placeholderTextColor={colors.textTertiary}
                     style={styles.searchInput}

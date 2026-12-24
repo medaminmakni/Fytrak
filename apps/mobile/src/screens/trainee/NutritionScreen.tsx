@@ -291,7 +291,7 @@ export function NutritionScreen() {
                     {plan.description}
                   </Typography>
                 ) : null}
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={styles.applyBtn}
                   onPress={() => handleApplyCoachPlan(plan)}
                   disabled={!!applyingPlanId || plan.isApplied === true}
@@ -304,7 +304,7 @@ export function NutritionScreen() {
             ))}
 
             {/* 3. LOG ACTION */}
-            <Pressable 
+            <Pressable accessibilityRole="button" 
               style={styles.mainLogBtn} 
               onPress={() => setIsLogModalVisible(true)}
             >
@@ -341,7 +341,7 @@ export function NutritionScreen() {
                 </View>
               ) : (
                 meals.map((meal) => (
-                  <Pressable key={meal.id} style={styles.mealItem} onLongPress={() => handleDeleteMeal(meal.id, meal.name)}>
+                  <View key={meal.id} style={styles.mealItem}>
                     {(meal as any).imageUrl ? (
                       <Image source={{ uri: (meal as any).imageUrl }} style={styles.mealThumb} />
                     ) : (
@@ -349,13 +349,21 @@ export function NutritionScreen() {
                     )}
                     <View style={styles.mealInfo}>
                       <Typography variant="h2" style={styles.mealName}>{meal.name}</Typography>
-                      <Typography variant="label" color={colors.textFaint} style={{ fontSize: 11 }}>{meal.time}</Typography>
+                      <Typography variant="label" color={colors.textFaint} style={{ fontSize: 12 }}>{meal.time}</Typography>
                     </View>
                     <View style={styles.mealStats}>
-                      <Typography variant="h2" style={styles.mealCalories}>{meal.calories} <Typography style={{ fontSize: 11, color: colors.textFaint }}>{t("nutrition.kcal")}</Typography></Typography>
-                      <Typography variant="label" color={colors.success} style={{ fontSize: 11, fontWeight: '900' }}>{t("nutrition.proteinG", { value: meal.protein })}</Typography>
+                      <Typography variant="h2" style={styles.mealCalories}>{meal.calories} <Typography style={{ fontSize: 12, color: colors.textFaint }}>{t("nutrition.kcal")}</Typography></Typography>
+                      <Typography variant="label" color={colors.success} style={{ fontSize: 12, fontWeight: '900' }}>{t("nutrition.proteinG", { value: meal.protein })}</Typography>
                     </View>
-                  </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("a11y.deleteItem", { name: meal.name })}
+                      onPress={() => handleDeleteMeal(meal.id, meal.name)}
+                      style={styles.mealDelete}
+                    >
+                      <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
+                    </Pressable>
+                  </View>
                 ))
               )}
             </View>
@@ -402,7 +410,7 @@ const styles = StyleSheet.create({
   bannerMacros: { flexDirection: 'row', gap: 12, backgroundColor: colors.bgDark, padding: spacing.md, borderRadius: radius.md },
   bannerMacroItem: { flex: 1, alignItems: 'center' },
   macroValText: { fontSize: 16, fontWeight: '900', color: colors.primary },
-  macroLabelText: { fontSize: 11, color: colors.textFaint, fontWeight: '900' },
+  macroLabelText: { fontSize: 12, color: colors.textFaint, fontWeight: '900' },
   applyBtn: { height: 50, backgroundColor: colors.primary, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 4 },
   applyBtnText: { color: colors.primaryText, fontWeight: '900', fontSize: 13 },
 
@@ -419,6 +427,7 @@ const styles = StyleSheet.create({
   mealIcon: { width: 50, height: 50, borderRadius: radius.md, backgroundColor: colors.bgDark, alignItems: 'center', justifyContent: 'center' },
   mealInfo: { flex: 1, gap: 2 },
   mealName: { fontSize: 15 },
+  mealDelete: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginEnd: -spacing.sm },
   mealStats: { alignItems: 'flex-end', gap: 2 },
   mealCalories: { fontSize: 16, fontWeight: '900' },
 });

@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../../components/Typography";
+import { PressableScale } from "../../../components/PressableScale";
 import { Surface } from "../../../components/Surface";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../../theme/tokens";
@@ -139,7 +140,7 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
       {detail ? (
         <Typography variant="body" style={styles.accentDetail}>{detail}</Typography>
       ) : null}
-      <Pressable
+      <PressableScale
         onPress={onStart}
         accessibilityRole="button"
         accessibilityLabel={action}
@@ -148,7 +149,7 @@ export function TodaySessionCard({ state, coachName, onStart, onRetry }: Props) 
         <Typography variant="button" color={colors.primary}>
           {action}
         </Typography>
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

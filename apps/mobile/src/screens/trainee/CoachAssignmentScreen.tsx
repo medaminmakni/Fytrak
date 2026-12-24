@@ -180,14 +180,14 @@ export function CoachAssignmentScreen({
           )}
 
           <View style={styles.tabContainer}>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "discover" }}
               style={[styles.tab, mode === "discover" && styles.tabActive]}
               onPress={() => setMode("discover")}
             >
               <Ionicons name="compass" size={16} color={mode === "discover" ? "#000" : colors.textMuted} />
               <Text style={[styles.tabText, mode === "discover" && styles.tabTextActive]}>{t("findCoach.discover")}</Text>
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "invite" }}
               style={[styles.tab, mode === "invite" && styles.tabActive]}
               onPress={() => setMode("invite")}
             >
@@ -200,7 +200,7 @@ export function CoachAssignmentScreen({
             <>
               <View style={styles.searchBox}>
                 <Ionicons name="search" size={20} color={colors.textMuted} />
-                <TextInput
+                <TextInput accessibilityLabel={t("findCoach.searchPlaceholder")}
                   placeholder={t("findCoach.searchPlaceholder")}
                   placeholderTextColor={colors.textMuted}
                   style={styles.searchInput}
@@ -214,7 +214,7 @@ export function CoachAssignmentScreen({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.categoryScroll} keyboardShouldPersistTaps="handled">
                 {CATEGORIES.map(cat => (
-                  <Pressable
+                  <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedCategory === cat }}
                     key={cat}
                     style={[styles.chip, selectedCategory === cat && styles.chipActive]}
                     onPress={() => setSelectedCategory(cat)}
@@ -238,7 +238,7 @@ export function CoachAssignmentScreen({
                   filteredCoaches.map((coach) => {
                     const isSelected = selectedCoachId === coach.id;
                     return (
-                      <Pressable
+                      <Pressable accessibilityRole="button" accessibilityState={{ selected: !!isSelected }}
                         key={coach.id}
                         onPress={() => setSelectedCoachId(coach.id)}
                         style={[styles.coachCard, isSelected && styles.coachCardActive]}
@@ -312,7 +312,7 @@ export function CoachAssignmentScreen({
             <View style={styles.inviteForm}>
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>{t("findCoach.coachId")}</Text>
-                <TextInput
+                <TextInput accessibilityLabel={t("findCoach.coachId")}
                   autoCapitalize="none"
                   autoCorrect={false}
                   placeholder={t("findCoach.coachIdPlaceholder")}
@@ -328,7 +328,7 @@ export function CoachAssignmentScreen({
 
           <View style={styles.footer}>
             <Text style={styles.label}>{t("findCoach.introLabel")}</Text>
-            <TextInput
+            <TextInput accessibilityLabel={t("findCoach.introLabel")}
               multiline
               maxLength={INTRO_MESSAGE_MAX_LENGTH}
               placeholder={t("findCoach.introPlaceholder")}
@@ -339,7 +339,7 @@ export function CoachAssignmentScreen({
             />
             <Text style={styles.hintText}>{t("findCoach.introHint")}</Text>
 
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={[styles.submitBtn, (!canSubmit || isSubmitting) && styles.submitBtnDisabled]}
               disabled={!canSubmit || isSubmitting}
               onPress={() => void handleSendRequest()}
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
   },
   dividerText: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
   },
   footer: {

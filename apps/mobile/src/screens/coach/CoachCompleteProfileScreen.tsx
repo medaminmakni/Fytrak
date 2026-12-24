@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { useMemo, useState } from "react";
 import {
     ActivityIndicator,
@@ -81,7 +82,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                     <View style={styles.card}>
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>Professional Bio</Text>
-                            <TextInput
+                            <TextInput accessibilityLabel="Professional Bio"
                                 multiline
                                 numberOfLines={4}
                                 placeholder="Tell potential trainees about your philosophy, background and how you can help them..."
@@ -95,7 +96,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>Years of Experience</Text>
                             <View style={styles.experienceStepper}>
-                                <Pressable
+                                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label: "Years of Experience" })}
                                     onPress={() => {
                                         const val = parseInt(experience) || 0;
                                         if (val > 0) setExperience((val - 1).toString());
@@ -108,7 +109,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                                     <Text style={styles.experienceValue}>{experience || "0"}</Text>
                                     <Text style={styles.experienceUnit}>YEARS</Text>
                                 </View>
-                                <Pressable
+                                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label: "Years of Experience" })}
                                     onPress={() => {
                                         const val = parseInt(experience) || 0;
                                         setExperience((val + 1).toString());
@@ -124,7 +125,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                             <Text style={styles.label}>Your Specialties (Select all that apply)</Text>
                             <View style={styles.specialtyGrid}>
                                 {SPECIALTIES.map((s) => (
-                                    <Pressable
+                                    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selectedSpecialties.includes(s) }}
                                         key={s}
                                         onPress={() => toggleSpecialty(s)}
                                         style={[
@@ -141,7 +142,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                             </View>
                         </View>
 
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={[styles.finishBtn, !canSubmit && styles.disabledButton]}
                             disabled={!canSubmit}
                             onPress={() => void handleContinue()}
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
     },
     experienceUnit: {
         color: colors.textMuted,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "800",
         marginTop: -4,
     },

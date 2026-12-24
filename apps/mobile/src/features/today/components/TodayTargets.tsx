@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Typography } from "../../../components/Typography";
 import { Surface } from "../../../components/Surface";
+import { AnimatedBar } from "../../../components/AnimatedBar";
 import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/tokens";
 
@@ -64,7 +65,7 @@ export function TodayTargets({ targets }: Props) {
             */}
             {hasTarget ? (
               <View style={styles.track}>
-                <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+                <AnimatedBar progress={progress} style={styles.fill} />
               </View>
             ) : (
               <Typography variant="label" color={colors.textTertiary}>

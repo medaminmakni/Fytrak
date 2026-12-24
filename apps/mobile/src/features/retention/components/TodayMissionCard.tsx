@@ -39,7 +39,7 @@ export function TodayMissionCard({ mission, onAction }: TodayMissionCardProps) {
 
       <View style={styles.list}>
         {mission.items.map((item) => (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={item.id}
             style={({ pressed }) => [
               styles.item, 
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontWeight: "900",
     letterSpacing: 2,
-    fontSize: 11,
+    fontSize: 12,
   },
   badge: {
     paddingHorizontal: 10,
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: colors.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
   },
   badgeTextComplete: {
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   itemSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.textDim,
   },

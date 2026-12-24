@@ -102,7 +102,7 @@ function ChatLockedScreen({
         </View>
         <Text style={lockedStyles.title}>{title}</Text>
         <Text style={lockedStyles.desc}>{description}</Text>
-        <Pressable style={lockedStyles.ctaBtn} onPress={onUnlock}>
+        <Pressable accessibilityRole="button" style={lockedStyles.ctaBtn} onPress={onUnlock}>
           <Ionicons name="sparkles" size={18} color="#000" />
           <Text style={lockedStyles.ctaText}>{ctaLabel}</Text>
           <Ionicons name={I18nManager.isRTL ? "arrow-back" : "arrow-forward"} size={18} color="#000" />

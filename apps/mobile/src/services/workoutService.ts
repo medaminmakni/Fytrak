@@ -117,7 +117,11 @@ export const saveWorkoutLog = async (
  * undercount presented as a fact is worse than no figure at all. Use it to
  * SHOW recent workouts; derive counts from a bounded, complete read.
  */
-export const subscribeToWorkouts = (uid: string, callback: (workouts: WorkoutLog[]) => void) => {
+export const subscribeToWorkouts = (
+  uid: string,
+  callback: (workouts: WorkoutLog[]) => void,
+  onError?: (error: unknown) => void,
+) => {
   const q = query(collection(db, usersCollection, uid, "workouts"), orderBy("createdAt", "desc"), limit(50));
   return onSnapshot(
     q,
@@ -127,6 +131,10 @@ export const subscribeToWorkouts = (uid: string, callback: (workouts: WorkoutLog
     },
     (error) => {
       console.error("[WorkoutService] Workouts subscription failed:", error);
+      if (onError) {
+        onError(error);
+        return;
+      }
       callback([]);
     }
   );

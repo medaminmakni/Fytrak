@@ -73,12 +73,12 @@ export function PendingCoachScreen({ coachName }: PendingCoachScreenProps) {
         </View>
 
         <View style={styles.actions}>
-          <Pressable style={styles.returnBtn} onPress={returnToDashboard}>
+          <Pressable accessibilityRole="button" style={styles.returnBtn} onPress={returnToDashboard}>
             <Ionicons name="home-outline" size={20} color={colors.textMuted} />
             <Text style={styles.returnBtnText}>{t("pendingCoach.back")}</Text>
           </Pressable>
 
-          <Pressable style={styles.cancelBtn} onPress={handleCancelRequest}>
+          <Pressable accessibilityRole="button" style={styles.cancelBtn} onPress={handleCancelRequest}>
             <Ionicons name="close-circle-outline" size={20} color={colors.danger} />
             <Text style={styles.cancelBtnText}>{t("pendingCoach.cancel")}</Text>
           </Pressable>
