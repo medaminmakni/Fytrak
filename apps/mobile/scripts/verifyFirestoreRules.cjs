@@ -7,6 +7,7 @@ const {
   initializeTestEnvironment,
 } = require("@firebase/rules-unit-testing");
 const {
+  deleteDoc,
   addDoc,
   collection,
   doc,
@@ -1356,6 +1357,35 @@ async function main() {
     await assertSucceeds(getDoc(
       doc(adjTraineeDb, "users", "trainee_1", "planRevisions", "batched_rev")
     ));
+
+    // -----------------------------------------------------------------
+    // WEEKLY REPLY - only the assigned coach writes it, and only once
+    // -----------------------------------------------------------------
+    {
+      const week = "2026-12-14";
+      const at = (db, key = week) => doc(db, "users", "trainee_1", "weeklyReviews", key);
+      const body = (over = {}) => ({
+        weekStartDateKey: week, traineeId: "trainee_1", coachId: "coach_1",
+        reply: "Good week.", createdAt: serverTimestamp(), ...over,
+      });
+      // An unread week is an answer, not an error, for both people.
+      await assertSucceeds(getDoc(at(adjTraineeDb)));
+      await assertSucceeds(getDoc(at(adjCoachDb)));
+      await assertFails(getDoc(at(adjOutsiderDb)));
+      await assertFails(setDoc(at(adjTraineeDb), body({ coachId: "trainee_1" })));
+      await assertFails(setDoc(at(adjOutsiderDb), body({ coachId: "coach_2" })));
+      for (const bad of [
+        { coachId: "coach_2" }, { traineeId: "trainee_2" }, { reply: "" }, { reply: "x".repeat(1001) },
+        { reply: 5 }, { weekStartDateKey: "2026-12-07" }, { score: 80 }, { createdAt: new Date(0) },
+      ]) await assertFails(setDoc(at(adjCoachDb), body(bad)));
+      await assertFails(setDoc(at(adjCoachDb, "last-week"), body({ weekStartDateKey: "last-week" })));
+      await assertSucceeds(setDoc(at(adjCoachDb), body()));
+      await assertFails(setDoc(at(adjCoachDb), body({ reply: "Changed my mind." })));
+      await assertFails(updateDoc(at(adjTraineeDb), { reply: "Edited by the client" }));
+      await assertFails(deleteDoc(at(adjTraineeDb)));
+      await assertFails(deleteDoc(at(adjCoachDb)));
+      await assertSucceeds(getDoc(at(adjTraineeDb)));
+    }
 
     // -----------------------------------------------------------------
     // PAIN ACKNOWLEDGEMENT

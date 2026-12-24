@@ -26,6 +26,7 @@ import { NutritionIntelligenceCard } from "../../features/coaching/components/Nu
 import { TrainingIntelligenceCard } from "../../features/coaching/components/TrainingIntelligenceCard";
 import { SessionCheckInCard } from "../../features/coaching/components/SessionCheckInCard";
 import { ClientBackgroundCard } from "../../features/coaching/components/ClientBackgroundCard";
+import { WeeklyReviewRow } from "../../features/weekly/components/WeeklyReviewRow";
 import { WeightTrendCard } from "../../features/coaching/components/WeightTrendCard";
 import { buildWeightTrend } from "../../features/coaching/weightTrend";
 import { EndCoachingButton } from "../../features/coaching/components/EndCoachingButton";
@@ -799,6 +800,11 @@ export function TraineeDetailScreen() {
                             })}
                         />
                     </View>
+
+                    <WeeklyReviewRow
+                        subtitle={t("weekly.rowCoach")}
+                        onPress={() => navigation.navigate("WeeklyReview", { traineeId, traineeName })}
+                    />
 
                     {/* Directly under the prescribing actions: what the client
                         said about injuries and allergies has to be read before

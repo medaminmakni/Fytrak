@@ -4590,4 +4590,69 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.deepEqual(readCoachNote(thread(), null), { kind: "unknown" });
 }
 
+// ---------------------------------------------------------------------------
+// WEEKLY REVIEW - facts of one week, and never half a day presented as a day
+// ---------------------------------------------------------------------------
+{
+  const { addSentence, buildWeeklyReview, defaultReviewWeek, stepReviewWeek, REVIEW_REPLY_MAX } =
+    require(path.join(src, "features", "weekly", "weeklyReview.ts"));
+  // 2026-12-24 is a Thursday, 2026-12-27 a Sunday.
+  assert.equal(defaultReviewWeek("2026-12-24"), "2026-12-14", "midweek opens the finished week");
+  assert.equal(defaultReviewWeek("2026-12-27"), "2026-12-21", "on Sunday the week is ready to read");
+  assert.equal(defaultReviewWeek("2026-12-28"), "2026-12-21", "and stays the one to read on Monday");
+  assert.equal(stepReviewWeek("2026-12-14", 1, "2026-12-24"), "2026-12-21");
+  assert.equal(stepReviewWeek("2026-12-21", 1, "2026-12-24"), null, "never into the future");
+  assert.equal(stepReviewWeek("2026-09-28", -1, "2026-12-24"), null, "twelve weeks back at most");
+
+  const build = (over = {}) => buildWeeklyReview({
+    monday: "2026-12-14", todayKey: "2026-12-24", workouts: [], meals: [], metrics: [], plannedDateKeys: new Set(), ...over,
+  });
+  const quiet = build();
+  assert.equal(quiet.food, null, "no meals is not zero calories");
+  assert.equal(quiet.sleep, null);
+  assert.deepEqual(quiet.pains, []);
+
+  const week = build({
+    workouts: [
+      { date: "2026-12-18", duration: 50, totalVolume: 3000.4, checkIn: { sleepHours: 6, energy: 2, painFlagged: true, painNote: " Left knee " } },
+      { date: "2026-12-14", duration: 40, totalVolume: 2000, checkIn: { sleepHours: 7.5, painFlagged: false } },
+      { date: "2026-12-14", duration: 20 },
+      { date: "2026-12-13", duration: 99, checkIn: { painFlagged: true } },
+      { date: "2026-12-21", duration: 99 },
+    ],
+    meals: [
+      { date: "2026-12-14", calories: 1000, protein: 50 }, { date: "2026-12-14", calories: 1000, protein: 60 },
+      { date: "2026-12-16", calories: 1500, protein: 90 }, { date: "2026-12-21", calories: 9000, protein: 900 },
+    ],
+    metrics: [
+      { date: "2026-12-20", weight: 70 }, { date: "2026-12-15", weight: 70.4 },
+      { date: "2026-12-11", weight: 71 }, { date: "2026-12-08", weight: 71 },
+    ],
+    plannedDateKeys: new Set(["2026-12-14", "2026-12-16", "2026-12-18", "2026-12-21"]),
+  });
+  assert.equal(week.sessions, 3, "two sessions in one day are two sessions");
+  assert.equal(week.days.filter((day) => day.trained).length, 2);
+  assert.equal(week.plannedSessions, 3, "next Monday is another week");
+  assert.equal(week.minutes, 110);
+  assert.equal(week.volumeKg, 5000);
+  assert.deepEqual(week.food, { daysLogged: 2, calories: 1750, protein: 100 }, "averaged over days logged, not seven");
+  assert.equal(week.weight.changeKg, -0.8);
+  assert.deepEqual(week.sleep, { hours: 6.8, answers: 2 });
+  assert.deepEqual(week.energy, { rating: 2, answers: 1 }, "an unanswered question is not in the average");
+  assert.deepEqual(week.pains, [{ dateKey: "2026-12-18", note: "Left knee" }]);
+
+  const running = build({
+    monday: "2026-12-21",
+    meals: [{ date: "2026-12-23", calories: 2000, protein: 100 }, { date: "2026-12-24", calories: 300, protein: 10 }],
+  });
+  assert.deepEqual(running.food, { daysLogged: 1, calories: 2000, protein: 100 }, "today is not over");
+  assert.equal(running.todayFoodLeftOut, true);
+  assert.equal(week.todayFoodLeftOut, false);
+
+  assert.equal(addSentence("", "Rest more."), "Rest more.");
+  assert.equal(addSentence("Well done. ", "Rest more."), "Well done. Rest more.");
+  assert.equal(addSentence("Rest more.", "Rest more."), "Rest more.", "tapping twice says it once");
+  assert.equal(addSentence("x".repeat(REVIEW_REPLY_MAX), "Rest more.").length, REVIEW_REPLY_MAX);
+}
+
 console.log("Product logic checks passed.");

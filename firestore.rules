@@ -769,6 +769,26 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isDeletingAccount(userId);
       }
+
+      // The coach's reply to one client week, named after its Monday. Written
+      // once: the client has already received it as a message.
+      match /weeklyReviews/{weekKey} {
+        allow read: if isOwner(userId) || isAssignedCoach(userId);
+        allow create: if isAssignedCoach(userId)
+          && request.resource.data.keys().hasOnly([
+            "weekStartDateKey", "traineeId", "coachId", "reply", "createdAt"
+          ])
+          && isDateKey(weekKey)
+          && request.resource.data.weekStartDateKey == weekKey
+          && request.resource.data.traineeId == userId
+          && request.resource.data.coachId == request.auth.uid
+          && request.resource.data.reply is string
+          && request.resource.data.reply.size() > 0
+          && request.resource.data.reply.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isDeletingAccount(userId);
+      }
     }
 
     // The trainee's optional note to the coach. Absent, null, or a bounded

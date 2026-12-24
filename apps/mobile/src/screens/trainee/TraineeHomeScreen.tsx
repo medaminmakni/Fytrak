@@ -19,6 +19,7 @@ import { markThreadRead, sendChatMessage } from "../../services/chatService";
 import { PressableScale } from "../../components/PressableScale";
 import { CoachCard } from "../../features/motivation/components/CoachCard";
 import { readCoachNote } from "../../features/motivation/coachNote";
+import { WeeklyReviewRow } from "../../features/weekly/components/WeeklyReviewRow";
 import { WeekCard } from "../../features/motivation/components/WeekCard";
 import { buildWeekProgress, pickTodayLine } from "../../features/motivation/weekProgress";
 import { useWorkoutHistory } from "../../hooks/useWorkouts";
@@ -426,6 +427,13 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
                   if (!uid) throw new Error("You must be signed in.");
                   await saveWeeklyGoal(uid, goal);
                 }}
+              />
+            ) : null}
+
+            {hasAssignedCoach && profile ? (
+              <WeeklyReviewRow
+                subtitle={t("weekly.rowClient")}
+                onPress={() => navigation.navigate("WeeklyReview", { traineeId: profile.uid, traineeName: profile.name ?? "" })}
               />
             ) : null}
 

@@ -62,6 +62,8 @@ export type RootStackParamList = {
     /** Required to place programs on the client's calendar rather than the coach's. */
     traineeTimezone?: string | null;
   };
+  /** One client week. The coach opens it for a client, a client for themselves. */
+  WeeklyReview: { traineeId: string; traineeName: string };
   /** The trainee's read-only view of their own program. */
   MyProgram: undefined;
   /**

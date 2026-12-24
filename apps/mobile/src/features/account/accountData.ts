@@ -9,7 +9,7 @@
 export const OWNED_SUBCOLLECTIONS = [
   "metrics", "photos", "workouts", "meals", "water", "dailyReports",
   "prescribedWorkouts", "prescribed_meals", "programs", "planRevisions",
-  "checkInTasks", "templates", "summaries", "subscriptionEvents",
+  "checkInTasks", "weeklyReviews", "templates", "summaries", "subscriptionEvents",
 ] as const;
 
 /**

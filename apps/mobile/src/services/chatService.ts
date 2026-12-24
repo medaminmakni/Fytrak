@@ -16,6 +16,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type WriteBatch,
 } from "firebase/firestore";
 import { auth, db } from "../config/firebase";
 import type { ChatImage, ChatMessage, ChatMessageType } from "../types/chat";
@@ -206,14 +207,15 @@ type SendChatMessageInput = {
   image?: ChatImage;
 };
 
-export const sendChatMessage = async ({
+/** The message and its preview on the conversation always travel together. */
+export const addChatMessageToBatch = (batch: WriteBatch, {
   threadId,
   traineeId,
   coachId,
   type,
   text = "",
   image,
-}: SendChatMessageInput): Promise<void> => {
+}: SendChatMessageInput): void => {
   const senderId = auth.currentUser?.uid;
   if (!senderId) throw new Error("You must be signed in to send messages.");
 
@@ -221,7 +223,6 @@ export const sendChatMessage = async ({
   const messageRef = doc(collection(db, chatsCollection, threadId, "messages"));
   const threadRef = doc(db, chatThreadsCollection, threadId);
   const previewText = type === "image" ? "Image" : text.slice(0, 500);
-  const batch = writeBatch(db);
 
   batch.set(messageRef, {
     threadId,
@@ -245,6 +246,11 @@ export const sendChatMessage = async ({
       : { unreadByTrainee: increment(1) }),
     updatedAt: serverTimestamp(),
   });
+};
+
+export const sendChatMessage = async (input: SendChatMessageInput): Promise<void> => {
+  const batch = writeBatch(db);
+  addChatMessageToBatch(batch, input);
   await batch.commit();
 };
 
