@@ -1,5 +1,6 @@
 import React from "react";
 import { ActivityIndicator, View, StyleSheet } from "react-native";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
@@ -24,25 +25,23 @@ type TrainingIntelligenceCardProps = {
    * timeout, the sentence had already been on screen for twelve seconds.
    */
   status?: DataStatus;
-  /** Label for the selected day, e.g. "today" or "Mon 14 Jul". */
-  dayLabel?: string;
 };
 
 export function TrainingIntelligenceCard({
   workouts = [],
   status = "loaded",
-  dayLabel = "today",
 }: TrainingIntelligenceCardProps) {
+  const { t, tCount } = useLocaleFormat();
   return (
     <View style={styles.section}>
       <View style={styles.header}>
         <View style={[styles.iconBox, { backgroundColor: colors.primaryMuted }]}>
           <Ionicons name="barbell" size={14} color={colors.primary} />
         </View>
-        <Typography variant="label" color={colors.textSecondary} style={styles.title}>Training</Typography>
+        <Typography variant="label" color={colors.textSecondary} style={styles.title}>{t("clientDay.training")}</Typography>
         {status === "loaded" && workouts.length > 1 && (
           <Typography variant="label" color={colors.textDim} style={styles.countBadge}>
-            {workouts.length} SESSIONS
+            {t("clientDay.sessions", { count: workouts.length })}
           </Typography>
         )}
       </View>
@@ -51,18 +50,18 @@ export function TrainingIntelligenceCard({
         <View style={styles.errorCard}>
           <Ionicons name="warning-outline" size={16} color={colors.warning} />
           <Typography variant="label" color={colors.warning}>
-            Unavailable — could not load
+            {t("coachDash.dimension.unavailable")}
           </Typography>
         </View>
       ) : status === "loading" ? (
         <View style={styles.emptyCard}>
           <ActivityIndicator size="small" color={colors.textTertiary} />
-          <Typography variant="label" color={colors.textDim}>Loading…</Typography>
+          <Typography variant="label" color={colors.textDim}>{t("coachDash.dimension.loading")}</Typography>
         </View>
       ) : workouts.length === 0 ? (
         <View style={styles.emptyCard}>
           {/* The single source of the empty workout sentence. */}
-          <Typography variant="label" color={colors.textDim}>No workout logged this day</Typography>
+          <Typography variant="label" color={colors.textDim}>{t("clientDay.noWorkout")}</Typography>
         </View>
       ) : (
         workouts.map((workout) => (
@@ -70,7 +69,7 @@ export function TrainingIntelligenceCard({
             <View style={styles.workoutHeader}>
               <View style={{ flex: 1 }}>
                 <Typography variant="h2" style={styles.workoutName}>{workout.name}</Typography>
-                <Typography variant="label" color={colors.textFaint}>{workout.duration || 0} min • {workout.totalVolume || 0}kg volume</Typography>
+                <Typography variant="label" color={colors.textFaint}>{t("clientDay.workoutLine", { minutes: workout.duration || 0, volume: workout.totalVolume || 0 })}</Typography>
               </View>
               <View style={styles.checkBadge}>
                 <Ionicons name="checkmark" size={16} color={colors.primaryText} />
@@ -80,7 +79,7 @@ export function TrainingIntelligenceCard({
               {(workout.exercises ?? []).slice(0, 4).map((ex, idx) => (
                 <View key={idx} style={styles.exItem}>
                   <Typography variant="h2" style={styles.exName} numberOfLines={1}>{ex.name}</Typography>
-                  <Typography variant="label" color={colors.textDim}>{ex.sets.length === 1 ? "1 set" : `${ex.sets.length} sets`}</Typography>
+                  <Typography variant="label" color={colors.textDim}>{tCount("clientDay.sets", ex.sets.length)}</Typography>
                 </View>
               ))}
             </View>
@@ -94,7 +93,7 @@ export function TrainingIntelligenceCard({
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 4 },
-  countBadge: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
+  countBadge: { fontSize: 12, fontWeight: '900' },
   errorCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -106,7 +105,7 @@ const styles = StyleSheet.create({
     borderColor: colors.warning,
   },
   iconBox: { width: 26, height: 26, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
+  title: { fontSize: 12, fontWeight: '900' },
   card: { backgroundColor: colors.surfaceMuted, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong },
   workoutHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: spacing.lg },
   workoutName: { fontSize: 18 },

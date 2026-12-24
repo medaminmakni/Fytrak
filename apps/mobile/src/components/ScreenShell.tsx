@@ -48,6 +48,8 @@ type ScreenShellProps = PropsWithChildren<{
   onLeftAction?: () => void;
   rightActionIcon?: keyof typeof Ionicons.glyphMap;
   rightActionImageUri?: string;
+  /** What the right action does, read aloud. Needed unless it opens the menu. */
+  rightActionLabel?: string;
   onRightAction?: () => void;
   rightActionMenu?: ContextMenuItem[];
   /**
@@ -77,6 +79,7 @@ export function ScreenShell({
   onLeftAction,
   rightActionIcon,
   rightActionImageUri,
+  rightActionLabel,
   onRightAction,
   rightActionMenu,
   keyboardAvoiding = true,
@@ -126,7 +129,7 @@ export function ScreenShell({
               <Pressable
                 onPress={rightActionMenu ? () => setMenuVisible(true) : onRightAction}
                 accessibilityRole="button"
-                accessibilityLabel={rightActionImageUri ? "Open profile" : "Open action"}
+                accessibilityLabel={rightActionLabel ?? i18n.t("a11y.menu")}
                 hitSlop={8}
                 style={[
                   styles.headerButton,

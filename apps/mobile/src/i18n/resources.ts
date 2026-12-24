@@ -13,6 +13,7 @@ import { coachDashStrings } from "./coachDashStrings";
 import { motivationStrings } from "./motivationStrings";
 import { a11yStrings } from "./a11yStrings";
 import { weeklyStrings } from "./weeklyStrings";
+import { clientDayStrings } from "./clientDayStrings";
 
 export const resources = {
   en: {
@@ -66,6 +67,7 @@ export const resources = {
       ...motivationStrings.en,
       ...a11yStrings.en,
       ...weeklyStrings.en,
+      ...clientDayStrings.en,
     },
   },
   fr: {
@@ -115,6 +117,7 @@ export const resources = {
       ...motivationStrings.fr,
       ...a11yStrings.fr,
       ...weeklyStrings.fr,
+      ...clientDayStrings.fr,
     },
   },
   ar: {
@@ -164,6 +167,7 @@ export const resources = {
       ...motivationStrings.ar,
       ...a11yStrings.ar,
       ...weeklyStrings.ar,
+      ...clientDayStrings.ar,
     },
   },
 } as const;

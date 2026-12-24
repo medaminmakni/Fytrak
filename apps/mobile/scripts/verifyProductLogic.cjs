@@ -2409,7 +2409,7 @@ const exactReviewPlan = resolveWorkoutReviewPlan(
   { programId: "prog-1", sessionId: "sess-1" },
 );
 assert.equal(exactReviewPlan.sourceStatus, "exact");
-assert.equal(exactReviewPlan.sourceLabel, "Upper Push A - Prescribed session");
+assert.deepEqual([exactReviewPlan.source, exactReviewPlan.sourceTitle], ["prescribed", "Upper Push A"]);
 assert.equal(exactReviewPlan.plannedExercises[0].targetSets, 3,
   "program suggested sets become the review's planned set count");
 // The ask now carries its unit, so "8 / 8 / 6" cannot be misread as kilos.
@@ -2427,7 +2427,7 @@ const otherProgramReview = resolveWorkoutReviewPlan(
   { programId: "prog-1", sessionId: "sess-1" },
 );
 assert.equal(otherProgramReview.sourceStatus, "exact");
-assert.equal(otherProgramReview.sourceLabel, "Conditioning - Program session");
+assert.deepEqual([otherProgramReview.source, otherProgramReview.sourceTitle], ["program", "Conditioning"]);
 assert.equal(otherProgramReview.plannedExercises[0].name, "Bike",
   "another program is compared to its own session, not today's selected plan");
 
@@ -2438,7 +2438,7 @@ const manualReview = resolveWorkoutReviewPlan(
   { programId: "prog-1", sessionId: "sess-1" },
 );
 assert.equal(manualReview.sourceStatus, "unlinked");
-assert.equal(manualReview.sourceLabel, "Logged session");
+assert.deepEqual([manualReview.source, manualReview.sourceTitle], ["logged", null]);
 assert.deepEqual(manualReview.plannedExercises, [],
   "manual work is actual-only and cannot inherit a program's missed exercises");
 
@@ -2451,7 +2451,7 @@ const dailyPrescriptions = [{
 }];
 const dailyReview = resolveWorkoutReviewPlan({ sourcePrescriptionId: "rx-1" }, [], "2026-08-18", null, dailyPrescriptions);
 assert.equal(dailyReview.sourceStatus, "exact");
-assert.equal(dailyReview.sourceLabel, "Leg day A - Prescribed session");
+assert.deepEqual([dailyReview.source, dailyReview.sourceTitle], ["prescribed", "Leg day A"]);
 assert.equal(dailyReview.plannedExercises[0].targetSets, 2);
 assert.equal(dailyReview.plannedExercises[0].restTime, "90s");
 assert.equal(
@@ -2471,7 +2471,7 @@ for (const unavailableSource of [
     { programId: "prog-1", sessionId: "sess-1" },
   );
   assert.equal(unavailableReview.sourceStatus, "unavailable");
-  assert.equal(unavailableReview.sourceLabel, "Program source unavailable");
+  assert.deepEqual([unavailableReview.source, unavailableReview.sourceTitle], ["unavailable", null]);
   assert.deepEqual(unavailableReview.plannedExercises, [],
     "an unresolved source must never borrow another session's plan");
 }

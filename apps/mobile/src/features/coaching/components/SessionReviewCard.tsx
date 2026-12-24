@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { I18nManager, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Typography } from "../../../components/Typography";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
+import { keepOrder } from "../../../utils/bidi";
 import { Surface } from "../../../components/Surface";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing } from "../../../theme/tokens";
@@ -34,14 +36,22 @@ type Props = {
  * a coach can act on; 72% is a grade that hides which four sets went missing.
  */
 export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) {
+  const { t, tCount } = useLocaleFormat();
   /*
    * A coach's real question is "how did the third set go", which a summary line
    * cannot answer — `top 10kg` and an average hide the set that went wrong.
    * The row is a destination; the detail pairs asked against performed.
    */
   // With no plan to compare against, nobody can say who chose the exercise.
-  const extraNote = review.totalPlannedSets !== null ? " · added by the client" : "";
-  const setCount = (count: number) => `${count} set${count === 1 ? "" : "s"}`;
+  const extraNote = review.totalPlannedSets !== null ? ` · ${t("clientDay.addedByClient")}` : "";
+  const setsLine = (row: ExerciseReviewRow) => (row.plannedSets !== null
+    ? t("clientDay.ofSets", { done: row.completedSets, total: row.plannedSets })
+    : `${tCount("clientDay.sets", row.completedSets)}${extraNote}`);
+  const setLine = (reps: number | null, weight: number | null, seconds: number | null) => {
+    if (seconds !== null) return t("clientDay.seconds", { value: seconds });
+    if (reps === null) return "—";
+    return weight === null ? String(reps) : t("clientDay.kg", { value: keepOrder(`${reps} × ${weight}`) });
+  };
   const [openExercise, setOpenExercise] = useState<ExerciseReviewRow | null>(null);
 
   if (review.rows.length === 0 && review.notDone.length === 0) return null;
@@ -51,7 +61,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
           <Typography variant="bodyStrong" numberOfLines={1}>
-            {sessionLabel ?? "Session"}
+            {sessionLabel ?? t("clientDay.session")}
           </Typography>
           {sourceLabel ? (
             <Typography variant="label" color={colors.textSecondary} numberOfLines={1}>
@@ -68,25 +78,25 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
       */}
       <View style={styles.summaryRow}>
         <View style={styles.summaryCell}>
-          <Typography variant="label" color={colors.textSecondary}>SETS DONE</Typography>
+          <Typography variant="label" color={colors.textSecondary}>{t("clientDay.setsDone")}</Typography>
           <Typography variant="bodyStrong" style={styles.figure}>
             {review.totalPlannedSets !== null
-              ? `${review.totalCompletedSets} of ${review.totalPlannedSets}`
+              ? t("clientDay.of", { done: review.totalCompletedSets, total: review.totalPlannedSets })
               : String(review.totalCompletedSets)}
           </Typography>
         </View>
         <View style={styles.summaryCell}>
-          <Typography variant="label" color={colors.textSecondary}>AVG RPE</Typography>
+          <Typography variant="label" color={colors.textSecondary}>{t("clientDay.avgRpe")}</Typography>
           {review.averageRpe !== null ? (
-            <Typography variant="bodyStrong" style={styles.figure}>
-              {review.averageRpe}
+            <>
+              <Typography variant="bodyStrong" style={styles.figure}>{review.averageRpe}</Typography>
               <Typography variant="label" color={colors.textTertiary}>
-                {` · ${review.ratedSets} rated`}
+                {t("clientDay.rated", { count: review.ratedSets })}
               </Typography>
-            </Typography>
+            </>
           ) : (
             /* Not rated is not zero. */
-            <Typography variant="label" color={colors.textTertiary}>Not rated</Typography>
+            <Typography variant="label" color={colors.textTertiary}>{t("clientDay.notRated")}</Typography>
           )}
         </View>
       </View>
@@ -97,7 +107,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
           onPress={() => setOpenExercise(row)}
           style={styles.exerciseRow}
           accessibilityRole="button"
-          accessibilityLabel={`${row.name}. ${setCount(row.completedSets)} logged. Open set detail.`}
+          accessibilityLabel={t("clientDay.exerciseA11y", { name: row.name, sets: setsLine(row) })}
         >
           <View style={styles.grow}>
             <Typography variant="bodyStrong" numberOfLines={1}>{row.name}</Typography>
@@ -113,9 +123,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
                 ? colors.warning
                 : colors.textSecondary}
             >
-              {row.plannedSets !== null
-                ? `${row.completedSets} of ${row.plannedSets} set${row.plannedSets === 1 ? "" : "s"}`
-                : `${setCount(row.completedSets)}${extraNote}`}
+              {setsLine(row)}
             </Typography>
           </View>
           {row.averageRpe !== null ? (
@@ -123,7 +131,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
               RPE {row.averageRpe}
             </Typography>
           ) : null}
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textSecondary} />
+          <Ionicons name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"} size={iconSize.sm} color={colors.textSecondary} />
         </Pressable>
       ))}
 
@@ -135,7 +143,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
         <View style={styles.notDoneRow}>
           <Ionicons name="remove-circle-outline" size={iconSize.sm} color={colors.textSecondary} />
           <Typography variant="label" color={colors.textSecondary} style={styles.grow}>
-            Not done: {review.notDone.join(", ")}
+            {t("clientDay.notDoneList", { names: review.notDone.join(", ") })}
           </Typography>
         </View>
       ) : null}
@@ -151,7 +159,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
               <Typography variant="h2" style={styles.grow} numberOfLines={1}>
                 {openExercise?.name}
               </Typography>
-              <Pressable accessibilityRole="button" onPress={() => setOpenExercise(null)} accessibilityLabel="Close" hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={() => setOpenExercise(null)} accessibilityLabel={t("a11y.close")} hitSlop={8}>
                 <Ionicons name="close" size={iconSize.md} color={colors.textSecondary} />
               </Pressable>
             </View>
@@ -159,33 +167,22 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
             {/* What the row no longer carries, stated once where it is read. */}
             <Typography variant="label" color={colors.textSecondary}>
               {[
-                openExercise?.plannedSets != null
-                  ? `${openExercise.completedSets} of ${openExercise.plannedSets} sets done`
-                  : `${setCount(openExercise?.completedSets ?? 0)}${extraNote}`,
-                openExercise?.plannedReps ? `asked ${openExercise.plannedReps}` : null,
-                openExercise?.topWeight != null ? `top ${openExercise.topWeight}kg` : null,
+                openExercise ? setsLine(openExercise) : null,
+                openExercise?.topWeight != null ? t("clientDay.topWeight", { value: openExercise.topWeight }) : null,
               ].filter(Boolean).join(" · ")}
             </Typography>
 
             <View style={styles.setHeaderRow}>
-              <Typography variant="label" color={colors.textTertiary} style={styles.colSet}>Set</Typography>
-              <Typography variant="label" color={colors.textTertiary} style={styles.col}>Asked</Typography>
-              <Typography variant="label" color={colors.textTertiary} style={styles.col}>Did</Typography>
+              <Typography variant="label" color={colors.textTertiary} style={styles.colSet}>{t("clientDay.set")}</Typography>
+              <Typography variant="label" color={colors.textTertiary} style={styles.col}>{t("clientDay.asked")}</Typography>
+              <Typography variant="label" color={colors.textTertiary} style={styles.col}>{t("clientDay.did")}</Typography>
               <Typography variant="label" color={colors.textTertiary} style={styles.colRpe}>RPE</Typography>
             </View>
 
             <ScrollView style={{ flexGrow: 0 }}>
               {(openExercise?.sets ?? []).map((set) => {
-                const ask = set.plannedDurationSec !== null
-                  ? `${set.plannedDurationSec}s`
-                  : set.plannedReps !== null
-                    ? `${set.plannedReps}${set.plannedWeight !== null ? ` × ${set.plannedWeight}kg` : ""}`
-                    : "—";
-                const did = set.loggedDurationSec !== null
-                  ? `${set.loggedDurationSec}s`
-                  : set.loggedReps !== null
-                    ? `${set.loggedReps}${set.loggedWeight !== null ? ` × ${set.loggedWeight}kg` : ""}`
-                    : "—";
+                const ask = setLine(set.plannedReps, set.plannedWeight, set.plannedDurationSec);
+                const did = setLine(set.loggedReps, set.loggedWeight, set.loggedDurationSec);
                 /* Only the values that DIFFER are marked. No score, no verdict. */
                 const differs = !set.missed && !set.extra && ask !== did && did !== "—";
                 return (
@@ -201,18 +198,17 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
                       color={set.missed ? colors.textTertiary : differs ? colors.warning : colors.text}
                       style={styles.col}
                     >
-                      {set.missed ? "Not done" : did}
+                      {set.missed ? t("clientDay.notDone") : did}
                     </Typography>
                     <Typography variant="label" color={colors.textSecondary} style={styles.colRpe}>
-                      {set.loggedRpe !== null ? String(set.loggedRpe) : "—"}
-                      {set.plannedRpe !== null ? ` / ${set.plannedRpe}` : ""}
+                      {keepOrder(`${set.loggedRpe ?? "—"}${set.plannedRpe !== null ? ` / ${set.plannedRpe}` : ""}`)}
                     </Typography>
                   </View>
                 );
               })}
               {review.totalPlannedSets !== null && openExercise?.sets.some((set) => set.extra) ? (
                 <Typography variant="label" color={colors.textTertiary} style={styles.footnote}>
-                  Sets beyond the plan were added by the client.
+                  {t("clientDay.extraSets")}
                 </Typography>
               ) : null}
             </ScrollView>
@@ -248,7 +244,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   setRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
-  colSet: { width: 28, textAlign: "center" },
+  colSet: { width: 64, textAlign: "center" },
   col: { flex: 1, textAlign: "center" },
   colRpe: { width: 56, textAlign: "center" },
   footnote: { paddingTop: spacing.sm },

@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../../theme/tokens";
@@ -25,6 +26,7 @@ type ReviewStateBarProps = {
 type StateCopy = {
   icon: DashboardIcon;
   tint: string;
+  /** Keys under `clientDay.review`. */
   label: string;
   /** Absent when there is nothing for the coach to do from here. */
   action?: string;
@@ -60,31 +62,31 @@ const COPY: Record<DailyReportReviewStatus, StateCopy> = {
   live: {
     icon: "ellipse-outline",
     tint: colors.textSecondary,
-    label: "Live — day not finished",
+    label: "live",
   },
   pending_review: {
     icon: "time-outline",
     tint: colors.warning,
-    label: "Pending your review",
-    action: "Mark reviewed",
+    label: "pending",
+    action: "mark",
   },
   reviewed: {
     icon: "checkmark-circle",
     tint: colors.success,
-    label: "Reviewed",
+    label: "reviewed",
   },
   reopened: {
     icon: "refresh-circle",
     tint: colors.warning,
-    label: "Reviewed · reopened since",
-    action: "Review again",
+    label: "reopened",
+    action: "again",
   },
   unknown: {
     // Muted and neutral: this is an absence of information, not a warning. No
     // `action` key, so no button renders — there is nothing safe to do here.
     icon: "help-circle-outline",
     tint: colors.textSecondary,
-    label: "Review timing unavailable",
+    label: "unknown",
   },
 };
 
@@ -95,12 +97,13 @@ export function ReviewStateBar({
   isBusy,
   onMarkReviewed,
 }: ReviewStateBarProps) {
+  const { t } = useTranslation();
   // Error first: a listener that failed is not still loading.
   if (hasError) {
     return (
       <View style={styles.bar}>
         <Ionicons name="alert-circle-outline" size={iconSize.md} color={colors.warning} />
-        <Text style={[styles.label, { color: colors.warning }]}>Review status unavailable</Text>
+        <Text style={[styles.label, { color: colors.warning }]}>{t("clientDay.review.unavailable")}</Text>
       </View>
     );
   }
@@ -109,7 +112,7 @@ export function ReviewStateBar({
     return (
       <View style={styles.bar}>
         <ActivityIndicator size="small" color={colors.textSecondary} />
-        <Text style={styles.label}>Loading review status…</Text>
+        <Text style={styles.label}>{t("clientDay.review.loading")}</Text>
       </View>
     );
   }
@@ -119,7 +122,7 @@ export function ReviewStateBar({
       <View style={styles.bar}>
         <Ionicons name="ellipse-outline" size={iconSize.md} color={colors.textSecondary} />
         {/* A real answer, not a failure. Nothing to review because nothing happened. */}
-        <Text style={styles.label}>Nothing logged this day</Text>
+        <Text style={styles.label}>{t("clientDay.review.nothing")}</Text>
       </View>
     );
   }
@@ -130,14 +133,14 @@ export function ReviewStateBar({
     <View style={styles.bar}>
       <Ionicons name={copy.icon} size={iconSize.md} color={copy.tint} />
       <Text style={[styles.label, { color: copy.tint }]} numberOfLines={2}>
-        {copy.label}
+        {t(`clientDay.review.${copy.label}`)}
       </Text>
 
       {copy.action ? (
         <Pressable
           style={[styles.action, isBusy && styles.actionBusy]}
           accessibilityRole="button"
-          accessibilityLabel={copy.action}
+          accessibilityLabel={t(`clientDay.review.${copy.action}`)}
           accessibilityState={{ disabled: isBusy, busy: isBusy }}
           disabled={isBusy}
           onPress={onMarkReviewed}
@@ -145,7 +148,7 @@ export function ReviewStateBar({
           {isBusy ? (
             <ActivityIndicator size="small" color={colors.text} />
           ) : (
-            <Text style={styles.actionLabel}>{copy.action}</Text>
+            <Text style={styles.actionLabel}>{t(`clientDay.review.${copy.action}`)}</Text>
           )}
         </Pressable>
       ) : null}

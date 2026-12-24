@@ -12,6 +12,7 @@ import {
     TextInput,
     View
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { getClientTodayDateKey } from "../../utils/dateKeys";
@@ -36,6 +37,7 @@ const initialsFor = (name: string): string => {
 export function TemplateDetailScreen() {
     const route = useRoute<any>();
     const navigation = useNavigation<any>();
+    const { t } = useTranslation();
     const { templateId = "", type = "workout" } = route.params ?? {};
 
     const [template, setTemplate] = useState<CoachTemplate | null>(null);
@@ -195,6 +197,7 @@ export function TemplateDetailScreen() {
             subtitle={`${type === "workout" ? "Workout" : type === "program" ? "Program" : "Meal"} Template`}
             contentStyle={styles.shellContent}
             rightActionIcon="trash-outline"
+            rightActionLabel={t("a11y.deleteItem", { name: template.title })}
             onRightAction={handleDelete}
         >
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
