@@ -4655,4 +4655,11 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(addSentence("x".repeat(REVIEW_REPLY_MAX), "Rest more.").length, REVIEW_REPLY_MAX);
 }
 
+{
+  const { signedChange } = require(path.join(src, "features", "coaching", "weightTrend.ts"));
+  assert.equal(signedChange(0.5), "\u2066+0.5\u2069");
+  assert.equal(signedChange(-0.7, "-0,7"), "\u2066-0,7\u2069");
+  assert.equal(signedChange(0), "\u20660\u2069");
+}
+
 console.log("Product logic checks passed.");

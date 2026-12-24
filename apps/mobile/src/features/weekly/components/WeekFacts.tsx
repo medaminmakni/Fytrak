@@ -6,6 +6,7 @@ import { Typography } from "../../../components/Typography";
 import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { colors } from "../../../theme/colors";
 import { iconSize, spacing } from "../../../theme/tokens";
+import { signedChange } from "../../coaching/weightTrend";
 import { WeekDots } from "../../motivation/components/WeekDots";
 import type { WeeklyReview } from "../weeklyReview";
 
@@ -43,7 +44,8 @@ const Note = ({ children }: { children: string }) => (
 /** The same facts for both people. No colour says whether a number is good. */
 export function WeekFacts({ review, targets }: Props) {
   const { t, locale, formatDate } = useLocaleFormat();
-  const show = (value: number) => value.toLocaleString(locale);
+  // No thousands separator: Arabic writes 7.650, which also reads as 7.65.
+  const show = (value: number) => value.toLocaleString(locale, { useGrouping: false });
   const { food, weight, sleep, energy } = review;
   const finishedDays = review.days.filter((day) => !day.isToday && !day.isFuture).length;
 
@@ -98,19 +100,19 @@ export function WeekFacts({ review, targets }: Props) {
             <Fact
               label={t("weekly.weightAverage")}
               value={t("weekly.kg", { value: show(weight.currentAverage) })}
-              detail={`${t("weekly.weighIns")}: ${weight.currentCount}`}
+              detail={t("weightTrend.weighIns", { count: weight.currentCount })}
             />
             {weight.previousAverage !== null ? (
               <Fact
                 label={t("weekly.weightBefore")}
                 value={t("weekly.kg", { value: show(weight.previousAverage) })}
-                detail={`${t("weekly.weighIns")}: ${weight.previousCount}`}
+                detail={t("weightTrend.weighIns", { count: weight.previousCount })}
               />
             ) : null}
             {weight.changeKg !== null ? (
               <Fact
                 label={t("weekly.weightChange")}
-                value={t("weekly.kg", { value: `${weight.changeKg > 0 ? "+" : ""}${show(weight.changeKg)}` })}
+                value={t("weekly.kg", { value: signedChange(weight.changeKg, show(weight.changeKg)) })}
               />
             ) : <Note>{t("weekly.weightFew")}</Note>}
           </>

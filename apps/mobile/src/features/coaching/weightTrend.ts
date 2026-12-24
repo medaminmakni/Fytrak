@@ -22,6 +22,13 @@ export type WeightTrend = {
 /** Fewer than this in a week is a single reading, not an average. */
 export const MIN_WEIGH_INS = 2;
 
+/**
+ * "+0.5" or "-0.7", kept in one piece inside Arabic text. Without the isolate
+ * marks the sign, the number and the unit change places.
+ */
+export const signedChange = (changeKg: number, text: string = String(changeKg)): string =>
+  `\u2066${changeKg > 0 ? "+" : ""}${text}\u2069`;
+
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 export function buildWeightTrend(

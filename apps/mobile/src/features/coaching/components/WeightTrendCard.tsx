@@ -4,7 +4,7 @@ import { Surface } from "../../../components/Surface";
 import { Typography } from "../../../components/Typography";
 import { colors } from "../../../theme/colors";
 import { spacing } from "../../../theme/tokens";
-import type { WeightTrend } from "../weightTrend";
+import { signedChange, type WeightTrend } from "../weightTrend";
 
 /**
  * Two weekly averages and the difference. No colour on the change: losing
@@ -32,7 +32,7 @@ export function WeightTrendCard({ trend }: { trend: WeightTrend }) {
       <Typography variant="label" color={colors.textSecondary}>
         {changeKg === null
           ? t("weightTrend.notEnough")
-          : t("weightTrend.change", { value: `${changeKg > 0 ? "+" : ""}${changeKg}` })}
+          : t("weightTrend.change", { value: signedChange(changeKg) })}
       </Typography>
     </Surface>
   );
