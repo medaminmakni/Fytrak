@@ -52,17 +52,3 @@ export const scheduleFieldsFor = (
     ...(scheduleTimezone ? { scheduleTimezone } : {}),
   };
 };
-
-/** Parses an explicit per-session day offset. Blank means unscheduled. */
-export const parseDayOffsetInput = (
-  raw: string | null | undefined
-): { ok: true; dayOffset: number | null } | { ok: false; message: string } => {
-  const value = (raw ?? "").trim();
-  if (value.length === 0) return { ok: true, dayOffset: null };
-
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    return { ok: false, message: "Day must be a whole number of days from the start date (0 = start day)." };
-  }
-  return { ok: true, dayOffset: parsed };
-};

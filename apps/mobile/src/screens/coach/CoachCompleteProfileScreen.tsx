@@ -10,6 +10,8 @@ import {
     KeyboardAvoidingView,
     Platform
 } from "react-native";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
+import { COACH_SPECIALTIES } from "../../features/coaching/specialties";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,12 +21,14 @@ type CoachCompleteProfileScreenProps = {
     onComplete: (payload: CoachProfilePayload) => Promise<void>;
 };
 
-const SPECIALTIES = [
-    "Fat Loss", "Muscle Gain", "Bodybuilding", "Yoga",
-    "Powerlifting", "HIIT", "Nutrition", "Rehab"
-];
+// One list with trainee discovery, so every filter there can match a coach.
+const SPECIALTIES = COACH_SPECIALTIES;
 
 export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileScreenProps) {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
     const [bio, setBio] = useState("");
     const [experience, setExperience] = useState("");
     const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
@@ -59,15 +63,21 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
 
     return (
         <ScreenShell
+            keyboardAvoiding={false}
             title="Professional setup"
             subtitle="Define your coaching profile to attract trainees"
             contentStyle={styles.shellContent}
         >
             <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                // See CompleteProfileScreen: "height" double-compensates on Android.
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
                 style={{ flex: 1 }}
             >
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+                <ScrollView
+                    ref={scrollRef}
+                    onScroll={onScroll}
+                    scrollEventThrottle={16}
+                    showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     <View style={styles.card}>
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>Professional Bio</Text>
@@ -150,7 +160,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                     </View>
 
                     <View style={styles.infoBox}>
-                        <Ionicons name="shield-checkmark" size={18} color="#4ade80" />
+                        <Ionicons name="shield-checkmark" size={18} color={colors.success} />
                         <Text style={styles.infoText}>Your profile will be public in the 'Find a Coach' section for trainees.</Text>
                     </View>
                 </ScrollView>
@@ -169,11 +179,11 @@ const styles = StyleSheet.create({
         gap: 20,
     },
     card: {
-        backgroundColor: "#161616",
+        backgroundColor: colors.surface,
         borderRadius: 28,
         padding: 24,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
         gap: 24,
     },
     inputGroup: {
@@ -186,7 +196,7 @@ const styles = StyleSheet.create({
         marginStart: 2,
     },
     input: {
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         borderRadius: 16,
         paddingHorizontal: 16,
         paddingVertical: 14,
@@ -194,23 +204,23 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "600",
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
     },
     experienceStepper: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         borderRadius: 20,
         padding: 8,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
     },
     stepperBtn: {
         width: 50,
         height: 50,
         borderRadius: 15,
-        backgroundColor: "#2c2c2e",
+        backgroundColor: colors.surfaceInset,
         alignItems: "center",
         justifyContent: "center",
     },
@@ -238,12 +248,12 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     specialtyPill: {
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         borderRadius: 12,
         paddingVertical: 10,
         paddingHorizontal: 16,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
     },
     specialtyPillActive: {
         borderColor: colors.primary,
@@ -282,7 +292,7 @@ const styles = StyleSheet.create({
         opacity: 0.5,
     },
     errorText: {
-        color: "#ff4444",
+        color: colors.danger,
         textAlign: "center",
         fontSize: 14,
         fontWeight: "600",
@@ -291,11 +301,11 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: "#161616",
+        backgroundColor: colors.surface,
         padding: 16,
         borderRadius: 20,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
     },
     infoText: {
         flex: 1,

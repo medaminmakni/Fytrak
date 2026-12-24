@@ -66,7 +66,13 @@ const mapSetType = (exerciseType?: string): WorkoutSetType => {
   const raw = normalize(exerciseType);
   if (raw.includes("time")) return "TIME";
   if (raw.includes("body")) return "BODYWEIGHT";
-  if (raw.includes("rep") && !raw.includes("weight")) return "REPS_ONLY";
+  /*
+   * BODYWEIGHT, not REPS_ONLY. The two required exactly the same field —
+   * target reps — so they were the same rule wearing two names, and the picker
+   * asked coaches to choose between them. REPS_ONLY is still READ everywhere
+   * for documents that already carry it; nothing new is written with it.
+   */
+  if (raw.includes("rep") && !raw.includes("weight")) return "BODYWEIGHT";
   return "WEIGHT_REPS";
 };
 

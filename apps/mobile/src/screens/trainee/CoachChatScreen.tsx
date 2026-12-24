@@ -5,13 +5,18 @@ import {
   FlatList,
   Image,
   Pressable,
+  Modal,
   StyleSheet,
   Text,
   TextInput,
   View,
   Platform,
   Keyboard,
+  I18nManager,
 } from "react-native";
+import { useTranslation } from "react-i18next";
+import i18n from "../../i18n";
+import { intlLocaleFor } from "../../i18n/useLocaleFormat";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenShell } from "../../components/ScreenShell";
 import { uploadChatImage } from "../../services/cloudinaryUpload";
@@ -29,7 +34,7 @@ import { clearCoachUnread, subscribeToUserProfile } from "../../services/userSes
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const formatTime = (value: string): string => {
-  return new Date(value).toLocaleTimeString([], {
+  return new Date(value).toLocaleTimeString(intlLocaleFor(i18n.language), {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -57,9 +62,9 @@ const formatDayLabel = (value: string): string => {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
 
-  if (date.toDateString() === today.toDateString()) return "Today";
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  if (date.toDateString() === today.toDateString()) return i18n.t("chat.today");
+  if (date.toDateString() === yesterday.toDateString()) return i18n.t("chat.yesterday");
+  return date.toLocaleDateString(intlLocaleFor(i18n.language), { weekday: "short", day: "numeric", month: "short" });
 };
 
 type CoachChatScreenProps = {
@@ -68,13 +73,23 @@ type CoachChatScreenProps = {
   traineeName?: string;
   /** Assignment-scoped thread id, supplied by the coach inbox when known. */
   threadId?: string;
+  /** Active relationship id, resolved to assignment.threadId when supplied. */
+  assignmentId?: string;
 };
 
-export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: threadIdProp }: CoachChatScreenProps) {
+export function CoachChatScreen({
+  traineeId,
+  coachId,
+  traineeName,
+  threadId: threadIdProp,
+  assignmentId: assignmentIdProp,
+}: CoachChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  /** URL of the image opened full screen, or null. */
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const isKeyboardVisible = keyboardHeight > 0;
   const insets = useSafeAreaInsets();
@@ -96,6 +111,7 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
       ? Math.max(keyboardHeight - insets.bottom, 0)
       : keyboardHeight;
   const [resolvedThreadId, setResolvedThreadId] = useState<string | null>(threadIdProp || null);
+  const [isResolvingThread, setIsResolvingThread] = useState(!threadIdProp && Boolean(assignmentIdProp));
   const currentUid = useCurrentUser();
 
   /*
@@ -124,25 +140,38 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
     };
   }, []);
 
-  // The coach arrives with the active thread id from the inbox. The trainee
-  // resolves assignment.threadId from the backend-owned activeAssignmentId.
+  // Inbox routes arrive with a resolved thread id. Other coach surfaces pass
+  // the active assignment id; trainees obtain the same id from their profile.
   // Pair-derived fallback is intentionally prohibited after the migration.
   const { profile } = useUserProfile();
   useEffect(() => {
     if (threadIdProp) {
       setResolvedThreadId(threadIdProp);
+      setIsResolvingThread(false);
       return;
     }
-    if (currentUid !== traineeId || !profile?.activeAssignmentId) {
+
+    const assignmentId = assignmentIdProp
+      || (currentUid === traineeId ? profile?.activeAssignmentId : null);
+    if (!assignmentId) {
       setResolvedThreadId(null);
+      setIsResolvingThread(false);
       return;
     }
+
+    setIsResolvingThread(true);
     return subscribeToAssignmentThreadId(
-      profile.activeAssignmentId,
-      setResolvedThreadId,
-      () => setErrorText("Could not resolve the active conversation.")
+      assignmentId,
+      (threadId) => {
+        setResolvedThreadId(threadId);
+        setIsResolvingThread(false);
+      },
+      () => {
+        setIsResolvingThread(false);
+        setErrorText(t("chat.errors.resolve"));
+      }
     );
-  }, [currentUid, profile?.activeAssignmentId, threadIdProp, traineeId]);
+  }, [assignmentIdProp, currentUid, profile?.activeAssignmentId, threadIdProp, traineeId]);
 
   useEffect(() => {
     setMessages([]);
@@ -151,12 +180,12 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
     return subscribeToChatMessages(
       resolvedThreadId,
       setMessages,
-      () => setErrorText("Could not load chat messages.")
+      () => setErrorText(t("chat.errors.load"))
     );
   }, [resolvedThreadId]);
 
   const isCoach = currentUid === coachId;
-
+  const { t } = useTranslation();
   // The person on the other end of this thread, loaded so the header can show
   // their real name and — for a coach — their real verification status rather
   // than a decorative badge.
@@ -168,18 +197,24 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
   useEffect(() => {
     const otherId = isCoach ? traineeId : coachId;
     if (!otherId) return;
-    return subscribeToUserProfile(otherId, (p) => {
-      setCounterpart({
-        name: p.name || "",
-        verified: p.verified === true,
-        photoUrl: p.profileImageUrl || null,
-      });
-    });
+    return subscribeToUserProfile(
+      otherId,
+      (p) => {
+        setCounterpart({
+          name: p.name || "",
+          verified: p.verified === true,
+          photoUrl: p.profileImageUrl || null,
+        });
+      },
+      // Leaves `counterpart` null, which already falls back to the route's
+      // name. Chat itself does not depend on this read.
+      () => setCounterpart(null)
+    );
   }, [isCoach, traineeId, coachId]);
 
   const counterpartName =
-    counterpart?.name || (isCoach ? traineeName : "") || (isCoach ? "Your client" : "Your coach");
-  const counterpartRole = isCoach ? "Your client" : "Your coach";
+    counterpart?.name || (isCoach ? traineeName : "") || (isCoach ? t("chat.yourClient") : t("chat.yourCoach"));
+  const counterpartRole = isCoach ? t("chat.yourClient") : t("chat.yourCoach");
 
   // `inverted` renders index 0 at the bottom, so the newest message must come
   // first. subscribeToChatMessages returns oldest-first (orderBy asc).
@@ -212,20 +247,23 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
       });
     } catch (error) {
       console.error("Send failed:", error);
-      setErrorText("Failed to send message.");
+      // The draft was cleared optimistically; a failed send used to lose the
+      // message outright. Put it back unless something new was typed since.
+      setDraft((current) => (current.trim() ? current : text));
+      setErrorText(t("chat.errors.send"));
     }
   };
 
   const pickAndUploadImage = async () => {
     setErrorText(null);
     if (!resolvedThreadId) {
-      setErrorText("The active conversation is not available yet.");
+      setErrorText(t("chat.errors.notReady"));
       return;
     }
 
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setErrorText("Gallery permission is required to send images.");
+      setErrorText(t("chat.errors.galleryPermission"));
       return;
     }
 
@@ -257,7 +295,8 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
         },
       });
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Image upload failed.");
+      console.error("Chat image failed:", error);
+      setErrorText(t("chat.errors.upload"));
     } finally {
       setIsUploading(false);
     }
@@ -265,6 +304,7 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
 
   return (
     <ScreenShell
+            keyboardAvoiding={false}
       /*
        * Plain string title and subtitle, so this header is rendered by exactly
        * the same styles as every other screen. It used to pass a custom node
@@ -285,7 +325,7 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
         counterpart?.verified ? (
           <View style={styles.headerMetaRow}>
             <Ionicons name="shield-checkmark" size={iconSize.sm} color={colors.success} />
-            <Text style={styles.headerVerified}>Verified coach</Text>
+            <Text style={styles.headerVerified}>{t("chat.verifiedCoach")}</Text>
           </View>
         ) : (
           counterpartRole
@@ -297,7 +337,7 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
             <Image
               source={{ uri: counterpart.photoUrl }}
               style={styles.avatarImage}
-              accessibilityLabel={`${counterpartName}'s profile photo`}
+              accessibilityLabel={t("chat.photoA11y", { name: counterpartName })}
             />
           ) : (
             <Ionicons name="person" size={iconSize.md} color={colors.textSecondary} />
@@ -356,12 +396,23 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
                   ) : null}
 
                   {item.type === "image" && item.image ? (
-                    <Image source={{ uri: item.image.url }} style={styles.imagePreview} resizeMode="cover" />
+                    /*
+                      The bubble crops to a square, so a tall photo or a flyer
+                      loses its edges — which for a message is often where the
+                      point is. Tapping opens it uncropped.
+                    */
+                    <Pressable
+                      onPress={() => setViewerUrl(item.image!.url)}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel={t("chat.openImageA11y")}
+                    >
+                      <Image source={{ uri: item.image.url }} style={styles.imagePreview} resizeMode="cover" />
+                    </Pressable>
                   ) : null}
 
                   <Text style={[styles.metaText, mine ? styles.metaMine : styles.metaCoach]}>
                     {formatTime(item.createdAt)}
-                    {mine && item.status === "read" ? " · Read" : ""}
+                    {mine && item.status === "read" ? t("chat.read") : ""}
                   </Text>
                 </View>
               </View>
@@ -377,6 +428,8 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
               style={styles.attachButton}
               disabled={isUploading || !resolvedThreadId}
               onPress={() => void pickAndUploadImage()}
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.attachA11y")}
             >
               {isUploading ? (
                 <ActivityIndicator size="small" color={colors.primary} />
@@ -388,8 +441,12 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
             <TextInput
               placeholder={
                 resolvedThreadId
-                  ? `Message ${counterpart?.name?.split(" ")[0] || (isCoach ? "your client" : "your coach")}`
-                  : "Conversation unavailable"
+                  ? counterpart?.name?.split(" ")[0]
+                    ? t("chat.placeholder", { name: counterpart.name.split(" ")[0] })
+                    : isCoach ? t("chat.placeholderClient") : t("chat.placeholderCoach")
+                  : isResolvingThread
+                    ? t("chat.opening")
+                    : t("chat.unavailable")
               }
               placeholderTextColor={colors.textTertiary}
               value={draft}
@@ -403,8 +460,16 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
               style={[styles.sendButton, (!draft.trim() || !resolvedThreadId) && styles.sendButtonDisabled]}
               onPress={sendTextMessage}
               disabled={!draft.trim() || !resolvedThreadId}
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.sendA11y")}
             >
-              <Ionicons name="send" size={20} color={colors.primaryText} />
+              {/* The paper plane points right; it should point the way text runs. */}
+              <Ionicons
+                name="send"
+                size={20}
+                color={colors.primaryText}
+                style={I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined}
+              />
             </Pressable>
           </View>
         </View>
@@ -412,6 +477,38 @@ export function CoachChatScreen({ traineeId, coachId, traineeName, threadId: thr
             keyboard is closed. */}
         {!isKeyboardVisible && <View style={{ height: 80 }} />}
       </View>
+
+      {/*
+        Full-screen image viewer.
+
+        `resizeMode="contain"` where the bubble uses "cover": the bubble is a
+        thumbnail and may crop, but the point of opening it is to see the whole
+        thing. A flyer or a screenshot is mostly unreadable otherwise.
+
+        Tapping the backdrop closes it, as well as the explicit button —
+        dismissing a photo should not require aiming.
+      */}
+      <Modal
+        visible={!!viewerUrl}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setViewerUrl(null)}
+      >
+        <Pressable style={styles.viewerOverlay} onPress={() => setViewerUrl(null)}>
+          <Pressable
+            style={styles.viewerClose}
+            onPress={() => setViewerUrl(null)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t("chat.closeImageA11y")}
+          >
+            <Ionicons name="close" size={28} color="#fff" />
+          </Pressable>
+          {viewerUrl ? (
+            <Image source={{ uri: viewerUrl }} style={styles.viewerImage} resizeMode="contain" />
+          ) : null}
+        </Pressable>
+      </Modal>
     </ScreenShell>
   );
 }
@@ -529,6 +626,27 @@ const styles = StyleSheet.create({
     borderRadius: radius.nested,
     backgroundColor: colors.surfaceInset,
   },
+  viewerOverlay: {
+    flex: 1,
+    // Near-opaque rather than a light scrim: this is a viewer, and the chat
+    // showing through behind a photo makes both harder to read.
+    backgroundColor: "rgba(0,0,0,0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  viewerImage: { width: "100%", height: "85%" },
+  viewerClose: {
+    position: "absolute",
+    top: 48,
+    end: spacing.xl,
+    zIndex: 2,
+    width: touchTarget.min,
+    height: touchTarget.min,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: touchTarget.min / 2,
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
   errorText: {
     ...typography.label,
     color: colors.danger,
@@ -586,4 +704,3 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceInset,
   },
 });
-

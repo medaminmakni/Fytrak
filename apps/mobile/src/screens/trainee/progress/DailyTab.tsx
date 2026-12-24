@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View, Text, Image, Modal, Pressable } from "react-native";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { colors } from "../../../theme/colors";
 import { spacing, radius } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
@@ -21,18 +22,47 @@ export function DailyTab() {
   const { profile: userProfile } = useUserProfile();
   const meals = useDailyNutrition(userProfile?.timezone);
   const waterMl = useDailyWater(userProfile?.timezone);
-  const { photos } = useProgressPhotos();
+  const { photos, isShared, handleShareWithCoach, isSaving } = useProgressPhotos();
 
   // One client-timezone date source for every section on the screen.
   const todayKey = useClientDateKey(userProfile?.timezone);
+  const { t, locale } = useLocaleFormat();
+  /*
+   * The CLIENT's today, named in the app language. This used the device's
+   * `new Date()` in the device locale, so the heading could name a different
+   * day from the data under it whenever the two calendars disagreed.
+   */
+  const todayLabel = useMemo(() => {
+    if (!todayKey) return "";
+    const date = new Date(`${todayKey}T00:00:00.000Z`);
+    try {
+      return new Intl.DateTimeFormat(locale, {
+        weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
+      }).format(date);
+    } catch {
+      return todayKey;
+    }
+  }, [todayKey, locale]);
 
   const todayWorkout = useMemo(() => {
     return workouts.find(w => w.date === todayKey);
   }, [workouts, todayKey]);
 
-  const todayPhoto = useMemo(() => {
-    return photos.find(p => p.date === todayKey);
-  }, [photos, todayKey]);
+  /*
+   * All of today's photos, not one.
+   *
+   * `.find` was exact while a day could hold a single photo. Now that several
+   * can exist it returns whichever happens to be first, which is not
+   * necessarily the one the coach sees — so the client would be shown
+   * something other than their own report.
+   *
+   * Matched on the client-local key with a fallback to `date`, since older
+   * documents pre-date `clientDateKey`.
+   */
+  const todayPhotos = useMemo(
+    () => photos.filter(p => (p.clientDateKey || p.date) === todayKey),
+    [photos, todayKey]
+  );
 
   const todayMetric = useMemo(() => {
     return metrics.find(m => m.date === todayKey);
@@ -62,11 +92,11 @@ export function DailyTab() {
         <View style={styles.eyebrowRow}>
           <View style={styles.dot} />
           <Typography variant="label" color={colors.primary} style={styles.eyebrow}>
-            DAILY TRACKER
+            {t("progress.dailyTracker")}
           </Typography>
         </View>
         <Typography variant="h2" style={styles.mainTitle}>
-          Today, {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+          {t("progress.todayTitle", { date: todayLabel })}
         </Typography>
       </View>
 
@@ -92,7 +122,12 @@ export function DailyTab() {
       </View>
 
       <View style={styles.section}>
-        <DailyVisualReport todayPhoto={todayPhoto} />
+        <DailyVisualReport
+          todayPhotos={todayPhotos}
+          isShared={isShared}
+          onShare={handleShareWithCoach}
+          isBusy={isSaving}
+        />
       </View>
     </ScrollView>
   );

@@ -4,6 +4,7 @@
  */
 import { View, Text, StyleSheet, Dimensions } from "react-native";
 import { LineChart } from "react-native-gifted-charts";
+import { useTranslation } from "react-i18next";
 import { Typography } from "./Typography";
 import { colors } from "../theme/colors";
 
@@ -22,17 +23,18 @@ export function TrendChart({
   color,
   yAxisOffset = 0,
   height = 200,
-  emptyLabel = "Log workouts to start the signal",
+  emptyLabel,
   yAxisLabelSuffix = "",
   variant = "default",
 }: TrendChartProps) {
+  const { t } = useTranslation();
   const { width: windowWidth } = Dimensions.get("window");
   const isCapture = variant === "capture";
   
   if (!data || data.length === 0) {
     return (
       <View style={[styles.empty, { height }]}>
-        <Typography variant="label" color={colors.textDim}>{emptyLabel}</Typography>
+        <Typography variant="label" color={colors.textDim}>{emptyLabel ?? t("insights.chartEmpty")}</Typography>
       </View>
     );
   }

@@ -1,5 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, View, Pressable, Text } from "react-native";
+import { useRoute, type RouteProp } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
+import type { TraineeTabsParamList } from "../../navigation/types";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { spacing } from "../../theme/tokens";
@@ -10,35 +13,62 @@ import { DailyTab } from "./progress/DailyTab";
 
 type TabType = "Daily" | "Insights" | "Metrics" | "Photos";
 
+/**
+ * `tab` lets a caller land on the pane it actually meant.
+ *
+ * "Weigh in" and "Photo" on the home screen both navigated to Progress with
+ * no target, so both dropped the reader on Daily and left them to find the
+ * right tab themselves — two taps away from the thing they had just asked for.
+ */
 export function ProgressScreen() {
-  const [activeTab, setActiveTab] = useState<TabType>("Daily");
+  /* Typed from the navigator's param list, so the accepted values cannot
+     drift from what callers are allowed to pass. */
+  const route = useRoute<RouteProp<TraineeTabsParamList, "Progress">>();
+  const requestedTab = route.params?.tab;
+
+  const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<TabType>(requestedTab ?? "Daily");
+
+  /*
+   * Applied on every param change, not just at mount.
+   *
+   * Progress is a tab screen and stays mounted, so initial state alone would
+   * only ever work the FIRST time — tapping "Photo" after having visited
+   * Progress once would leave whatever tab was last open.
+   *
+   * Deliberately does not reset to Daily when the param is absent: arriving
+   * via the tab bar should leave the reader where they were.
+   */
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [requestedTab]);
 
 
 
   return (
     <ScreenShell 
-      title="Progress" 
-      subtitle="Transformation tracking"
+      title={t("progress.title")} 
+      subtitle={t("progress.subtitle")}
       contentStyle={styles.shellContent}
     >
       <View style={styles.tabBar}>
         <TabButton 
-          label="DAILY" 
+          label={t("progress.tab.Daily")} 
           active={activeTab === "Daily"} 
           onPress={() => setActiveTab("Daily")} 
         />
         <TabButton 
-          label="INSIGHTS" 
+          label={t("progress.tab.Insights")} 
           active={activeTab === "Insights"} 
           onPress={() => setActiveTab("Insights")} 
         />
         <TabButton 
-          label="METRICS" 
+          label={t("progress.tab.Metrics")} 
           active={activeTab === "Metrics"} 
           onPress={() => setActiveTab("Metrics")} 
         />
         <TabButton 
-          label="PHOTOS" 
+          label={t("progress.tab.Photos")} 
           active={activeTab === "Photos"} 
           onPress={() => setActiveTab("Photos")} 
         />
@@ -83,7 +113,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     marginBottom: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#1c1c1e",
+    borderBottomColor: colors.surfaceInset,
   },
   tabBtn: {
     paddingVertical: 12,

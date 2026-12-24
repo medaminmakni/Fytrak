@@ -1,23 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from "react-native";
+import { ActivityIndicator, I18nManager, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
 import { fetchCoaches, type Coach, type CoachRequestPayload } from "../../services/userSession";
+import type { AssignmentStatus } from "../../state/types";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
+import { ErrorState } from "../../components/ErrorState";
+import { COACH_SPECIALTIES, specialtyKey } from "../../features/coaching/specialties";
+import { INTRO_MESSAGE_MAX_LENGTH } from "../../services/assignmentService";
 
-const CATEGORIES = ["All", "Powerlifting", "Bodybuilding", "Weight Loss", "Yoga", "Endurance"];
+/** "All" plus exactly the specialties a coach can choose — see specialties.ts. */
+const ALL = "All";
+const CATEGORIES: string[] = [ALL, ...COACH_SPECIALTIES];
 
 type CoachAssignmentScreenProps = {
-  onSendRequest: (coach: CoachRequestPayload) => Promise<void>;
+  onSendRequest: (coach: CoachRequestPayload, introMessage?: string | null) => Promise<void>;
+  assignmentStatus: AssignmentStatus;
+  onRequestUnavailable: (status: "pending" | "assigned") => void;
 };
 
-export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenProps) {
+export function CoachAssignmentScreen({
+  onSendRequest,
+  assignmentStatus,
+  onRequestUnavailable,
+}: CoachAssignmentScreenProps) {
   const [mode, setMode] = useState<"invite" | "discover" | "onboarding">("discover");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const { t, tCount } = useLocaleFormat();
+  /** A stored specialty in the reader's language; custom ones as written. */
+  const specialtyLabel = (value: string) => {
+    const key = specialtyKey(value);
+    return key ? t(key) : value;
+  };
+  const [selectedCategory, setSelectedCategory] = useState(ALL);
   const [searchQuery, setSearchQuery] = useState("");
   const [coachCode, setCoachCode] = useState("");
-  const [coachEmail, setCoachEmail] = useState("");
   const [introMessage, setIntroMessage] = useState("");
+
+  /*
+   * The intro message is the last field on a long page, so on Android the
+   * keyboard opened straight over it: the window resizes, but nothing scrolls
+   * the focused input into what is left. Same fix as the workout logger.
+   */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
   const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [requestSentName, setRequestSentName] = useState<string | null>(null);
@@ -25,27 +51,40 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
 
   const [coachesList, setCoachesList] = useState<Coach[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadToken, setLoadToken] = useState(0);
+
+  useEffect(() => {
+    if (assignmentStatus === "pending" || assignmentStatus === "assigned") {
+      onRequestUnavailable(assignmentStatus);
+    }
+  }, [assignmentStatus, onRequestUnavailable]);
 
   useEffect(() => {
     const loadCoaches = async () => {
+      setIsLoading(true);
+      setLoadFailed(false);
       try {
         const fetched = await fetchCoaches();
         setCoachesList(fetched);
       } catch (error) {
+        // Previously swallowed, which rendered "No experts found" — telling a
+        // trainee there were no coaches when the list had simply failed.
         console.error("Failed to load coaches:", error);
+        setLoadFailed(true);
       } finally {
         setIsLoading(false);
       }
     };
     loadCoaches();
-  }, []);
+  }, [loadToken]);
 
   const filteredCoaches = useMemo(() => {
     return coachesList
       .filter((c) => {
         const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
           c.specialties.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
-        const matchesCategory = selectedCategory === "All" ||
+        const matchesCategory = selectedCategory === ALL ||
           c.specialties.some(s => s.toLowerCase() === selectedCategory.toLowerCase());
         return matchesSearch && matchesCategory;
       });
@@ -55,34 +94,34 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
     if (mode === "invite") {
       return {
         id: coachCode.trim(),
-        name: "Invited coach",
+        name: t("findCoach.invitedCoach"),
       };
     }
     const found = coachesList.find((coach) => coach.id === selectedCoachId);
     return found ? { id: found.id, name: found.name } : null;
-  }, [coachCode, coachesList, mode, selectedCoachId]);
+  }, [coachCode, coachesList, mode, selectedCoachId, t]);
 
   const canSubmit = useMemo(() => {
     if (mode === "invite") {
       return coachCode.trim().length > 0;
     }
     return Boolean(selectedCoachId);
-  }, [coachCode, coachEmail, mode, selectedCoachId]);
+  }, [coachCode, mode, selectedCoachId]);
 
   const handleSendRequest = async () => {
-    if (!selectedCoach || isSubmitting) return;
+    if (!selectedCoach || isSubmitting || assignmentStatus === "pending" || assignmentStatus === "assigned") return;
 
     try {
       setIsSubmitting(true);
       setErrorText(null);
-      await onSendRequest(selectedCoach);
+      await onSendRequest(selectedCoach, introMessage);
       setRequestSentName(selectedCoach.name);
     } catch (error) {
       console.error("Failed to send coach request:", error);
       setErrorText(
         mode === "invite"
-          ? "Could not send this request. Make sure the coach ID is correct."
-          : "Could not send this request. Please try again."
+          ? t("findCoach.sendFailedInvite")
+          : t("findCoach.sendFailed")
       );
     } finally {
       setIsSubmitting(false);
@@ -91,8 +130,8 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
 
   return (
     <ScreenShell
-      title="Coaching"
-      subtitle="The fastest way to reach your goals"
+      title={t("findCoach.title")}
+      subtitle={t("findCoach.subtitle")}
       contentStyle={styles.shellContent}
     >
       {requestSentName ? (
@@ -100,29 +139,42 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
           <View style={styles.requestSentIcon}>
             <Ionicons name="hourglass-outline" size={28} color={colors.primary} />
           </View>
-          <Text style={styles.requestSentTitle}>Request Sent</Text>
+          <Text style={styles.requestSentTitle}>{t("findCoach.sentTitle")}</Text>
           <Text style={styles.requestSentText}>
-            Waiting for {requestSentName} to approve your coaching request. You can keep logging workouts, meals, and progress while you wait.
+            {t("findCoach.sentText", { coach: requestSentName })}
           </Text>
         </View>
       ) : isLoading ? (
         <View style={styles.loader}>
           <ActivityIndicator color={colors.primary} size="large" />
-          <Text style={styles.loaderText}>Curating top experts...</Text>
+          <Text style={styles.loaderText}>{t("findCoach.loading")}</Text>
         </View>
+      ) : loadFailed && mode === "discover" ? (
+        <ErrorState
+          title={t("findCoach.loadFailedTitle")}
+          message={t("findCoach.loadFailedMessage")}
+          onRetry={() => setLoadToken((token) => token + 1)}
+        />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ScrollView
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* ONBOARDING PROMO */}
-          {!searchQuery && selectedCategory === "All" && mode === "discover" && (
+          {!searchQuery && selectedCategory === ALL && mode === "discover" && (
             <View style={styles.promoCard}>
               <View style={styles.promoIcon}>
                 <Ionicons name="sparkles" size={24} color="#000" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.promoTitle}>Why get a coach?</Text>
-                <Text style={styles.promoDesc}>
-                  Users with a coach reach their goals 3x faster through personalized plans and real-time form checks.
-                </Text>
+                <Text style={styles.promoTitle}>{t("findCoach.promoTitle")}</Text>
+                {/* Was "3x faster … real-time form checks": a statistic nobody
+                    measured and a feature the app does not have. */}
+                <Text style={styles.promoDesc}>{t("findCoach.promoText")}</Text>
               </View>
             </View>
           )}
@@ -133,14 +185,14 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
               onPress={() => setMode("discover")}
             >
               <Ionicons name="compass" size={16} color={mode === "discover" ? "#000" : colors.textMuted} />
-              <Text style={[styles.tabText, mode === "discover" && styles.tabTextActive]}>Discover</Text>
+              <Text style={[styles.tabText, mode === "discover" && styles.tabTextActive]}>{t("findCoach.discover")}</Text>
             </Pressable>
             <Pressable
               style={[styles.tab, mode === "invite" && styles.tabActive]}
               onPress={() => setMode("invite")}
             >
               <Ionicons name="mail-open" size={16} color={mode === "invite" ? "#000" : colors.textMuted} />
-              <Text style={[styles.tabText, mode === "invite" && styles.tabTextActive]}>Invite</Text>
+              <Text style={[styles.tabText, mode === "invite" && styles.tabTextActive]}>{t("findCoach.invite")}</Text>
             </Pressable>
           </View>
 
@@ -149,7 +201,7 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
               <View style={styles.searchBox}>
                 <Ionicons name="search" size={20} color={colors.textMuted} />
                 <TextInput
-                  placeholder="Search coaches..."
+                  placeholder={t("findCoach.searchPlaceholder")}
                   placeholderTextColor={colors.textMuted}
                   style={styles.searchInput}
                   value={searchQuery}
@@ -160,15 +212,14 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryScroll}
-              >
+                contentContainerStyle={styles.categoryScroll} keyboardShouldPersistTaps="handled">
                 {CATEGORIES.map(cat => (
                   <Pressable
                     key={cat}
                     style={[styles.chip, selectedCategory === cat && styles.chipActive]}
                     onPress={() => setSelectedCategory(cat)}
                   >
-                    <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>{cat}</Text>
+                    <Text style={[styles.chipText, selectedCategory === cat && styles.chipTextActive]}>{cat === ALL ? t("findCoach.all") : specialtyLabel(cat)}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -177,7 +228,11 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
                 {filteredCoaches.length === 0 ? (
                   <View style={styles.emptyState}>
                     <Ionicons name="search-outline" size={48} color="#333" />
-                    <Text style={styles.emptyText}>No experts found in {selectedCategory}.</Text>
+                    <Text style={styles.emptyText}>
+                      {selectedCategory === ALL
+                        ? t("findCoach.emptyAll")
+                        : t("findCoach.emptyCategory", { category: specialtyLabel(selectedCategory) })}
+                    </Text>
                   </View>
                 ) : (
                   filteredCoaches.map((coach) => {
@@ -189,9 +244,17 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
                         style={[styles.coachCard, isSelected && styles.coachCardActive]}
                       >
                         <View style={styles.coachAvatar}>
-                          <Text style={styles.avatarText}>{coach.name[0]}</Text>
+                          {coach.profileImageUrl ? (
+                            <Image
+                              source={{ uri: coach.profileImageUrl }}
+                              style={styles.avatarImage}
+                              accessibilityLabel={t("findCoach.photoA11y", { name: coach.name })}
+                            />
+                          ) : (
+                            <Text style={styles.avatarText}>{coach.name[0]}</Text>
+                          )}
                           {coach.verified && (
-                            <View style={styles.verifiedIcon}>
+                            <View style={styles.verifiedIcon} accessibilityLabel={t("findCoach.verifiedA11y")}>
                               <Ionicons name="checkmark-sharp" size={10} color="#000" />
                             </View>
                           )}
@@ -200,21 +263,37 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
                         <View style={styles.coachInfo}>
                           <View style={styles.nameRow}>
                             <Text style={styles.coachName}>{coach.name}</Text>
-                            <View style={styles.ratingBox}>
-                              <Ionicons name="star" size={12} color={colors.primary} />
-                              <Text style={styles.ratingText}>{coach.rating}</Text>
-                            </View>
+                            {/* Only a stored rating. It used to default to 4.9 for everyone. */}
+                            {coach.rating !== null ? (
+                              <View style={styles.ratingBox}>
+                                <Ionicons name="star" size={12} color={colors.primary} />
+                                <Text style={styles.ratingText}>{coach.rating}</Text>
+                              </View>
+                            ) : null}
                           </View>
-                          <Text style={styles.specialties}>{coach.specialties.join(", ")}</Text>
+                          {coach.specialties.length > 0 ? (
+                            <Text style={styles.specialties}>{coach.specialties.map(specialtyLabel).join(", ")}</Text>
+                          ) : null}
                           <View style={styles.metaRow}>
-                            <View style={styles.metaItem}>
-                              <Ionicons name="time-outline" size={14} color={colors.textMuted} />
-                              <Text style={styles.metaText}>{coach.responseTime}</Text>
-                            </View>
-                            <View style={styles.metaItem}>
-                              <Ionicons name="people-outline" size={14} color={colors.textMuted} />
-                              <Text style={styles.metaText}>{coach.clients}+ clients</Text>
-                            </View>
+                            {coach.responseTime ? (
+                              <View style={styles.metaItem}>
+                                <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+                                <Text style={styles.metaText}>{coach.responseTime}</Text>
+                              </View>
+                            ) : null}
+                            {/*
+                              Omitted when the coach has not published a count.
+                              Rendering `null` as "0 clients" would state a fact
+                              about their practice that nobody measured.
+                            */}
+                            {coach.clients !== null ? (
+                              <View style={styles.metaItem}>
+                                <Ionicons name="people-outline" size={14} color={colors.textMuted} />
+                                <Text style={styles.metaText}>
+                                  {tCount("findCoach.clients", coach.clients)}
+                                </Text>
+                              </View>
+                            ) : null}
                           </View>
                         </View>
 
@@ -232,54 +311,41 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
           ) : (
             <View style={styles.inviteForm}>
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Coach ID</Text>
+                <Text style={styles.label}>{t("findCoach.coachId")}</Text>
                 <TextInput
-                  placeholder="Enter the exact coach ID"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder={t("findCoach.coachIdPlaceholder")}
                   placeholderTextColor={colors.textMuted}
                   style={styles.input}
                   value={coachCode}
                   onChangeText={setCoachCode}
                 />
               </View>
-              <View style={styles.dividerBox}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>EMAIL LOOKUP COMING LATER</Text>
-                <View style={styles.dividerLine} />
-              </View>
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Coach Email</Text>
-                <TextInput
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  placeholder="Use discover or enter coach ID for now"
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.input, styles.disabledInput]}
-                  value={coachEmail}
-                  onChangeText={setCoachEmail}
-                  editable={false}
-                />
-              </View>
+              <Text style={styles.hintText}>{t("findCoach.coachIdHint")}</Text>
             </View>
           )}
 
           <View style={styles.footer}>
-            <Text style={styles.label}>Intro Message (optional)</Text>
+            <Text style={styles.label}>{t("findCoach.introLabel")}</Text>
             <TextInput
               multiline
-              placeholder="Hi coach, I'm ready to transform my physique..."
+              maxLength={INTRO_MESSAGE_MAX_LENGTH}
+              placeholder={t("findCoach.introPlaceholder")}
               placeholderTextColor={colors.textMuted}
               style={[styles.input, styles.messageInput]}
               value={introMessage}
               onChangeText={setIntroMessage}
             />
+            <Text style={styles.hintText}>{t("findCoach.introHint")}</Text>
 
             <Pressable
               style={[styles.submitBtn, (!canSubmit || isSubmitting) && styles.submitBtnDisabled]}
               disabled={!canSubmit || isSubmitting}
               onPress={() => void handleSendRequest()}
             >
-              {isSubmitting ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.submitBtnText}>SEND REQUEST</Text>}
-              <Ionicons name="arrow-forward" size={18} color={colors.primaryText} />
+              {isSubmitting ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.submitBtnText}>{t("findCoach.send")}</Text>}
+              <Ionicons name={I18nManager.isRTL ? "arrow-back" : "arrow-forward"} size={18} color={colors.primaryText} />
             </Pressable>
             {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
           </View>
@@ -290,6 +356,7 @@ export function CoachAssignmentScreen({ onSendRequest }: CoachAssignmentScreenPr
 }
 
 const styles = StyleSheet.create({
+  hintText: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 6 },
   shellContent: {
     paddingBottom: 0,
   },
@@ -305,16 +372,23 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   scroll: {
-    paddingBottom: 40,
+    /*
+     * Room to scroll the last field clear of the keyboard.
+     *
+     * 40 was enough to see the send button at rest, but the intro message sits
+     * directly above it — with nothing below, there was nowhere to scroll to
+     * even once the focused field was measured.
+     */
+    paddingBottom: 220,
   },
   tabContainer: {
     flexDirection: "row",
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     borderRadius: 12,
     padding: 4,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   tab: {
     flex: 1,
@@ -371,12 +445,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   chipActive: {
     backgroundColor: colors.primary,
@@ -394,13 +468,13 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     borderRadius: 14,
     paddingHorizontal: 16,
     height: 52,
     gap: 12,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
     marginBottom: 16,
   },
   searchInput: {
@@ -426,11 +500,11 @@ const styles = StyleSheet.create({
   },
   coachCard: {
     flexDirection: "row",
-    backgroundColor: "#161616",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
     alignItems: "center",
     gap: 16,
   },
@@ -442,7 +516,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#2c2c2e",
+    backgroundColor: colors.surfaceInset,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
@@ -452,6 +526,10 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 24,
     fontWeight: "900",
+  },
+  avatarImage: {
+    width: "100%",
+    height: "100%",
   },
   verifiedIcon: {
     position: "absolute",
@@ -464,7 +542,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#161616",
+    borderColor: colors.surface,
   },
   coachInfo: {
     flex: 1,
@@ -483,7 +561,7 @@ const styles = StyleSheet.create({
   ratingBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#2c2c2e",
+    backgroundColor: colors.surfaceInset,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -519,11 +597,11 @@ const styles = StyleSheet.create({
   },
   inviteForm: {
     gap: 20,
-    backgroundColor: "#161616",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   inputGroup: {
     gap: 8,
@@ -557,7 +635,7 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "#2c2c2e",
+    backgroundColor: colors.surfaceInset,
   },
   dividerText: {
     color: colors.textDim,
@@ -571,10 +649,10 @@ const styles = StyleSheet.create({
   messageInput: {
     height: 100,
     textAlignVertical: "top",
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     color: "#ffffff",
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   submitBtn: {
     backgroundColor: colors.primary,
@@ -614,11 +692,11 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 24,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   requestSentTitle: {
     color: "#ffffff",
@@ -633,7 +711,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   errorText: {
-    color: "#ff4444",
+    color: colors.danger,
     fontSize: 13,
     fontWeight: "700",
     textAlign: "center",

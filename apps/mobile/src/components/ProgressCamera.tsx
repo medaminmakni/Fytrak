@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import * as Haptics from "expo-haptics";
 import { colors } from "../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../theme/tokens";
@@ -30,6 +31,7 @@ interface ProgressCameraProps {
 const GHOST_OPACITY_STEPS = [0.2, 0.35, 0.5] as const;
 
 export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCameraProps) {
+  const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
   const [isCapturing, setIsCapturing] = useState(false);
   const [facing, setFacing] = useState<"back" | "front">("back");
@@ -68,17 +70,17 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
     };
     return (
       <View style={[styles.container, styles.permissionContainer]}>
-        <Text style={styles.message}>Fytrak needs camera access to take progress photos.</Text>
+        <Text style={styles.message}>{t("camera.permissionMessage")}</Text>
         <Pressable style={styles.permissionButton} onPress={requestOrOpenSettings}>
           <Text style={styles.permissionButtonText}>
-            {permission.canAskAgain ? "Grant permission" : "Open settings"}
+            {permission.canAskAgain ? t("camera.grant") : t("camera.openSettings")}
           </Text>
         </Pressable>
         <Pressable
           style={styles.permissionClose}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close camera"
+          accessibilityLabel={t("camera.closeA11y")}
           hitSlop={12}
         >
           <Ionicons name="close" size={iconSize.lg} color={colors.text} />
@@ -102,7 +104,7 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
       if (photo) onCapture(photo.uri);
     } catch (error) {
       console.error("[ProgressCamera] Capture failed:", error);
-      ToastService.error("Camera error", "The photo could not be captured. Try again, or import one from your gallery.");
+      ToastService.error(t("camera.errorTitle"), t("camera.errorMessage"));
     } finally {
       setIsCapturing(false);
     }
@@ -147,7 +149,7 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
             style={styles.iconButton}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Close camera"
+            accessibilityLabel={t("camera.closeA11y")}
           >
             <Ionicons name="close" size={iconSize.lg} color={colors.text} />
           </Pressable>
@@ -157,7 +159,7 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
             onPress={() => setFacing((previous) => (previous === "back" ? "front" : "back"))}
             accessibilityRole="button"
             accessibilityLabel={
-              facing === "back" ? "Switch to front camera" : "Switch to back camera"
+              facing === "back" ? t("camera.toFront") : t("camera.toBack")
             }
           >
             <Ionicons name="camera-reverse" size={iconSize.lg} color={colors.text} />
@@ -172,8 +174,8 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
                 onPress={() => setIsGuideVisible((previous) => !previous)}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: showGuide }}
-                accessibilityLabel="Align with last photo"
-                accessibilityHint="Shows your previous photo faintly behind the viewfinder"
+                accessibilityLabel={t("camera.align")}
+                accessibilityHint={t("camera.alignHint")}
               >
                 <Ionicons
                   name={showGuide ? "layers" : "layers-outline"}
@@ -181,7 +183,7 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
                   color={showGuide ? colors.primary : colors.text}
                 />
                 <Text style={[styles.guideLabel, showGuide && styles.guideLabelActive]}>
-                  Align with last photo
+                  {t("camera.align")}
                 </Text>
               </Pressable>
 
@@ -192,9 +194,9 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
                     setGuideStep((previous) => (previous + 1) % GHOST_OPACITY_STEPS.length)
                   }
                   accessibilityRole="button"
-                  accessibilityLabel={`Guide strength ${Math.round(
-                    GHOST_OPACITY_STEPS[guideStep] * 100,
-                  )} percent. Tap to change.`}
+                  accessibilityLabel={t("camera.guideStrengthA11y", {
+                    percent: Math.round(GHOST_OPACITY_STEPS[guideStep] * 100),
+                  })}
                 >
                   <Text style={styles.guideStepText}>
                     {Math.round(GHOST_OPACITY_STEPS[guideStep] * 100)}%
@@ -210,7 +212,7 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
               onPress={() => void takePicture()}
               disabled={isCapturing}
               accessibilityRole="button"
-              accessibilityLabel="Take photo"
+              accessibilityLabel={t("camera.takePhotoA11y")}
               accessibilityState={{ disabled: isCapturing, busy: isCapturing }}
             >
               {isCapturing ? (

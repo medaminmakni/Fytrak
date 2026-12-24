@@ -28,9 +28,12 @@ export const getCoachRequestId = (traineeId: string, coachId: string): string =>
   return `${traineeId}_${coachId}`;
 };
 
+export const INTRO_MESSAGE_MAX_LENGTH = 500;
+
 export const requestCoachAssignment = async (
   traineeId: string,
-  coach: { id: string; name: string }
+  coach: { id: string; name: string },
+  introMessage?: string | null,
 ): Promise<void> => {
   const currentUid = auth.currentUser?.uid;
   if (!currentUid || currentUid !== traineeId) {
@@ -85,6 +88,9 @@ export const requestCoachAssignment = async (
     coachName: coach.name.trim(),
     traineeName: trainee.name || "Anonymous",
     traineeGoal: basic.goal || trainee.goal || "General Fitness",
+    // The screen always collected this and never sent it, so the coach
+    // never read a word of it.
+    introMessage: introMessage?.trim().slice(0, INTRO_MESSAGE_MAX_LENGTH) || null,
     status: "pending",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -131,20 +137,17 @@ export const resolveCoachRequest = async (traineeId: string, accept: boolean): P
   const requestId = getCoachRequestId(traineeId, coachId);
   const requestRef = doc(db, coachRequestsCollection, requestId);
   const traineeRef = doc(db, usersCollection, traineeId);
-  const [requestSnapshot, traineeSnapshot] = await Promise.all([
-    getDoc(requestRef),
-    getDoc(traineeRef),
-  ]);
+  // A pending coach may read the request, but must not receive the trainee's
+  // full user/profile document before an assignment exists. The atomic batch
+  // below is the authority for the trainee-side preconditions: Firestore rules
+  // require the user to still be pending for this coach in the same commit.
+  const requestSnapshot = await getDoc(requestRef);
   const requestData = requestSnapshot.data();
-  const trainee = traineeSnapshot.data();
   if (!requestSnapshot.exists() || requestData?.status !== "pending") {
     throw new Error("This coach request is no longer pending.");
   }
   if (requestData.coachId !== coachId || requestData.traineeId !== traineeId) {
     throw new Error("You cannot review this request.");
-  }
-  if (!traineeSnapshot.exists() || trainee?.assignmentStatus !== "pending" || trainee.selectedCoachId !== coachId) {
-    throw new Error("The trainee request state changed. Refresh and try again.");
   }
 
   const batch = writeBatch(db);
@@ -289,6 +292,9 @@ export const subscribeToPendingCoachRequests = (
           ...data,
           traineeName: data.traineeName || "Anonymous",
           traineeGoal: data.traineeGoal || "General Fitness",
+          introMessage: typeof data.introMessage === "string" && data.introMessage.trim()
+            ? data.introMessage
+            : null,
         };
       });
 

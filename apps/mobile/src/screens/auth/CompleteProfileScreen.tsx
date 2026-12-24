@@ -5,6 +5,7 @@
 // if that's no longer true, delete this file along with this comment.
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,6 +19,10 @@ type CompleteProfileScreenProps = {
 };
 
 export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps) {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
   const [goal, setGoal] = useState("");
   // Basic Stats
   const [weight, setWeight] = useState(75);
@@ -67,15 +72,22 @@ export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps
 
   return (
     <ScreenShell
+            keyboardAvoiding={false}
       title="Personalize"
       subtitle="Just a few basics to get started"
       contentStyle={styles.shellContent}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // Android resizes the window itself (softwareKeyboardLayoutMode), so
+        // "height" here shrank the layout twice. Matches the other form screens.
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ScrollView
+            ref={scrollRef}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
 
           {/* Section: Basic Info */}
           <SectionTitle title="General stats" icon="person" />
@@ -191,26 +203,26 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 60, marginTop: 10, gap: 16 },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginStart: 8, marginTop: 8 },
   sectionTitleText: { color: colors.primary, fontSize: 13, fontWeight: "900", letterSpacing: 1 },
-  card: { backgroundColor: "#161616", borderRadius: 24, padding: 20, borderWidth: 1, borderColor: "#2c2c2e", gap: 16 },
+  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: colors.surfaceInset, gap: 16 },
   inputGroup: { gap: 8 },
   row: { flexDirection: "row", gap: 12 },
   label: { color: colors.textMuted, fontSize: 14, fontWeight: "700", marginStart: 2 },
-  input: { backgroundColor: "#1c1c1e", borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, color: "#ffffff", fontSize: 15, fontWeight: "600", borderWidth: 1, borderColor: "#2c2c2e" },
+  input: { backgroundColor: colors.surfaceInset, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, color: "#ffffff", fontSize: 15, fontWeight: "600", borderWidth: 1, borderColor: colors.surfaceInset },
   textArea: { minHeight: 80, textAlignVertical: "top", paddingTop: 12 },
-  stepperContainer: { flexDirection: "row", alignItems: "center", backgroundColor: "#1c1c1e", borderRadius: 14, borderWidth: 1, borderColor: "#2c2c2e", height: 48, overflow: "hidden" },
+  stepperContainer: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceInset, borderRadius: 14, borderWidth: 1, borderColor: colors.surfaceInset, height: 48, overflow: "hidden" },
   stepperBtn: { width: 40, height: "100%", alignItems: "center", justifyContent: "center" },
   stepperValueText: { flex: 1, color: "#ffffff", fontSize: 16, fontWeight: "800", textAlign: "center" },
-  dateSelector: { flexDirection: "row", alignItems: "center", backgroundColor: "#1c1c1e", borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, gap: 12, borderWidth: 1, borderColor: "#2c2c2e" },
+  dateSelector: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceInset, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, gap: 12, borderWidth: 1, borderColor: colors.surfaceInset },
   dateText: { color: "#ffffff", fontSize: 15, fontWeight: "600" },
   levelRow: { flexDirection: "row", gap: 8 },
-  levelPill: { flex: 1, backgroundColor: "#1c1c1e", borderRadius: 12, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: "#2c2c2e" },
+  levelPill: { flex: 1, backgroundColor: colors.surfaceInset, borderRadius: 12, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: colors.surfaceInset },
   levelPillActive: { borderColor: colors.primary, backgroundColor: "#22251a" },
   levelPillText: { color: colors.textDim, fontWeight: "900", fontSize: 11, textAlign: "center" },
   levelPillTextActive: { color: colors.primary },
   finishBtn: { backgroundColor: colors.primary, borderRadius: 18, height: 62, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 12, shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
   finishBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 16, letterSpacing: 1 },
   disabledButton: { opacity: 0.5 },
-  errorText: { color: "#ff4444", textAlign: "center", fontSize: 14, fontWeight: "600", marginTop: 10 },
-  infoBox: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#161616", padding: 16, borderRadius: 20, borderWidth: 1, borderColor: "#2c2c2e", marginTop: 10 },
+  errorText: { color: colors.danger, textAlign: "center", fontSize: 14, fontWeight: "600", marginTop: 10 },
+  infoBox: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.surfaceInset, marginTop: 10 },
   infoText: { flex: 1, color: colors.textMuted, fontSize: 13, fontWeight: "500", lineHeight: 18 },
 });

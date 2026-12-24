@@ -1,16 +1,77 @@
 import { ToastService } from "../../components/Toast";
-import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, Dimensions } from "react-native";
+import {
+    MAX_PROGRAM_WEEKS,
+    MAX_SESSIONS_PER_WEEK,
+    PROGRAM_LEVELS,
+    generateScaffold,
+    validateProgram,
+    type ProgramIssueTarget,
+    type ProgramLevel,
+    type ProgramValidationIssue,
+} from "../../features/programs/programSchedule";
+import { SessionExerciseEditor } from "../../features/programs/components/SessionExerciseEditor";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, StyleSheet, TextInput, ScrollView, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, BackHandler } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
+import { iconSize, radius, spacing, touchTarget, typography } from "../../theme/tokens";
 import { Ionicons } from "@expo/vector-icons";
-import { saveProgram, ProgramWeek, ProgramSession } from "../../services/userSession";
+import { saveProgram, saveCoachTemplate, updateCoachTemplate, subscribeToCoachTemplates, type CoachTemplate, ProgramWeek, ProgramSession } from "../../services/userSession";
+import { TemplateLibraryModal } from "../../components/coach/TemplateLibraryModal";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { auth } from "../../config/firebase";
-import { parseDayOffsetInput, parseScheduleDateInput } from "../../features/plans/scheduleInput";
+import { parseScheduleDateInput } from "../../features/plans/scheduleInput";
+import {
+    formatClientProgramDate,
+    parseSessionProgramDate,
+    programWeekDateRange,
+    resolveSessionProgramDate,
+} from "../../features/programs/programDateInput";
+import { getClientTodayDateKey, isValidDateKey } from "../../utils/dateKeys";
 import { Typography } from "../../components/Typography";
-
-const { width } = Dimensions.get("window");
+import { DateField } from "../../components/DateField";
+import { PrimaryButton } from "../../components/Button";
+import { Surface } from "../../components/Surface";
+import { TextField } from "../../components/TextField";
+import { SectionTitle } from "../../components/SectionTitle";
+import { IconButton } from "../../components/IconButton";
+import { MetricStepper } from "../../components/MetricStepper";
+import {
+    discardDraftWarning,
+    draftSavedLabel,
+    draftSummaryLabel,
+    leaveBuilderMessage,
+    type ProgramBuilderDraftV1,
+} from "../../features/programs/programBuilderDraft";
+import {
+    clearProgramBuilderDraft,
+    loadProgramBuilderDraft,
+    saveProgramBuilderDraft,
+} from "../../features/programs/programBuilderDraftStorage";
+import { subscribeToProgramsForOverlap, type Program } from "../../services/programService";
+import {
+    detectProgramOverlaps,
+    overlapReadWindow,
+    programReviewSummary,
+    reviewSessionRows,
+    weeklyScheduleRows,
+    type ProgramOverlap,
+} from "../../features/programs/programReview";
+import {
+    addSessionToWeek as addSessionToWeekIn,
+    builderStructureSignature,
+    canAddSession,
+    copyWeekInto,
+    copyWeekTargets,
+    programIssueScrollOffset,
+    scheduleSummary,
+    scaffoldParametersAreStale,
+    sessionRow,
+    weekRangeLabel,
+    type BuilderWeek,
+    type BuilderScaffoldConfig,
+    type CopyWeekTarget,
+} from "../../features/programs/programBuilder";
 
 export function CreateProgramScreen() {
     const route = useRoute<any>();
@@ -18,58 +79,130 @@ export function CreateProgramScreen() {
     // Guarded: the app registers a `fytrak://` deep-link scheme and React
     // Navigation restores persisted state, so this screen can be entered with
     // no params — destructuring directly would throw an uncatchable TypeError.
-    const { traineeId = "", traineeName = "" } = route.params ?? {};
+    const {
+        traineeId = "",
+        traineeName = "",
+        initialDateKey = "",
+        templateMode = false,
+        template = null,
+    } = route.params ?? {};
 
-    const [title, setTitle] = useState("");
-    // Blank = unscheduled program, matching every pre-Phase-D document.
-    const [startDate, setStartDate] = useState("");
-    const [description, setDescription] = useState("");
-    const [level, setLevel] = useState<"BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT">("INTERMEDIATE");
-    const [durationWeeks, setDurationWeeks] = useState("4");
+    /*
+     * TEMPLATE MODE.
+     *
+     * A library template has no client and no start date, so the scheduling
+     * half of this screen is ABSENT rather than disabled: no date field, no
+     * overlap query, no date-dependent validation. Everything above that — the
+     * weeks, the sessions, the exercise editor — is identical, which is the
+     * whole reason for reusing this screen instead of writing a fourth builder.
+     *
+     * Derived from the ABSENCE OF A TRAINEE as well as the flag, so a caller
+     * cannot half-configure it into a state where it thinks it is assigning to
+     * nobody.
+     */
+    const isTemplate = templateMode || !traineeId;
+    const existingTemplate = template as { id?: string; title?: string; data?: any } | null;
+
+    const [title, setTitle] = useState(existingTemplate?.title ?? "");
+    // Programs created by this screen are dated on the client's calendar.
+    // Legacy unscheduled documents remain readable; this builder no longer
+    // creates more of them because they cannot drive a daily plan safely.
+    /*
+     * Defaults to TODAY when the caller supplied no date.
+     *
+     * Every session's date picker is disabled while the program has no start
+     * date — session days are offsets from it, so there is nothing to anchor
+     * to. That meant a builder opened without a date (a template, or "New
+     * program" from anywhere that does not pass one) rendered a screen where
+     * tapping a session date did nothing at all, with the reason buried in a
+     * truncated placeholder.
+     *
+     * Today is a real date, visible in the field, editable in one tap, and
+     * confirmed at the review gate before anything is written — it is a
+     * starting point, not a decision made on the coach's behalf.
+     */
+    const [startDate, setStartDate] = useState(
+        initialDateKey || getClientTodayDateKey(null)
+    );
+    const [description, setDescription] = useState(existingTemplate?.data?.description ?? "");
+    const [level, setLevel] = useState<ProgramLevel>(existingTemplate?.data?.level ?? "INTERMEDIATE");
+    const [durationWeeks, setDurationWeeks] = useState(
+        existingTemplate?.data?.durationWeeks ? String(existingTemplate.data.durationWeeks) : "4"
+    );
     const [sessionsPerWeek, setSessionsPerWeek] = useState("3");
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [weeks, setWeeks] = useState<ProgramWeek[]>([]);
-    const [outlineReady, setOutlineReady] = useState(false);
+    const [weeks, setWeeks] = useState<ProgramWeek[]>(
+        Array.isArray(existingTemplate?.data?.weeks) ? existingTemplate!.data.weeks : []
+    );
+    /* A template being edited already has weeks, so the outline step is behind
+       it — otherwise the coach would be asked to scaffold over their own work. */
+    const [outlineReady, setOutlineReady] = useState(
+        Array.isArray(existingTemplate?.data?.weeks) && existingTemplate!.data.weeks.length > 0
+    );
+    const [validationIssues, setValidationIssues] = useState<ProgramValidationIssue[]>([]);
+    const [sessionDateDrafts, setSessionDateDrafts] = useState<Record<string, string>>({});
+    const [sessionDateErrors, setSessionDateErrors] = useState<Record<string, string>>({});
+    const [sessionDurationDrafts, setSessionDurationDrafts] = useState<Record<string, string>>({});
+    const [sessionDurationErrors, setSessionDurationErrors] = useState<Record<string, string>>({});
+    const [scaffoldConfig, setScaffoldConfig] = useState<BuilderScaffoldConfig | null>(null);
+    const [scaffoldBaseline, setScaffoldBaseline] = useState("");
+    /** Which session's exercises are open for editing, if any. */
+    const [editing, setEditing] = useState<{ weekId: string; sessionId: string } | null>(null);
 
     const weeksNum = useMemo(() => parseInt(durationWeeks) || 0, [durationWeeks]);
     const sessionsNum = useMemo(() => parseInt(sessionsPerWeek) || 0, [sessionsPerWeek]);
+    const scaffoldDurationWeeks = scaffoldConfig?.durationWeeks ?? weeksNum;
+    const scaffoldStale = outlineReady
+        && scaffoldParametersAreStale(scaffoldConfig, weeksNum, sessionsNum);
+    const scaffoldDirty = outlineReady
+        && scaffoldBaseline !== builderStructureSignature(weeks as unknown as BuilderWeek[]);
+
+    /**
+     * Builds the scaffold, after asking if that would destroy work.
+     *
+     * Regenerating used to silently replace every week — a coach who had filled
+     * in three sessions and then nudged "sessions per week" lost all of it with
+     * no warning. Ids also came from position (`w1-s1`), so duplicating a week
+     * produced two sessions sharing an identity, and completion — which matches
+     * on session id — would have credited both.
+     */
+    const buildScaffold = () => {
+        const next = generateScaffold(weeksNum, sessionsNum);
+        if (next.length === 0) {
+            ToastService.error(
+                "Check the numbers",
+                `Duration must be 1–${MAX_PROGRAM_WEEKS} weeks and sessions per week 1–${MAX_SESSIONS_PER_WEEK}.`,
+            );
+            return;
+        }
+        setWeeks(next as unknown as ProgramWeek[]);
+        setScaffoldConfig({ durationWeeks: weeksNum, sessionsPerWeek: sessionsNum });
+        setScaffoldBaseline(builderStructureSignature(next as unknown as BuilderWeek[]));
+        setOutlineReady(true);
+        setValidationIssues([]);
+        setSessionDateDrafts({});
+        setSessionDateErrors({});
+        setSessionDurationDrafts({});
+        setSessionDurationErrors({});
+    };
 
     const generateOutline = () => {
-        if (weeksNum < 1 || weeksNum > 16) {
-            ToastService.error("Invalid Input", "Duration must be between 1 and 16 weeks.");
-            return;
-        }
-        if (sessionsNum < 1 || sessionsNum > 7) {
-            ToastService.error("Invalid Input", "Sessions per week must be between 1 and 7.");
-            return;
-        }
-
-        const generatedWeeks: ProgramWeek[] = [];
-        for (let w = 1; w <= weeksNum; w++) {
-            const sessions: ProgramSession[] = [];
-            for (let s = 1; s <= sessionsNum; s++) {
-                sessions.push({
-                    id: `w${w}-s${s}`,
-                    sessionNumber: s,
-                    title: `Session ${s}`,
-                    estimatedMinutes: 60,
-                    exercises: [],
-                    isCompleted: false,
-                });
-            }
-            generatedWeeks.push({
-                id: `week-${w}`,
-                weekNumber: w,
-                title: `Week ${w}`,
-                sessions,
+        if (outlineReady && (scaffoldDirty || scaffoldStale)) {
+            ToastService.confirm({
+                title: "Replace the scaffold?",
+                message: "Regenerating replaces session dates, titles, durations, exercises, and manual add/remove changes.",
+                confirmLabel: "Replace",
+                destructive: true,
+                onConfirm: buildScaffold,
             });
+            return;
         }
-        setWeeks(generatedWeeks);
-        setOutlineReady(true);
+        buildScaffold();
     };
 
     const updateWeekTitle = (weekId: string, value: string) => {
         setWeeks((prev) => prev.map((week) => (week.id === weekId ? { ...week, title: value } : week)));
+        setValidationIssues([]);
     };
 
     const updateSessionTitle = (weekId: string, sessionId: string, value: string) => {
@@ -84,55 +217,404 @@ export function CreateProgramScreen() {
                 };
             })
         );
-    };
-
-    const duplicateWeek = (weekId: string) => {
-        setWeeks((prev) => {
-            const index = prev.findIndex((week) => week.id === weekId);
-            if (index === -1) return prev;
-            const source = prev[index];
-            const nextWeekNumber = prev.length + 1;
-            const clonedSessions = source.sessions.map((session, idx) => ({
-                ...session,
-                id: `w${nextWeekNumber}-s${idx + 1}`,
-                sessionNumber: idx + 1,
-            }));
-            const newWeek: ProgramWeek = {
-                ...source,
-                id: `week-${nextWeekNumber}`,
-                weekNumber: nextWeekNumber,
-                title: `Week ${nextWeekNumber}`,
-                sessions: clonedSessions,
-            };
-            return [...prev, newWeek];
-        });
-    };
-
-    const addSessionToWeek = (weekId: string) => {
-        setWeeks((prev) =>
-            prev.map((week) => {
-                if (week.id !== weekId) return week;
-                const nextNumber = week.sessions.length + 1;
-                const session: ProgramSession = {
-                    id: `${week.id}-s${nextNumber}`,
-                    sessionNumber: nextNumber,
-                    title: `Session ${nextNumber}`,
-                    estimatedMinutes: 60,
-                    exercises: [],
-                    isCompleted: false,
-                };
-                return { ...week, sessions: [...week.sessions, session] };
-            })
-        );
+        setValidationIssues([]);
     };
 
     /**
-     * Sets a session's explicit day offset from the program start.
-     * 0 is the start day. Blank clears it, leaving the session unscheduled.
+     * Copying names its destination instead of appending a week.
+     *
+     * The previous "duplicate" pushed a new week onto the array while leaving
+     * `durationWeeks` untouched, so a four-week program grew a fifth week whose
+     * sessions sat outside `programDayCount(4)` — valid-looking on screen and
+     * rejected only at final validation. Duration is the coach's decision.
      */
-    const updateSessionDayOffset = (weekId: string, sessionId: string, raw: string) => {
-        const parsed = parseDayOffsetInput(raw);
-        if (!parsed.ok) return; // reject the keystroke rather than store garbage
+    /*
+     * The review gate. Assignment is the one irreversible write in this flow and
+     * V0 has no edit path afterwards, so it gets a deliberate stop rather than a
+     * dialog that is dismissed reflexively.
+     */
+    const [reviewing, setReviewing] = useState(false);
+    const [overlapAcknowledged, setOverlapAcknowledged] = useState(false);
+    /** The client's existing programs, read only to describe overlaps. */
+    const [existingPrograms, setExistingPrograms] = useState<Program[]>([]);
+    const [overlapReadStatus, setOverlapReadStatus] = useState<"loading" | "ready" | "error" | "truncated">("loading");
+    const [reviewSessionOpenId, setReviewSessionOpenId] = useState<string | null>(null);
+    const [assignmentOutcome, setAssignmentOutcome] = useState<
+        | { kind: "success"; detail: string }
+        | { kind: "failure"; detail: string }
+        | null
+    >(null);
+
+    /*
+     * The draft is LOCAL. Nothing here has been published, and the copy in
+     * every dialog below is careful to say so — a coach who reads "saved" as
+     * "the client has this" stops working on a program that was never sent.
+     */
+    const [resumable, setResumable] = useState<ProgramBuilderDraftV1 | null>(null);
+    const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+    const [draftDirty, setDraftDirty] = useState(false);
+    const publishedRef = useRef(false);
+    const coachId = auth.currentUser?.uid ?? "";
+
+    /*
+     * STARTING FROM A TEMPLATE.
+     *
+     * The same affordance the workout prescriber has. Without it a coach who
+     * has built a library can only reach it by leaving this screen, finding
+     * the template and coming back through it — so the library would exist and
+     * the place that needs it would not know.
+     *
+     * Offered only when ASSIGNING. A template opened in template mode is
+     * already the thing being edited; letting it swallow another one is a way
+     * to lose work with a mis-tap.
+     */
+    const [programTemplates, setProgramTemplates] = useState<CoachTemplate[]>([]);
+    const [libModalVisible, setLibModalVisible] = useState(false);
+    const [libSearchQuery, setLibSearchQuery] = useState("");
+
+    useEffect(() => {
+        if (isTemplate || !coachId) return;
+        return subscribeToCoachTemplates(coachId, "program", setProgramTemplates);
+    }, [isTemplate, coachId]);
+
+    const filteredProgramTemplates = useMemo(
+        () => programTemplates.filter((item) =>
+            item.title.toLowerCase().includes(libSearchQuery.trim().toLowerCase())),
+        [programTemplates, libSearchQuery],
+    );
+
+    /*
+     * Replaces the STRUCTURE and leaves the start date alone.
+     *
+     * The date is the one decision a template cannot make, and it is often
+     * already chosen — the coach arrived here from a specific day in the
+     * client's report.
+     */
+    const applyProgramTemplate = (item: CoachTemplate) => {
+        const templateWeeks = Array.isArray(item.data?.weeks) ? item.data.weeks : [];
+        setTitle(item.title);
+        setDescription(item.data?.description ?? "");
+        if (item.data?.level) setLevel(item.data.level);
+        if (item.data?.durationWeeks) setDurationWeeks(String(item.data.durationWeeks));
+        setWeeks(templateWeeks);
+        setOutlineReady(templateWeeks.length > 0);
+        setScaffoldConfig(null);
+        setValidationIssues([]);
+        setLibModalVisible(false);
+        ToastService.success("Template applied", "Set the start date, then review before assigning.");
+    };
+
+
+    const [copySource, setCopySource] = useState<string | null>(null);
+    const [pendingCopy, setPendingCopy] = useState<CopyWeekTarget | null>(null);
+
+    /*
+     * Where the scaffold, week cards, and session cards sit in their parents.
+     *
+     * Measured rather than computed: cards vary in height with the number
+     * of sessions and whether any carry an error line, so any arithmetic guess
+     * would drift further down a twelve-week program — exactly where a coach
+     * most needs the jump to land.
+     */
+    const scrollRef = useRef<ScrollView | null>(null);
+    // onLayout coordinates are parent-relative. Preserve each nesting level
+    // so issue navigation can reach the exact session without height guesses.
+    const scaffoldOffset = useRef(0);
+    const weekOffsets = useRef<Record<string, number>>({});
+    const sessionListOffsets = useRef<Record<string, number>>({});
+    const sessionOffsets = useRef<Record<string, number>>({});
+
+    /**
+     * Takes the coach to the issue they tapped.
+     *
+     * Navigation reads the STRUCTURED target. The `where` string is prose
+     * containing the coach's own titles, so parsing it back into coordinates
+     * would break as soon as someone named a session with a "·".
+     *
+     * No imperative focus. Scrolling to the exact session and opening the editor is
+     * the reliable part; hunting a specific TextInput ref across a virtualised
+     * list is the fragile part, and getting it wrong strands the coach somewhere
+     * they did not ask to be.
+     */
+    const goToIssue = (target?: ProgramIssueTarget) => {
+        if (!target) return;
+
+        if (target.kind === "program") {
+            // Every program-level field lives in the setup block at the top.
+            setEditing(null);
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+            return;
+        }
+
+        const week = weeks[target.weekIndex];
+        if (!week) return;
+
+        const session = "sessionIndex" in target
+            ? week.sessions[target.sessionIndex]
+            : null;
+
+        // Exercise and set problems are only fixable inside the session editor.
+        if (target.kind === "exercise" || target.kind === "set") {
+            if (session) setEditing({ weekId: week.id, sessionId: session.id });
+        } else {
+            setEditing(null);
+        }
+
+        const y = programIssueScrollOffset({
+            scaffoldY: scaffoldOffset.current,
+            weekY: weekOffsets.current[week.id],
+            sessionListY: session ? sessionListOffsets.current[week.id] : null,
+            sessionY: session ? sessionOffsets.current[session.id] : null,
+        });
+        if (y !== null) {
+            scrollRef.current?.scrollTo({ y, animated: true });
+        }
+    };
+
+    useEffect(() => {
+        /*
+         * A template overlaps nothing: it has no client and no dates.
+         *
+         * Reported as "ready" with an empty list, NOT "error". `error` means
+         * "we could not find out", which blocks the review gate — correct when
+         * a real client's schedule is unknown, and wrong here, where there is
+         * genuinely nothing to check.
+         */
+        if (isTemplate) {
+            setExistingPrograms([]);
+            setOverlapReadStatus("ready");
+            return;
+        }
+
+        const window = overlapReadWindow({ startDateKey: startDate, durationWeeks: scaffoldDurationWeeks });
+        if (!traineeId || !window) {
+            setExistingPrograms([]);
+            setOverlapReadStatus("error");
+            return;
+        }
+        setOverlapReadStatus("loading");
+        const unsubscribe = subscribeToProgramsForOverlap(
+            traineeId,
+            window.fromDateKey,
+            window.toDateKey,
+            (programs, truncated) => {
+                setExistingPrograms(programs);
+                setOverlapReadStatus(truncated ? "truncated" : "ready");
+            },
+            () => {
+                setExistingPrograms([]);
+                setOverlapReadStatus("error");
+            },
+        );
+        return unsubscribe;
+    }, [isTemplate, traineeId, startDate, scaffoldDurationWeeks]);
+
+    const reviewSummary = useMemo(
+        () => programReviewSummary(weeks as never, startDate, scaffoldDurationWeeks),
+        [weeks, startDate, scaffoldDurationWeeks],
+    );
+    const scheduleRows = useMemo(
+        () => weeklyScheduleRows(weeks as never, startDate),
+        [weeks, startDate],
+    );
+    const reviewSessions = useMemo(
+        () => reviewSessionRows(weeks as never, startDate),
+        [weeks, startDate],
+    );
+    const overlaps: ProgramOverlap[] = useMemo(
+        () => detectProgramOverlaps(
+            { startDateKey: startDate, durationWeeks: scaffoldDurationWeeks },
+            existingPrograms as never,
+        ),
+        [startDate, scaffoldDurationWeeks, existingPrograms],
+    );
+    /* Unticked, assign stays inert — the coach must state they understand. */
+    const overlapIsUnknown = overlapReadStatus === "error" || overlapReadStatus === "truncated";
+    const overlapNeedsAcknowledgment = overlaps.length > 0 || overlapIsUnknown;
+    const overlapBlocks = overlapReadStatus === "loading"
+        || (overlapNeedsAcknowledgment && !overlapAcknowledged);
+    const overlapAckKey = `${overlapReadStatus}:${startDate}:${scaffoldDurationWeeks}:${overlaps.map((item) => item.programId).join(",")}`;
+    useEffect(() => setOverlapAcknowledged(false), [overlapAckKey]);
+
+    useEffect(() => {
+        if (!assignmentOutcome) return;
+        const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            if (assignmentOutcome.kind === "success") navigation.goBack();
+            else setAssignmentOutcome(null);
+            return true;
+        });
+        return () => subscription.remove();
+    }, [assignmentOutcome, navigation]);
+
+    /*
+     * Offer to resume, never resume silently.
+     *
+     * Restoring a draft under a coach who came to start something new would
+     * replace a blank builder with a program they may have abandoned on
+     * purpose. The prompt names what it would restore so the choice is informed.
+     */
+    /*
+     * NO DRAFT IN TEMPLATE MODE, and the `!traineeId` guard is what enforces
+     * it. Do not relax that to cover templates: the draft is keyed on
+     * `(coachId, traineeId)`, so every template would share the single `""`
+     * slot and opening template B would offer to restore template A over it.
+     * Keying drafts per template is the fix if this is ever wanted.
+     */
+    useEffect(() => {
+        let active = true;
+        if (!coachId || !traineeId) return;
+        loadProgramBuilderDraft(coachId, traineeId).then((draft) => {
+            if (active && draft) setResumable(draft);
+        });
+        return () => { active = false; };
+    }, [coachId, traineeId]);
+
+    /*
+     * Autosave, debounced.
+     *
+     * Only once a scaffold exists: persisting an empty form would produce a
+     * "resume draft" prompt for a program that was never begun.
+     */
+    useEffect(() => {
+        if (!outlineReady || !coachId || !traineeId || resumable || publishedRef.current) return;
+        setDraftDirty(true);
+        const timer = setTimeout(() => {
+            if (publishedRef.current) return;
+            saveProgramBuilderDraft({
+                coachId,
+                traineeId,
+                title,
+                description,
+                level,
+                startDateKey: startDate,
+                durationWeeks: weeksNum,
+                sessionsPerWeek: sessionsNum,
+                weeks,
+            }).then((ok) => {
+                /*
+                 * A failed write leaves the chip reading "Unsaved changes".
+                 * Showing "Autosaved" over a failure is how a coach loses an
+                 * evening's work and finds out on the next launch.
+                 */
+                if (!ok) return;
+                setDraftSavedAt(Date.now());
+                setDraftDirty(false);
+            });
+        }, 800);
+        return () => clearTimeout(timer);
+    }, [outlineReady, coachId, traineeId, resumable, title, description, level, startDate, weeksNum, sessionsNum, weeks]);
+
+    const applyDraft = (draft: ProgramBuilderDraftV1) => {
+        setTitle(draft.title);
+        setDescription(draft.description);
+        setLevel(draft.level);
+        setStartDate(draft.startDateKey);
+        setDurationWeeks(String(draft.durationWeeks));
+        setSessionsPerWeek(String(draft.sessionsPerWeek));
+        setWeeks(draft.weeks);
+        setScaffoldConfig({ durationWeeks: draft.durationWeeks, sessionsPerWeek: draft.sessionsPerWeek });
+        setScaffoldBaseline(builderStructureSignature(draft.weeks as unknown as BuilderWeek[]));
+        setOutlineReady(true);
+        setDraftSavedAt(draft.updatedAtMillis);
+        setDraftDirty(false);
+        setResumable(null);
+    };
+
+    /** Discard is the only irreversible LOCAL action, so it names what is lost. */
+    const discardDraft = (draft: ProgramBuilderDraftV1) => {
+        const sessions = (draft.weeks ?? []).reduce((sum, week) => sum + (week.sessions?.length ?? 0), 0);
+        ToastService.confirm({
+            title: "Discard this draft?",
+            message: discardDraftWarning(draft.weeks?.length ?? 0, sessions),
+            confirmLabel: "Discard",
+            destructive: true,
+            onConfirm: () => {
+                clearProgramBuilderDraft(coachId, traineeId);
+                setResumable(null);
+            },
+        });
+    };
+
+    /* Confirms the typed key as a real client-local date, or says why not. */
+    const START_HELPER = startDate.trim()
+        ? formatClientProgramDate(startDate.trim())
+            ? `Program starts ${formatClientProgramDate(startDate.trim())} on your client's calendar.`
+            : "Enter a real date in YYYY-MM-DD format."
+        : "Choose the client-local date this program begins.";
+
+    /*
+     * The same field, told the truth about what it does in a template.
+     *
+     * A template's start date is never saved — only the day offsets are — so
+     * the helper must not imply a client will start on it. Saying so here is
+     * cheaper than a coach discovering it after assigning.
+     */
+    const TEMPLATE_START_HELPER = startDate.trim()
+        ? formatClientProgramDate(startDate.trim())
+            ? `Laid out from ${formatClientProgramDate(startDate.trim())}. Only the pattern of days is saved — you pick the real start when you use this.`
+            : "Enter a real date in YYYY-MM-DD format."
+        : "Any date. It positions the weeks while you build; it is not saved with the template.";
+
+    const builderSummary = useMemo(
+        () => scheduleSummary(weeks as unknown as BuilderWeek[], startDate, scaffoldDurationWeeks),
+        [weeks, startDate, scaffoldDurationWeeks],
+    );
+
+    const performCopy = (targetWeekId: string) => {
+        if (!copySource) return;
+        const replacedSessionIds = new Set(
+            weeks.find((week) => week.id === targetWeekId)?.sessions.map((session) => session.id) ?? [],
+        );
+        const result = copyWeekInto(weeks as unknown as BuilderWeek[], copySource, targetWeekId);
+        if (!result.ok) {
+            ToastService.error(result.message);
+            return;
+        }
+        setWeeks(result.weeks as unknown as ProgramWeek[]);
+        const removeReplaced = (current: Record<string, string>) =>
+            Object.fromEntries(Object.entries(current).filter(([sessionId]) => !replacedSessionIds.has(sessionId)));
+        setSessionDateDrafts(removeReplaced);
+        setSessionDateErrors(removeReplaced);
+        setSessionDurationDrafts(removeReplaced);
+        setSessionDurationErrors(removeReplaced);
+        if (editing && replacedSessionIds.has(editing.sessionId)) setEditing(null);
+        setValidationIssues([]);
+        setCopySource(null);
+        setPendingCopy(null);
+    };
+
+    const addSessionToWeek = (weekId: string) => {
+        const result = addSessionToWeekIn(weeks as unknown as BuilderWeek[], weekId, scaffoldDurationWeeks);
+        if (!result.ok) {
+            // Said at the point of action, not saved up for final validation.
+            ToastService.error(result.message);
+            return;
+        }
+        setWeeks(result.weeks as unknown as ProgramWeek[]);
+        setValidationIssues([]);
+    };
+
+    const commitSessionDate = (weekId: string, sessionId: string, raw: string) => {
+        const week = weeks.find((candidate) => candidate.id === weekId);
+        const session = week?.sessions.find((candidate) => candidate.id === sessionId);
+        if (!week || !session) return;
+
+        const occupiedOffsets = weeks
+            .flatMap((candidate) => candidate.sessions)
+            .filter((candidate) => candidate.id !== sessionId)
+            .map((candidate) => candidate.dayOffset);
+        const parsed = parseSessionProgramDate({
+            startDateKey: startDate,
+            selectedDateKey: raw,
+            weekNumber: week.weekNumber,
+            durationWeeks: scaffoldDurationWeeks,
+            occupiedOffsets,
+        });
+        if (!parsed.ok) {
+            setSessionDateErrors((current) => ({ ...current, [sessionId]: parsed.message }));
+            return;
+        }
+
         setWeeks((prev) =>
             prev.map((week) => {
                 if (week.id !== weekId) return week;
@@ -144,6 +626,46 @@ export function CreateProgramScreen() {
                 };
             })
         );
+        setSessionDateDrafts((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setSessionDateErrors((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setValidationIssues([]);
+    };
+
+    const commitSessionDuration = (weekId: string, sessionId: string, raw: string) => {
+        const value = Number(raw.trim());
+        if (!Number.isFinite(value) || value <= 0) {
+            setSessionDurationErrors((current) => ({
+                ...current,
+                [sessionId]: "Enter a positive duration in minutes.",
+            }));
+            return;
+        }
+        setWeeks((current) => current.map((week) =>
+            week.id !== weekId ? week : {
+                ...week,
+                sessions: week.sessions.map((session) =>
+                    session.id === sessionId ? { ...session, estimatedMinutes: value } : session),
+            },
+        ));
+        setSessionDurationDrafts((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setSessionDurationErrors((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setValidationIssues([]);
     };
 
     const removeSessionFromWeek = (weekId: string, sessionId: string) => {
@@ -154,11 +676,48 @@ export function CreateProgramScreen() {
                 return { ...week, sessions: nextSessions };
             })
         );
+        setSessionDateDrafts((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setSessionDateErrors((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setSessionDurationDrafts((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        setSessionDurationErrors((current) => {
+            const next = { ...current };
+            delete next[sessionId];
+            return next;
+        });
+        if (editing?.sessionId === sessionId) setEditing(null);
+        setValidationIssues([]);
     };
 
-    const handleAssignProgram = async () => {
-        if (!title.trim() || !durationWeeks || !sessionsPerWeek) {
-            ToastService.error("Missing Fields", "Please provide a title, duration, and sessions per week.");
+    /**
+     * Validates, then STOPS at the review gate.
+     *
+     * Nothing is written here. Every precondition the write depends on is
+     * checked before the coach is shown a summary, so the gate can never
+     * present a program that would then fail to save.
+     */
+    const handleReviewProgram = () => {
+        if (
+            Object.keys(sessionDateDrafts).length > 0
+            || Object.keys(sessionDurationDrafts).length > 0
+        ) {
+            ToastService.error(
+                "Finish editing session details",
+                isTemplate
+                    ? "Confirm each date and duration field before saving the template."
+                    : "Confirm each date and duration field before assigning the program.",
+            );
             return;
         }
 
@@ -167,13 +726,98 @@ export function CreateProgramScreen() {
             return;
         }
 
-        // Validated before any write. A blank start date is valid and means an
-        // unscheduled program, which is how every pre-Phase-D program is stored.
-        const schedule = parseScheduleDateInput(startDate);
-        if (!schedule.ok) {
-            ToastService.error("Check the start date", schedule.message);
+        if (scaffoldStale) {
+            ToastService.error(
+                "Regenerate the scaffold",
+                "Weeks or sessions per week changed after this scaffold was created.",
+            );
             return;
         }
+
+        /*
+         * A template has no start date to check.
+         *
+         * `validateProgram` still runs on everything else — empty sessions,
+         * exercises without sets — because those are wrong in a template too,
+         * and a template that cannot be assigned is worse than no template. A
+         * placeholder date is passed purely to satisfy the date-shaped part of
+         * the validator; it is never stored.
+         */
+        const schedule = parseScheduleDateInput(startDate);
+        if (!schedule.ok || !schedule.scheduledDateKey) {
+            ToastService.error(
+                "Check the start date",
+                schedule.ok
+                    ? (isTemplate
+                        ? "Choose any date — it lays the weeks out and is not saved with the template."
+                        : "Choose the client-local date this program starts.")
+                    : schedule.message,
+            );
+            return;
+        }
+
+        /*
+         * One validator, and it names the exact week, session, exercise and set
+         * with each problem. The previous checks covered day offsets only, so a
+         * program with an empty session — the normal state of a fresh scaffold —
+         * saved happily and reached the client as a workout with nothing in it.
+         *
+         * Every issue is reported at once: a coach fixing a twelve-week program
+         * one save round-trip at a time will stop using the feature.
+         */
+        const issues = validateProgram({
+            title,
+            startDateKey: schedule.scheduledDateKey,
+            durationWeeks: scaffoldDurationWeeks,
+            weeks: weeks.map((week) => ({
+                weekNumber: week.weekNumber,
+                sessions: week.sessions.map((session) => ({
+                    title: session.title,
+                    sessionNumber: session.sessionNumber,
+                    dayOffset: session.dayOffset,
+                    estimatedMinutes: session.estimatedMinutes,
+                    exercises: session.exercises.map((exercise) => ({
+                        name: exercise.name,
+                        suggestedSets: exercise.suggestedSets,
+                    })),
+                })),
+            })),
+        });
+
+        if (issues.length > 0) {
+            const [first, ...rest] = issues;
+            /*
+             * The toast is deliberately thin. It disappears, so it cannot be the
+             * correction queue — the list below is, and it persists. Repeating
+             * the full first message here just competes with the row the coach
+             * is about to be scrolled to.
+             */
+            ToastService.error(
+                rest.length > 0 ? `${issues.length} things to fix` : "One thing to fix",
+                first.where,
+            );
+            setValidationIssues(issues);
+            /*
+             * Take them to the first problem rather than leaving them at the
+             * footer they just pressed. Deferred a frame so the issue list has
+             * laid out and `weekOffsets` reflects its added height.
+             */
+            requestAnimationFrame(() => goToIssue(first.target));
+            return;
+        }
+        setValidationIssues([]);
+        setOverlapAcknowledged(false);
+        setReviewing(true);
+    };
+
+    /** The irreversible write. Reachable only from the review gate. */
+    const handleAssignProgram = async () => {
+        // Disabled controls are presentation. Keep the write guarded if this
+        // handler is invoked while overlap information is unresolved.
+        if (overlapBlocks || isSubmitting) return;
+
+        const schedule = parseScheduleDateInput(startDate);
+        if (!schedule.ok || !schedule.scheduledDateKey) return;
 
         const user = auth.currentUser;
         if (!user) return;
@@ -181,21 +825,89 @@ export function CreateProgramScreen() {
         setIsSubmitting(true);
 
         try {
+            /*
+             * A TEMPLATE is saved to the library, not assigned.
+             *
+             * `startDateKey` is omitted rather than set to the placeholder used
+             * during validation: a stored date would make the template look
+             * like a program that starts on a real day, and any reader summing
+             * a schedule from it would produce sessions in the year 2000.
+             */
+            if (isTemplate) {
+                const data = {
+                    description: description.trim(),
+                    level,
+                    durationWeeks: scaffoldDurationWeeks,
+                    weeks,
+                };
+                if (existingTemplate?.id) {
+                    await updateCoachTemplate(user.uid, existingTemplate.id, { title: title.trim(), data });
+                } else {
+                    await saveCoachTemplate(user.uid, { title: title.trim(), type: "program", data });
+                }
+                publishedRef.current = true;
+                setReviewing(false);
+                setDraftDirty(false);
+                setResumable(null);
+                /*
+                 * The same confirmation panel assigning uses, not a toast.
+                 *
+                 * A toast fired while the screen pops is easy to miss, and a
+                 * coach who has just spent time building deserves the same
+                 * unambiguous "this landed" either way.
+                 */
+                setAssignmentOutcome({
+                    kind: "success",
+                    detail: `${scaffoldDurationWeeks} ${scaffoldDurationWeeks === 1 ? "week" : "weeks"}, `
+                        + `${reviewSummary.sessionCount} ${reviewSummary.sessionCount === 1 ? "session" : "sessions"}. `
+                        + "Start a client's program from it whenever you need to.",
+                });
+                return;
+            }
+
             await saveProgram(user.uid, traineeId, {
                 title: title.trim(),
                 description: description.trim(),
                 level,
-                durationWeeks: weeks.length,
+                durationWeeks: scaffoldDurationWeeks,
                 weeks: weeks,
-                ...(schedule.scheduledDateKey ? { startDateKey: schedule.scheduledDateKey } : {}),
+                startDateKey: schedule.scheduledDateKey,
             });
-            ToastService.success("Program assigned", schedule.scheduledDateKey
-                    ? `Starts ${schedule.scheduledDateKey}. Sessions land on the days you set; a daily prescription still overrides the program for that date.`
-                    : "Unscheduled — your client will see this plan on their Home screen under Active Program, but it will not fill specific dates.");
-            navigation.goBack();
+            publishedRef.current = true;
+            setReviewing(false);
+            setDraftDirty(false);
+            setResumable(null);
+            // Publication has succeeded. Local cleanup is best-effort and must
+            // not turn success into a retry prompt that can create a duplicate.
+            const draftCleared = await clearProgramBuilderDraft(coachId, traineeId);
+            /*
+             * Naming the first session is what makes success unmistakable. A
+             * bare confirmation does not prove the schedule landed on the day
+             * the coach intended, which is the mistake this flow can least
+             * afford to hide.
+             */
+            setAssignmentOutcome({
+                kind: "success",
+                detail: `${reviewSummary.firstSession
+                    ? `First session: ${reviewSummary.firstSession.dateLabel} · ${reviewSummary.firstSession.title}.`
+                    : `Program starts ${schedule.scheduledDateKey}.`}${draftCleared
+                    ? ""
+                    : " The program is live, but this device could not remove its local draft. Do not publish that draft again."}`,
+            });
         } catch (error) {
             console.error(error);
-            ToastService.error("Error", "Could not assign program.");
+            /*
+             * "Not intentionally changed" rather than "nothing was published":
+             * a dropped connection cannot prove which, and claiming the stronger
+             * thing would be a guess about the client's live plan. The draft is
+             * left exactly as it was and the gate stays open.
+             */
+            setAssignmentOutcome({
+                kind: "failure",
+                detail: isTemplate
+                    ? "Fytrak couldn't save the template. Nothing reached a client either way — your work is still on screen, so try again."
+                    : "Fytrak couldn't confirm publication. Your local draft is still here; check the client's programs before retrying if the connection dropped during the request.",
+            });
         } finally {
             setIsSubmitting(false);
         }
@@ -203,198 +915,1025 @@ export function CreateProgramScreen() {
 
     return (
         <ScreenShell
-            title="New program"
-            subtitle={`MULTI-WEEK PLAN FOR ${traineeName?.toUpperCase()}`}
+            keyboardAvoiding={false}
+            title={isTemplate
+                ? (existingTemplate?.id ? "Edit program template" : "New program template")
+                : "New program"}
+            /* Naming the client is the point of the subtitle when assigning.
+               A template has none, so it says what it is for instead. */
+            subtitle={isTemplate
+                ? "Reusable multi-week plan for your library"
+                : `Multi-week plan for ${traineeName || "your client"}`}
             contentStyle={styles.shellContent}
         >
-            <KeyboardAvoidingView 
+            <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : undefined}
                 style={{ flex: 1 }}
                 keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
             >
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-                    
+                <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+
                     {/* CORE BLUEPRINT */}
-                    <View style={styles.card}>
-                        <View style={styles.cardHeader}>
-                            <Ionicons name="map" size={18} color={colors.primary} />
-                            <Typography variant="h2">Core Blueprint</Typography>
-                        </View>
-                        <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>PROGRAM NAME</Typography>
-                            <TextInput
-                                style={styles.textInput}
-                                placeholder="e.g. 8-Week Hypertrophy Masterclass"
-                                placeholderTextColor={colors.textDim}
-                                value={title}
-                                onChangeText={setTitle}
-                            />
-                        </View>
-                        <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>
-                                START DATE (OPTIONAL)
-                            </Typography>
-                            <TextInput
-                                style={styles.textInput}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.textDim}
-                                value={startDate}
-                                onChangeText={setStartDate}
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                keyboardType="numbers-and-punctuation"
-                            />
-                            <Typography variant="label" color={colors.textDim} style={{ fontSize: 11 }}>
-                                {startDate.trim()
-                                    ? `Day 1 falls on ${startDate.trim()} in your client's timezone.`
-                                    : "Unscheduled — the program still appears on Home, but does not fill specific dates."}
-                            </Typography>
-                        </View>
-                        <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>STRATEGIC OBJECTIVES</Typography>
-                            <TextInput
-                                style={[styles.textInput, { height: 100, textAlignVertical: 'top' }]}
-                                placeholder="Detail the periodization and goals..."
-                                placeholderTextColor={colors.textDim}
-                                multiline
-                                value={description}
-                                onChangeText={setDescription}
-                            />
-                        </View>
-                    </View>
+                    <Surface style={styles.card}>
+                        <SectionTitle title="Program details" icon="document-text-outline" />
+                        <TextField
+                            label="Program name"
+                            placeholder="e.g. Hypertrophy block A"
+                            value={title}
+                            onChangeText={setTitle}
+                        />
+                        {/* Only when there is something to start from. An
+                            empty library would advertise a dead end. */}
+                        {!isTemplate && programTemplates.length > 0 && (
+                            <Pressable
+                                style={styles.useTemplateBtn}
+                                onPress={() => setLibModalVisible(true)}
+                                accessibilityRole="button"
+                            >
+                                <Ionicons name="albums-outline" size={iconSize.sm} color={colors.primary} />
+                                <Typography variant="label" color={colors.primary}>
+                                    Start from a template
+                                </Typography>
+                            </Pressable>
+                        )}
+
+                        {/*
+                          THE START DATE STAYS, EVEN FOR A TEMPLATE.
+
+                          Hiding it was the wrong call. Session days are stored
+                          as offsets FROM a start, so removing the start left
+                          every session control with nothing to anchor to — the
+                          date pickers went dead and their labels asked for a
+                          field that was no longer on the screen.
+
+                          A template's start date is scaffolding: it lays the
+                          weeks out so a coach can see "week 2, Wednesday"
+                          while building. It is NOT saved with the template —
+                          only the offsets are — so assigning still asks for the
+                          real one.
+                        */}
+                        <DateField
+                            label="Starts"
+                            value={startDate}
+                            onChange={(value) => { setStartDate(value); setValidationIssues([]); }}
+                            helperText={isTemplate ? TEMPLATE_START_HELPER : START_HELPER}
+                            placeholder={isTemplate ? "Choose any date to lay the weeks out" : "Choose the client's start date"}
+                        />
+                        <TextField
+                            label="Description"
+                            placeholder="Periodisation, focus, anything the client should know"
+                            multiline
+                            numberOfLines={3}
+                            value={description}
+                            onChangeText={setDescription}
+                        />
+                    </Surface>
 
                     {/* PARAMETERS */}
-                    <View style={styles.card}>
-                        <View style={styles.cardHeader}>
-                            <Ionicons name="options" size={18} color={colors.primary} />
-                            <Typography variant="h2">Architecture Parameters</Typography>
-                        </View>
+                    <Surface style={styles.card}>
+                        <SectionTitle title="Schedule" icon="calendar-outline" />
                         <View style={styles.row}>
-                            <View style={styles.flex1}>
-                                <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11, textAlign: 'center' }}>WEEKS</Typography>
-                                <TextInput style={styles.miniInput} keyboardType="numeric" value={durationWeeks} onChangeText={setDurationWeeks} />
-                            </View>
-                            <View style={styles.flex1}>
-                                <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11, textAlign: 'center' }}>PER WEEK</Typography>
-                                <TextInput style={styles.miniInput} keyboardType="numeric" value={sessionsPerWeek} onChangeText={setSessionsPerWeek} />
-                            </View>
+                            <MetricStepper
+                                label="Weeks"
+                                value={durationWeeks}
+                                onAdjust={(delta) => {
+                                    setDurationWeeks(String(Math.min(Math.max(weeksNum + delta, 1), MAX_PROGRAM_WEEKS)));
+                                    setValidationIssues([]);
+                                }}
+                            />
+                            <MetricStepper
+                                label="Sessions / wk"
+                                value={sessionsPerWeek}
+                                onAdjust={(delta) => {
+                                    setSessionsPerWeek(String(Math.min(Math.max(sessionsNum + delta, 1), MAX_SESSIONS_PER_WEEK)));
+                                    setValidationIssues([]);
+                                }}
+                            />
                         </View>
-                        
+
+                        {/*
+                          Full words. `l[0]` rendered "B", "I", "A" — three
+                          letters a coach had to decode, and the same glyph a
+                          grading scale uses. Level is a label the trainee reads,
+                          so it says what it means.
+                        */}
                         <View style={styles.levelRow}>
-                            {(["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const).map(l => (
-                                <Pressable key={l} style={[styles.levelPill, level === l && styles.levelPillActive]} onPress={() => setLevel(l)}>
-                                    <Text style={[styles.levelText, level === l && styles.levelTextActive]}>{l[0]}</Text>
+                            {PROGRAM_LEVELS.map(({ value, label }) => (
+                                <Pressable
+                                    key={value}
+                                    style={[styles.levelPill, level === value && styles.levelPillActive]}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ checked: level === value }}
+                                    accessibilityLabel={label}
+                                    onPress={() => setLevel(value)}
+                                >
+                                    <Text style={[styles.levelText, level === value && styles.levelTextActive]}>{label}</Text>
                                 </Pressable>
                             ))}
                         </View>
+                        {/*
+                          Says what the field does, and what it does not.
+                          Without this a coach reasonably expects picking
+                          "Advanced" to change the scaffold — it changes nothing.
+                        */}
+                        <Typography variant="label" color={colors.textSecondary}>
+                            Describes the intended training complexity for your client. It does not
+                            change exercises, sets, volume, frequency or progression — you set all of
+                            those yourself.
+                        </Typography>
 
-                        <Pressable style={styles.generateBtn} onPress={generateOutline}>
-                            <Ionicons name="flash" size={16} color="#000" />
-                            <Typography style={{ color: "#000", fontWeight: '900', fontSize: 13 }}>GENERATE SCAFFOLD</Typography>
-                        </Pressable>
-                    </View>
+                        <PrimaryButton
+                            title={outlineReady ? "Rebuild schedule" : "Build schedule"}
+                            onPress={generateOutline}
+                            variant="secondary"
+                            icon="construct-outline"
+                        />
+                        {scaffoldStale ? (
+                            <Typography variant="label" color={colors.warning}>
+                                Parameters changed. Regenerate before assigning this program.
+                            </Typography>
+                        ) : null}
+                    </Surface>
 
                     {/* SCAFFOLDING */}
                     {outlineReady && (
-                        <View style={styles.list}>
-                            <Typography variant="label" color={colors.textDim} style={{ marginStart: 4 }}>PROGRAM SCAFFOLDING</Typography>
+                        <View
+                            style={styles.list}
+                            onLayout={(event) => {
+                                scaffoldOffset.current = event.nativeEvent.layout.y;
+                            }}
+                        >
+                            {/*
+                              What the coach is looking at, before the weeks. Counts are
+                              derived from the scaffold in hand — nothing is estimated.
+                            */}
+                            <View style={{ marginStart: 4 }}>
+                                <Typography variant="label" color={colors.textDim}>
+                                    {`${builderSummary.weekCount} week${builderSummary.weekCount === 1 ? "" : "s"} · ${builderSummary.sessionCount} session${builderSummary.sessionCount === 1 ? "" : "s"}`}
+                                    {builderSummary.rangeLabel ? ` · ${builderSummary.rangeLabel}` : ""}
+                                </Typography>
+                                {/*
+                                  Yellow while a write is pending, neutral once
+                                  the LOCAL write lands. It never says "saved"
+                                  unqualified — that word reads as "the client
+                                  has this", which is the confusion this whole
+                                  draft model exists to prevent.
+                                */}
+                                <Typography
+                                    variant="label"
+                                    color={draftDirty ? colors.warning : colors.textTertiary}
+                                >
+                                    {draftDirty
+                                        ? "Unsaved changes"
+                                        : draftSavedAt
+                                            ? `Autosaved on this device · ${draftSavedLabel(draftSavedAt) ?? ""}`
+                                            : "Not saved yet"}
+                                </Typography>
+                                {builderSummary.incompleteCount > 0 || builderSummary.undatedCount > 0 ? (
+                                    /*
+                                      Missing exercises and missing dates are different fixes, so
+                                      they are counted separately rather than merged into one
+                                      "N problems" figure the coach would have to open to decode.
+                                    */
+                                    <Typography variant="label" color={colors.warning}>
+                                        {[
+                                            builderSummary.incompleteCount > 0
+                                                ? `${builderSummary.incompleteCount} session${builderSummary.incompleteCount === 1 ? "" : "s"} still need exercises`
+                                                : null,
+                                            builderSummary.undatedCount > 0
+                                                ? `${builderSummary.undatedCount} still need a date`
+                                                : null,
+                                        ].filter(Boolean).join(" · ")}
+                                    </Typography>
+                                ) : null}
+                            </View>
                             {weeks.map((week) => (
-                                <View key={week.id} style={styles.weekCard}>
+                                <View
+                                    key={week.id}
+                                    style={styles.weekCard}
+                                    onLayout={(event) => {
+                                        weekOffsets.current[week.id] = event.nativeEvent.layout.y;
+                                    }}
+                                >
                                     <View style={styles.weekHeader}>
                                         <TextInput style={styles.weekTitleInput} value={week.title} onChangeText={(v) => updateWeekTitle(week.id, v)} />
-                                        <Pressable style={styles.weekAction} onPress={() => duplicateWeek(week.id)}>
-                                            <Ionicons name="copy-outline" size={16} color={colors.primary} />
+                                        {/*
+                                          "Copy week to…" names its destination. The old icon-only
+                                          Duplicate never said where the copy would land, and it
+                                          landed on a new week the coach had not asked for.
+                                        */}
+                                        <Pressable
+                                            style={styles.weekAction}
+                                            onPress={() => setCopySource(week.id)}
+                                            disabled={weeks.length < 2}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Copy ${week.title} to another week`}
+                                        >
+                                            <Ionicons
+                                                name="copy-outline"
+                                                size={16}
+                                                color={weeks.length < 2 ? colors.textTertiary : colors.primary}
+                                            />
                                         </Pressable>
                                     </View>
-                                    <View style={styles.sessionList}>
-                                        {week.sessions.map((session) => (
-                                            <View key={session.id} style={styles.sessionRow}>
-                                                <TextInput style={styles.sessionInput} value={session.title} onChangeText={(v) => updateSessionTitle(week.id, session.id, v)} />
-                                                {/*
-                                                  * Calendar placement is explicit. It is deliberately NOT
-                                                  * derived from week or session number: a coach who reorders
-                                                  * or removes a session would silently move every later one.
-                                                  * Blank leaves the session unscheduled.
-                                                  */}
-                                                <TextInput
-                                                    style={styles.sessionDayInput}
-                                                    value={session.dayOffset === null || session.dayOffset === undefined ? "" : String(session.dayOffset)}
-                                                    onChangeText={(v) => updateSessionDayOffset(week.id, session.id, v)}
-                                                    placeholder="Day"
-                                                    placeholderTextColor={colors.textDim}
-                                                    keyboardType="number-pad"
-                                                    accessibilityLabel={`Day offset for ${session.title}`}
-                                                />
-                                                <Pressable onPress={() => removeSessionFromWeek(week.id, session.id)} disabled={week.sessions.length <= 1}>
-                                                    <Ionicons name="close-circle" size={20} color={week.sessions.length <= 1 ? "#1c1c1e" : "#f87171"} />
-                                                </Pressable>
+                                    {weekRangeLabel(startDate, week.weekNumber, scaffoldDurationWeeks) ? (
+                                        <Typography variant="label" color={colors.textTertiary}>
+                                            {weekRangeLabel(startDate, week.weekNumber, scaffoldDurationWeeks)}
+                                            {` · ${week.sessions.length} session${week.sessions.length === 1 ? "" : "s"}`}
+                                        </Typography>
+                                    ) : null}
+                                    {!isValidDateKey(startDate) ? (
+                                        <Typography variant="label" color={colors.warning}>
+                                            Set a valid program start date first.
+                                        </Typography>
+                                    ) : null}
+                                    <View
+                                        style={styles.sessionList}
+                                        onLayout={(event) => {
+                                            sessionListOffsets.current[week.id] = event.nativeEvent.layout.y;
+                                        }}
+                                    >
+                                        {week.sessions.map((session) => {
+                                            const resolved = resolveSessionProgramDate(startDate, session.dayOffset);
+                                            const range = programWeekDateRange(startDate, week.weekNumber, scaffoldDurationWeeks);
+                                            const dateValue = sessionDateDrafts[session.id] ?? resolved?.dateKey ?? "";
+                                            const durationValue = sessionDurationDrafts[session.id]
+                                                ?? String(session.estimatedMinutes);
+                                            const dateDisabled = !isValidDateKey(startDate);
+                                            const row = sessionRow(session as unknown as BuilderWeek["sessions"][number], startDate);
+                                            return (
+                                                <View
+                                                    key={session.id}
+                                                    style={[styles.sessionCard, row.missing ? styles.sessionCardIncomplete : null]}
+                                                    onLayout={(event) => {
+                                                        sessionOffsets.current[session.id] = event.nativeEvent.layout.y;
+                                                    }}
+                                                >
+                                                    <View style={styles.sessionHeaderRow}>
+                                                        <TextInput
+                                                            style={styles.sessionInput}
+                                                            value={session.title}
+                                                            onChangeText={(value) => {
+                                                                updateSessionTitle(week.id, session.id, value);
+                                                                setValidationIssues([]);
+                                                            }}
+                                                        />
+                                                        <Pressable
+                                                            style={styles.sessionRemove}
+                                                            onPress={() => removeSessionFromWeek(week.id, session.id)}
+                                                            disabled={week.sessions.length <= 1}
+                                                            accessibilityRole="button"
+                                                            accessibilityLabel={`Remove ${session.title}`}
+                                                        >
+                                                            <Ionicons
+                                                                name="close-circle"
+                                                                size={20}
+                                                                color={week.sessions.length <= 1 ? colors.textTertiary : colors.danger}
+                                                            />
+                                                        </Pressable>
+                                                    </View>
+                                                    <View style={styles.sessionFieldsRow}>
+                                                        {/* The coach edits a client date; dayOffset remains internal. */}
+                                                        <DateField
+                                                            containerStyle={styles.sessionDateField}
+                                                            value={dateValue}
+                                                            onChange={(value) => commitSessionDate(week.id, session.id, value)}
+                                                            disabled={dateDisabled}
+                                                            /*
+                                                             * Bounded to the week being built, so a date
+                                                             * outside it cannot be produced by tapping —
+                                                             * the typed field could, and every one of
+                                                             * those had to be caught and explained.
+                                                             */
+                                                            minDateKey={range?.firstDateKey}
+                                                            maxDateKey={range?.lastDateKey}
+                                                            placeholder={dateDisabled ? "Set the start date first" : "Choose a day"}
+                                                            /* Answered on tap rather than swallowed. */
+                                                            disabledReason="Set the program start date first — session days are counted from it."
+                                                        />
+                                                        <View style={styles.durationField}>
+                                                            <TextInput
+                                                                style={styles.sessionDurationInput}
+                                                                value={durationValue}
+                                                                onChangeText={(value) => {
+                                                                    setSessionDurationDrafts((current) => ({ ...current, [session.id]: value }));
+                                                                    setSessionDurationErrors((current) => {
+                                                                        const next = { ...current };
+                                                                        delete next[session.id];
+                                                                        return next;
+                                                                    });
+                                                                }}
+                                                                onEndEditing={(event) =>
+                                                                    commitSessionDuration(week.id, session.id, event.nativeEvent.text)}
+                                                                keyboardType="decimal-pad"
+                                                                placeholder="60"
+                                                                placeholderTextColor={colors.textDim}
+                                                                accessibilityLabel={`Estimated duration for ${session.title} in minutes`}
+                                                            />
+                                                            <Typography variant="label" color={colors.textSecondary}>min</Typography>
+                                                        </View>
+                                                    </View>
+                                                    {sessionDateErrors[session.id] ? (
+                                                        <Typography variant="label" color={colors.danger}>
+                                                            {sessionDateErrors[session.id]}
+                                                        </Typography>
+                                                    ) : null}
+                                                    {sessionDurationErrors[session.id] ? (
+                                                        <Typography variant="label" color={colors.danger}>
+                                                            {sessionDurationErrors[session.id]}
+                                                        </Typography>
+                                                    ) : null}
+                                                    <Pressable
+                                                        style={styles.sessionExerciseAction}
+                                                        onPress={() => setEditing({ weekId: week.id, sessionId: session.id })}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={`Edit ${row.title}. ${row.missing ?? `${row.exerciseCount} exercises`}`}
+                                                    >
+                                                        <Ionicons name="barbell-outline" size={18} color={colors.primary} />
+                                                        <View style={{ flex: 1 }}>
+                                                            <Typography
+                                                                variant="label"
+                                                                color={row.missing ? colors.warning : colors.textTertiary}
+                                                            >
+                                                                {row.missing
+                                                                    ?? `${row.exerciseCount} ${row.exerciseCount === 1 ? "exercise" : "exercises"}`}
+                                                            </Typography>
+                                                        </View>
+                                                        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                                                    </Pressable>
+                                                </View>
+                                            );
+                                        })}
+                                        {/*
+                                          Add is disabled at the cap rather than failing at final
+                                          validation, which is where the coach finds out only after
+                                          building the rest of the program.
+                                        */}
+                                        {canAddSession(week as unknown as BuilderWeek) ? (
+                                            <PrimaryButton
+                                                title="Add session"
+                                                onPress={() => addSessionToWeek(week.id)}
+                                                variant="ghost"
+                                                icon="add"
+                                            />
+                                        ) : (
+                                            <View style={styles.addSessionBtn}>
+                                                <Typography variant="label" color={colors.textTertiary}>
+                                                    {MAX_SESSIONS_PER_WEEK} sessions is the most a week can hold.
+                                                </Typography>
                                             </View>
-                                        ))}
-                                        <Pressable style={styles.addSessionBtn} onPress={() => addSessionToWeek(week.id)}>
-                                            <Ionicons name="add" size={16} color={colors.primary} />
-                                            <Typography variant="label" color={colors.primary}>ADD SESSION</Typography>
-                                        </Pressable>
+                                        )}
                                     </View>
                                 </View>
                             ))}
                         </View>
                     )}
 
+                    {validationIssues.length > 0 && (
+                        <View style={styles.issueBox}>
+                            <Typography variant="label" color={colors.warning}>
+                                {validationIssues.length} thing{validationIssues.length === 1 ? "" : "s"} to fix
+                            </Typography>
+                            {/*
+                              THE WHOLE LIST, not the first six. This is the
+                              coach's correction queue: truncating it left the
+                              seventh problem onward with no route to it at all,
+                              on the one screen where a twelve-week program can
+                              easily raise more than six.
+                            */}
+                            <Typography variant="label" color={colors.textTertiary}>
+                                Tap any line to jump to it.
+                            </Typography>
+                            {validationIssues.map((issue, index) => (
+                                <Pressable
+                                    key={index}
+                                    onPress={() => goToIssue(issue.target)}
+                                    disabled={!issue.target}
+                                    style={styles.issueRow}
+                                    accessibilityRole={issue.target ? "button" : undefined}
+                                    accessibilityLabel={`${issue.where}. ${issue.message}${issue.target ? ". Tap to fix." : ""}`}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        {/* Eyebrow says where, headline says what. */}
+                                        <Typography variant="label" color={colors.textTertiary}>
+                                            {issue.where}
+                                        </Typography>
+                                        <Typography variant="label" color={colors.textSecondary}>
+                                            {issue.message}
+                                        </Typography>
+                                    </View>
+                                    {issue.target ? (
+                                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                                    ) : null}
+                                </Pressable>
+                            ))}
+                        </View>
+                    )}
+
                     {/* FOOTER */}
                     <View style={styles.footer}>
-                        <Pressable
-                            style={[styles.primaryAction, isSubmitting && { opacity: 0.7 }]}
-                            onPress={handleAssignProgram}
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? <ActivityIndicator color="#000" /> : (
-                                <Typography style={{ color: "#000", fontWeight: '900', fontSize: 14 }}>FINALIZE & ASSIGN</Typography>
-                            )}
-                        </Pressable>
+                        <PrimaryButton
+                            title={isTemplate ? "Review template" : "Review program"}
+                            onPress={handleReviewProgram}
+                            loading={isSubmitting}
+                            icon="checkmark-circle-outline"
+                            iconPosition="trailing"
+                        />
                     </View>
 
                 </ScrollView>
             </KeyboardAvoidingView>
+
+            {/*
+              The session editor. Reuses the app's exercise search and set types
+              so a program session and a daily prescription describe work the
+              same way — and the logger can open either.
+            */}
+            {/*
+              Offered, never applied silently. A coach who came to start
+              something new must not find an abandoned program already loaded.
+            */}
+            {resumable ? (
+                <View style={styles.sheetBackdrop}>
+                    <View style={styles.sheet}>
+                        <Typography variant="h2">Unpublished draft</Typography>
+                        <Typography variant="label" color={colors.textSecondary}>
+                            {draftSummaryLabel(resumable) ?? "A draft is stored on this device."}
+                        </Typography>
+                        {/* The one fact that decides the choice. */}
+                        <Typography variant="label" color={colors.textTertiary}>
+                            This is on this device only. It hasn't been published to {traineeName || "your client"}.
+                        </Typography>
+                        <Pressable
+                            style={styles.sheetConfirm}
+                            onPress={() => applyDraft(resumable)}
+                            accessibilityRole="button"
+                        >
+                            <Typography variant="label" color={colors.primaryText}>Resume draft</Typography>
+                        </Pressable>
+                        <Pressable
+                            style={styles.sheetCancel}
+                            onPress={() => discardDraft(resumable)}
+                            accessibilityRole="button"
+                        >
+                            <Typography variant="label" color={colors.danger}>Start fresh · discards the draft</Typography>
+                        </Pressable>
+                    </View>
+                </View>
+            ) : null}
+
+            {/*
+              THE GATE. Assignment publishes a version a client trains against
+              and V0 has no edit path afterwards, so this is a deliberate stop
+              rather than a dialog that gets dismissed reflexively.
+            */}
+            {reviewing ? (
+                <View style={styles.sheetBackdrop}>
+                    <View style={[styles.sheet, { maxHeight: "88%" }]}>
+                        <Typography variant="h2">{isTemplate ? "Review template" : "Review program"}</Typography>
+                        <Typography variant="label" color={colors.textSecondary}>
+                            {title.trim() || "Untitled"}
+                            {isTemplate ? " · saved to your library" : ` · for ${traineeName || "this client"}`}
+                        </Typography>
+
+                        <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+                            <View style={styles.reviewGrid}>
+                                {[
+                                    ["Weeks", String(reviewSummary.weekCount)],
+                                    ["Sessions", String(reviewSummary.sessionCount)],
+                                    ["Exercises", String(reviewSummary.exerciseCount)],
+                                    [isTemplate ? "Spans" : "Runs", reviewSummary.dayCount > 0 ? `${reviewSummary.dayCount} days` : "—"],
+                                ].map(([label, value]) => (
+                                    <View key={label} style={styles.reviewCell}>
+                                        <Typography variant="label" color={colors.textTertiary}>{label}</Typography>
+                                        <Typography variant="bodyStrong">{value}</Typography>
+                                    </View>
+                                ))}
+                            </View>
+
+                            {/* A template's dates are the layout it was built
+                                against, not a schedule anyone will train on. */}
+                            {reviewSummary.rangeLabel && !isTemplate ? (
+                                <Typography variant="label" color={colors.textSecondary}>
+                                    {reviewSummary.rangeLabel}
+                                </Typography>
+                            ) : null}
+
+                            {/*
+                              The sanity check. Counts cannot tell a coach they
+                              mistyped the start date; a named weekday can.
+                            */}
+                            {reviewSummary.firstSession ? (
+                                <View style={styles.reviewFirst}>
+                                    <Typography variant="label" color={colors.textSecondary}>
+                                        {isTemplate ? "First session" : "First training day"}
+                                    </Typography>
+                                    <Typography variant="bodyStrong">
+                                        {reviewSummary.firstSession.dateLabel} · {reviewSummary.firstSession.title}
+                                    </Typography>
+                                    <Typography variant="label" color={colors.textTertiary}>
+                                        {reviewSummary.firstSession.exerciseCount} exercise
+                                        {reviewSummary.firstSession.exerciseCount === 1 ? "" : "s"}
+                                        {reviewSummary.firstSession.estimatedMinutes !== null
+                                            ? ` · est. ${reviewSummary.firstSession.estimatedMinutes} min`
+                                            : ""}
+                                    </Typography>
+                                </View>
+                            ) : null}
+
+                            <Typography variant="label" color={colors.textSecondary}>Weekly schedule</Typography>
+                            {scheduleRows.map((row) => (
+                                <View key={row.weekNumber} style={styles.reviewWeekRow}>
+                                    <Typography variant="label" style={{ flex: 1 }}>{row.title}</Typography>
+                                    <Typography variant="label" color={colors.textSecondary}>
+                                        {row.dayLabels.length > 0 ? row.dayLabels.join(" · ") : "No dated sessions"}
+                                    </Typography>
+                                </View>
+                            ))}
+
+                            <Typography variant="label" color={colors.textSecondary}>Session details</Typography>
+                            {reviewSessions.map((session) => {
+                                const open = reviewSessionOpenId === session.id;
+                                return (
+                                    <View key={session.id} style={styles.reviewSessionCard}>
+                                        <Pressable
+                                            style={styles.reviewSessionHeader}
+                                            onPress={() => setReviewSessionOpenId(open ? null : session.id)}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ expanded: open }}
+                                            accessibilityLabel={`${session.heading}. ${session.title}. ${open ? "Collapse" : "Inspect"}`}
+                                        >
+                                            <View style={{ flex: 1 }}>
+                                                <Typography variant="label" color={colors.textTertiary}>{session.heading}</Typography>
+                                                <Typography variant="bodyStrong">{session.title}</Typography>
+                                                <Typography variant="label" color={colors.textSecondary}>
+                                                    {session.exerciseCount} exercise{session.exerciseCount === 1 ? "" : "s"}
+                                                    {session.estimatedMinutes !== null ? ` · ${session.estimatedMinutes} min` : ""}
+                                                </Typography>
+                                            </View>
+                                            <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.textSecondary} />
+                                        </Pressable>
+                                        {open ? session.exercises.map((exercise) => (
+                                            <View key={exercise.id} style={styles.reviewExerciseRow}>
+                                                <Typography variant="label" style={{ flex: 1 }}>{exercise.name}</Typography>
+                                                <Typography variant="label" color={colors.textSecondary} style={{ flex: 2, textAlign: "right" }}>
+                                                    {exercise.prescription}
+                                                </Typography>
+                                            </View>
+                                        )) : null}
+                                    </View>
+                                );
+                            })}
+
+                            {overlapReadStatus === "loading" ? (
+                                <View style={styles.confirmBox}>
+                                    <ActivityIndicator size="small" color={colors.primary} />
+                                    <Typography variant="label" color={colors.textSecondary}>
+                                        Checking existing programs for overlapping dates…
+                                    </Typography>
+                                </View>
+                            ) : null}
+
+                            {overlapIsUnknown ? (
+                                /*
+                                 * Silence here would read as "no overlap", which is
+                                 * the one wrong answer that matters at this point.
+                                 */
+                                <View style={styles.confirmBox}>
+                                    <Typography variant="label" color={colors.textSecondary}>
+                                        {overlapReadStatus === "truncated"
+                                            ? "This client has too many program versions in the overlapping date window to verify them all."
+                                            : "Couldn't check this client's existing programs, so any overlap is unknown."}
+                                    </Typography>
+                                </View>
+                            ) : null}
+
+                            {overlaps.map((overlap) => (
+                                <View key={overlap.programId} style={styles.confirmBox}>
+                                    <Typography variant="label" color={colors.warning}>
+                                        Overlaps an existing program
+                                    </Typography>
+                                    {/*
+                                      Describes exactly what selectActiveProgram
+                                      already does — no new field, no change to
+                                      plan resolution.
+                                    */}
+                                    <Typography variant="label" color={colors.textSecondary}>
+                                        This overlaps {overlap.title} from {overlap.fromLabel} to {overlap.toLabel}.
+                                        On those days the newly assigned program is shown. The previous version stays in history.
+                                    </Typography>
+                                    <Typography variant="label" color={colors.textTertiary}>
+                                        {overlap.supersededSessions} of {overlap.totalSessions} sessions superseded
+                                    </Typography>
+                                </View>
+                            ))}
+
+                            {overlapNeedsAcknowledgment && overlapReadStatus !== "loading" ? (
+                                <Pressable
+                                    onPress={() => setOverlapAcknowledged((value) => !value)}
+                                    style={styles.ackRow}
+                                    accessibilityRole="checkbox"
+                                    accessibilityState={{ checked: overlapAcknowledged }}
+                                    accessibilityLabel={overlapIsUnknown
+                                        ? "I understand overlap could not be fully verified"
+                                        : "I understand the overlapping days will show this program"}
+                                >
+                                    <Ionicons
+                                        name={overlapAcknowledged ? "checkbox" : "square-outline"}
+                                        size={22}
+                                        color={overlapAcknowledged ? colors.primary : colors.textSecondary}
+                                    />
+                                    <Typography variant="label" color={colors.textSecondary} style={{ flex: 1 }}>
+                                        {overlapIsUnknown
+                                            ? "I understand overlap could not be fully verified and the newer program wins on shared days."
+                                            : "I understand the overlapping days will show this program."}
+                                    </Typography>
+                                </Pressable>
+                            ) : null}
+                        </ScrollView>
+
+                        {/* Directly above the button, not in a dismissable dialog. */}
+                        <Typography variant="label" color={colors.textTertiary}>
+                            {isTemplate
+                                ? "Saved to your library. Templates can be edited any time — nothing reaches a client until you start a program from this."
+                                : "Assigning publishes this program version. It can't be edited afterwards — to change it you assign a new one."}
+                        </Typography>
+
+                        <Pressable
+                            style={[styles.sheetConfirm, (overlapBlocks || isSubmitting) && { opacity: 0.5 }]}
+                            onPress={handleAssignProgram}
+                            disabled={overlapBlocks || isSubmitting}
+                            accessibilityRole="button"
+                            accessibilityLabel={isTemplate ? "Save template" : "Assign program"}
+                        >
+                            {isSubmitting
+                                ? <ActivityIndicator color={colors.primaryText} />
+                                : (
+                                    <Typography variant="label" color={colors.primaryText}>
+                                        {isTemplate
+                                            ? (existingTemplate?.id ? "Update template" : "Save template")
+                                            : overlapReadStatus === "loading"
+                                                ? "Checking existing programs…"
+                                                : overlapBlocks ? "Tick the box to continue" : "Assign program"}
+                                    </Typography>
+                                )}
+                        </Pressable>
+                        <Pressable
+                            style={styles.sheetCancel}
+                            onPress={() => setReviewing(false)}
+                            disabled={isSubmitting}
+                        >
+                            <Typography variant="label" color={colors.textSecondary}>Continue editing</Typography>
+                        </Pressable>
+                    </View>
+                </View>
+            ) : null}
+
+            {assignmentOutcome ? (
+                <View style={styles.outcomeBackdrop} accessibilityViewIsModal>
+                    <View style={styles.outcomePanel}>
+                        <View style={[
+                            styles.outcomeIcon,
+                            assignmentOutcome.kind === "failure" && styles.outcomeIconFailure,
+                        ]}>
+                            <Ionicons
+                                name={assignmentOutcome.kind === "success" ? "checkmark" : "alert"}
+                                size={34}
+                                color={assignmentOutcome.kind === "success" ? colors.primary : colors.danger}
+                            />
+                        </View>
+                        <Typography variant="h1">
+                            {assignmentOutcome.kind === "success"
+                                ? (isTemplate
+                                    ? (existingTemplate?.id ? "Template updated" : "Template saved")
+                                    : "Program assigned")
+                                : (isTemplate ? "Couldn't save the template" : "Couldn't confirm publication")}
+                        </Typography>
+                        <Typography variant="body" color={colors.textSecondary} style={styles.outcomeDetail}>
+                            {assignmentOutcome.detail}
+                        </Typography>
+
+                        {assignmentOutcome.kind === "success" ? (
+                            <Pressable
+                                style={styles.outcomePrimary}
+                                onPress={() => navigation.goBack()}
+                                accessibilityRole="button"
+                                accessibilityLabel={isTemplate ? "Back to library" : "View client programs"}
+                            >
+                                <Typography variant="label" color={colors.primaryText}>
+                                    {isTemplate ? "Back to library" : "View client programs"}
+                                </Typography>
+                            </Pressable>
+                        ) : (
+                            <>
+                                <Pressable
+                                    style={styles.outcomePrimary}
+                                    onPress={() => setAssignmentOutcome(null)}
+                                    accessibilityRole="button"
+                                >
+                                    <Typography variant="label" color={colors.primaryText}>Return to review</Typography>
+                                </Pressable>
+                                <Pressable
+                                    style={styles.sheetCancel}
+                                    onPress={() => {
+                                        setAssignmentOutcome(null);
+                                        setReviewing(false);
+                                    }}
+                                    accessibilityRole="button"
+                                >
+                                    <Typography variant="label" color={colors.textSecondary}>Continue editing</Typography>
+                                </Pressable>
+                            </>
+                        )}
+                    </View>
+                </View>
+            ) : null}
+
+            {/*
+              Copy week to… — the destination is chosen and named, and an
+              occupied week is confirmed before anything is overwritten.
+            */}
+            {copySource ? (
+                <View style={styles.sheetBackdrop}>
+                    <View style={styles.sheet}>
+                        <Typography variant="h2">
+                            Copy {weeks.find((w) => w.id === copySource)?.title ?? "week"} to…
+                        </Typography>
+
+                        {(() => {
+                            const targets = copyWeekTargets(
+                                weeks as unknown as BuilderWeek[], copySource, startDate, scaffoldDurationWeeks,
+                            );
+                            if (targets.length === 0) {
+                                // Says why instead of offering a dead control.
+                                return (
+                                    <Typography variant="label" color={colors.textSecondary}>
+                                        There is no other week to copy into. Add a week first.
+                                    </Typography>
+                                );
+                            }
+                            return targets.map((target) => (
+                                <Pressable
+                                    key={target.weekId}
+                                    style={styles.copyTarget}
+                                    onPress={() => (target.willReplace ? setPendingCopy(target) : performCopy(target.weekId))}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Copy into week ${target.weekNumber}. ${target.willReplace ? `Replaces ${target.sessionCount} sessions` : "Empty"}`}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Typography variant="bodyStrong">Week {target.weekNumber}</Typography>
+                                        <Typography variant="label" color={colors.textSecondary}>
+                                            {target.sessionCount === 0
+                                                ? "Empty"
+                                                : `${target.sessionCount} session${target.sessionCount === 1 ? "" : "s"}`}
+                                            {target.rangeLabel ? ` · ${target.rangeLabel}` : ""}
+                                        </Typography>
+                                    </View>
+                                    <Typography
+                                        variant="label"
+                                        color={target.willReplace ? colors.warning : colors.success}
+                                    >
+                                        {target.willReplace ? "Will replace" : "Ready"}
+                                    </Typography>
+                                </Pressable>
+                            ));
+                        })()}
+
+                        {pendingCopy ? (
+                            <View style={styles.confirmBox}>
+                                <Typography variant="label" color={colors.warning}>
+                                    Week {pendingCopy.weekNumber} already has {pendingCopy.sessionCount} session
+                                    {pendingCopy.sessionCount === 1 ? "" : "s"}. Copying replaces them.
+                                </Typography>
+                                <View style={styles.confirmRow}>
+                                    <Pressable style={styles.sheetCancel} onPress={() => setPendingCopy(null)}>
+                                        <Typography variant="label" color={colors.textSecondary}>Cancel</Typography>
+                                    </Pressable>
+                                    <Pressable style={styles.sheetConfirm} onPress={() => performCopy(pendingCopy.weekId)}>
+                                        <Typography variant="label" color={colors.primaryText}>Replace</Typography>
+                                    </Pressable>
+                                </View>
+                            </View>
+                        ) : null}
+
+                        <Pressable
+                            style={styles.sheetCancel}
+                            onPress={() => { setCopySource(null); setPendingCopy(null); }}
+                        >
+                            <Typography variant="label" color={colors.textSecondary}>Close</Typography>
+                        </Pressable>
+                    </View>
+                </View>
+            ) : null}
+
+            {editing ? (() => {
+                const week = weeks.find((w) => w.id === editing.weekId);
+                const session = week?.sessions.find((sess) => sess.id === editing.sessionId);
+                if (!session) return null;
+                return (
+                    <SessionExerciseEditor
+                        visible
+                        sessionTitle={session.title}
+                        dateLabel={resolveSessionProgramDate(startDate, session.dayOffset)?.label ?? null}
+                        exercises={session.exercises}
+                        onChange={(nextExercises) => {
+                            setWeeks((current) => current.map((w) =>
+                                w.id !== editing.weekId ? w : {
+                                    ...w,
+                                    sessions: w.sessions.map((sess) =>
+                                        sess.id === editing.sessionId ? { ...sess, exercises: nextExercises } : sess),
+                                }));
+                            setValidationIssues([]);
+                        }}
+                        onClose={() => setEditing(null)}
+                    />
+                );
+            })() : null}
+
+            <TemplateLibraryModal
+                visible={libModalVisible}
+                onClose={() => setLibModalVisible(false)}
+                searchQuery={libSearchQuery}
+                onSearchChange={setLibSearchQuery}
+                filteredTemplates={filteredProgramTemplates}
+                onApplyTemplate={applyProgramTemplate}
+            />
         </ScreenShell>
     );
 }
 
 const styles = StyleSheet.create({
+    /* Quiet: starting from a template is a shortcut, not the main path. */
+    useTemplateBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: spacing.sm,
+        minHeight: touchTarget.min,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: colors.borderSubtle,
+        backgroundColor: colors.surfaceInset,
+    },
+    sessionDateField: { flex: 1 },
+    outcomeBackdrop: {
+        ...StyleSheet.absoluteFillObject,
+        zIndex: 100,
+        backgroundColor: colors.bg,
+        justifyContent: "center",
+        padding: spacing["2xl"],
+    },
+    outcomePanel: { alignItems: "center", gap: spacing.lg },
+    outcomeIcon: {
+        width: 76,
+        height: 76,
+        borderRadius: 38,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: colors.primary,
+        backgroundColor: colors.primaryMuted,
+    },
+    outcomeIconFailure: {
+        borderColor: colors.danger,
+        backgroundColor: colors.dangerMuted,
+    },
+    outcomeDetail: { textAlign: "center", maxWidth: 420 },
+    outcomePrimary: {
+        width: "100%",
+        minHeight: 52,
+        borderRadius: radius.nested,
+        backgroundColor: colors.primary,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: spacing.lg,
+        marginTop: spacing.sm,
+    },
+    reviewGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+    reviewCell: { minWidth: 70, gap: 2 },
+    reviewFirst: {
+        gap: 2, padding: spacing.md, borderRadius: radius.nested, backgroundColor: colors.surfaceInset,
+    },
+    reviewWeekRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.xs },
+    reviewSessionCard: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.borderSubtle,
+        paddingVertical: spacing.sm,
+        gap: spacing.sm,
+    },
+    reviewSessionHeader: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52 },
+    reviewExerciseRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, paddingVertical: spacing.xs },
+    ackRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
+    issueRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.sm,
+        paddingVertical: spacing.sm,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.borderSubtle,
+    },
+    /*
+     * Incompleteness is carried by the row's own words, not by outlining the
+     * card. On a fresh scaffold EVERY session is incomplete, so a warning
+     * border fired twelve times at once and became wallpaper.
+     */
+    sessionCardIncomplete: {
+        borderColor: colors.borderSubtle,
+    },
+    sheetBackdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: "rgba(0,0,0,0.6)",
+        justifyContent: "flex-end",
+    },
+    sheet: {
+        backgroundColor: colors.surface,
+        borderTopLeftRadius: radius.card,
+        borderTopRightRadius: radius.card,
+        padding: spacing.xl,
+        gap: spacing.md,
+    },
+    copyTarget: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.md,
+        paddingVertical: spacing.md,
+        paddingHorizontal: spacing.md,
+        borderRadius: radius.nested,
+        backgroundColor: colors.surfaceInset,
+    },
+    confirmBox: {
+        gap: spacing.sm,
+        padding: spacing.md,
+        borderRadius: radius.nested,
+        backgroundColor: colors.warningMuted,
+    },
+    confirmRow: { flexDirection: "row", gap: spacing.sm, justifyContent: "flex-end" },
+    sheetCancel: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, alignItems: "center" },
+    /*
+     * Centred, like every other primary button in the app.
+     *
+     * Without `alignItems` the label — a Text inside a full-width View —
+     * stretches the whole pill and falls back to left alignment, so "Assign
+     * program", "Save template" and "Resume draft" all sat against the left
+     * edge of a wide yellow button. `outcomePrimary` a few lines up already
+     * had this; these three were simply missing it.
+     */
+    sheetConfirm: {
+        paddingVertical: spacing.md,
+        paddingHorizontal: spacing.lg,
+        borderRadius: radius.nested,
+        backgroundColor: colors.primary,
+        minHeight: touchTarget.min,
+        alignItems: "center",
+        justifyContent: "center",
+    },
     shellContent: { paddingBottom: 0 },
-    scroll: { paddingBottom: 100, gap: 16, marginTop: 10 },
-    
-    card: { backgroundColor: "#161616", borderRadius: 24, padding: 20, borderWidth: 1, borderColor: "#333", gap: 16 },
-    cardHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
+    scroll: { paddingBottom: 100, gap: spacing.lg, marginTop: spacing.sm },
 
-    inputGroup: { gap: 8 },
-    textInput: { backgroundColor: '#0a0a0a', borderRadius: 16, padding: 16, color: '#fff', fontSize: 16, fontWeight: '700', borderWidth: 1, borderColor: '#1c1c1e' },
+    card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderSubtle, gap: spacing.md },
+    cardHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
-    row: { flexDirection: 'row', gap: 12 },
-    flex1: { flex: 1, gap: 4 },
-    miniInput: { backgroundColor: '#0a0a0a', borderRadius: 12, paddingVertical: 12, textAlign: 'center', color: colors.primary, fontSize: 18, fontWeight: '900', borderWidth: 1, borderColor: '#1c1c1e' },
+    inputGroup: { gap: spacing.xs },
+    textInput: { backgroundColor: colors.bg, borderRadius: radius.nested, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: touchTarget.min, color: colors.text, ...typography.body, borderWidth: 1, borderColor: colors.surfaceInset },
 
-    levelRow: { flexDirection: 'row', gap: 8 },
-    levelPill: { flex: 1, height: 40, borderRadius: 12, backgroundColor: '#0a0a0a', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
+    row: { flexDirection: 'row', gap: spacing.md },
+    flex1: { flex: 1, gap: spacing.xs },
+    miniInput: { backgroundColor: colors.bg, borderRadius: radius.nested, paddingVertical: spacing.md, textAlign: 'center', color: colors.primary, ...typography.body, borderWidth: 1, borderColor: colors.surfaceInset },
+
+    levelRow: { flexDirection: 'row', gap: spacing.sm },
+    levelPill: { flex: 1, minHeight: touchTarget.min, borderRadius: radius.nested, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceInset, alignItems: 'center', justifyContent: 'center' },
+    // Selection state.
     levelPillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    levelText: { color: colors.textMuted, fontSize: 11, fontWeight: '900' },
-    levelTextActive: { color: '#000' },
+    levelText: { color: colors.textSecondary, ...typography.label },
+    levelTextActive: { color: colors.primaryText },
 
-    generateBtn: { backgroundColor: colors.primary, height: 50, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4 },
+    // An intermediate step, not the commit — 'Assign program' is the accent.
+    generateBtn: { backgroundColor: colors.surfaceInset, height: 50, borderRadius: radius.nested, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.xs },
 
-    list: { gap: 12 },
-    weekCard: { backgroundColor: "#161616", borderRadius: 24, padding: 18, borderWidth: 1, borderColor: "#333", gap: 14 },
-    weekHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: '#1c1c1e', paddingBottom: 10 },
-    weekTitleInput: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '800' },
-    weekAction: { width: 32, height: 32, borderRadius: 8, backgroundColor: '#0a0a0a', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#1c1c1e' },
+    list: { gap: spacing.md },
+    weekCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderSubtle, gap: spacing.md },
+    weekHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.surfaceInset, paddingBottom: spacing.sm },
+    weekTitleInput: { flex: 1, color: colors.text, ...typography.body },
+    weekAction: { width: 32, height: 32, borderRadius: radius.nested, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.surfaceInset },
 
-    sessionList: { gap: 8 },
-    sessionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#0a0a0a', padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#1c1c1e' },
-    sessionInput: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' },
-    sessionDayInput: {
-        minWidth: 52,
+    sessionList: { gap: spacing.sm },
+    sessionCard: {
+        gap: spacing.sm,
+        backgroundColor: colors.bg,
+        padding: spacing.md,
+        borderRadius: radius.nested,
+        borderWidth: 1,
+        borderColor: colors.surfaceInset,
+    },
+    sessionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    sessionFieldsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    sessionInput: { flex: 1, color: colors.text, ...typography.body },
+    sessionRemove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    sessionDateInput: {
+        flex: 1,
         minHeight: 44,
-        paddingHorizontal: 8,
-        color: '#fff',
+        paddingHorizontal: spacing.sm,
+        color: colors.text,
         fontSize: 14,
         fontWeight: '700',
         textAlign: 'center',
@@ -403,8 +1942,40 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.borderSubtle,
     },
-    addSessionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, gap: 6, borderStyle: 'dashed', borderWidth: 1, borderColor: '#2c2c2e', borderRadius: 12 },
+    sessionDateInputDisabled: { opacity: 0.55 },
+    durationField: {
+        width: 86,
+        minHeight: 44,
+        paddingHorizontal: spacing.sm,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+        backgroundColor: colors.bgDark,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.borderSubtle,
+    },
+    sessionDurationInput: {
+        flex: 1,
+        color: colors.text,
+        fontSize: 14,
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    sessionExerciseAction: {
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingTop: spacing.sm,
+        borderTopWidth: 1,
+        borderTopColor: colors.surfaceInset,
+    },
+    addSessionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm, gap: spacing.sm, borderStyle: 'dashed', borderWidth: 1, borderColor: colors.surfaceInset, borderRadius: radius.nested },
 
-    footer: { marginTop: 8 },
-    primaryAction: { backgroundColor: colors.primary, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    footer: { marginTop: spacing.sm },
+    issueBox: {
+        backgroundColor: colors.surface, borderRadius: radius.nested, padding: spacing.lg, gap: spacing.xs,
+    },
+    primaryAction: { backgroundColor: colors.primary, height: 60, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center' },
 });

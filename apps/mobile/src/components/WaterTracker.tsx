@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Text, Pressable, Animated, Easing, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { ToastService } from './Toast';
 import { colors } from '../theme/colors';
 import { Typography } from './Typography';
 import { Surface } from './Surface';
@@ -15,6 +17,7 @@ type Props = {
 };
 
 export function WaterTracker({ onLog }: Props) {
+  const { t } = useTranslation();
   const uid = useCurrentUser();
   const { profile } = useUserProfile();
   const ml = useDailyWater(profile?.timezone);
@@ -55,11 +58,11 @@ export function WaterTracker({ onLog }: Props) {
       <View style={styles.header}>
         <View style={styles.titleRow}>
            <Ionicons name="water" size={18} color="#60a5fa" />
-           <Typography variant="h2" style={{ fontSize: 18 }}>Hydration</Typography>
+           <Typography variant="h2" style={{ fontSize: 18 }}>{t("water.title")}</Typography>
         </View>
         <View style={styles.statsCol}>
-           <Typography variant="label" color="#fff" style={{ fontSize: 14, fontWeight: "900" }}>{ml} ml</Typography>
-           <Typography variant="label" color={colors.textDim}>of {target}ml goal</Typography>
+           <Typography variant="label" color="#fff" style={{ fontSize: 14, fontWeight: "900" }}>{t("water.amount", { ml })}</Typography>
+           <Typography variant="label" color={colors.textDim}>{t("water.ofGoal", { target })}</Typography>
         </View>
       </View>
 
@@ -88,7 +91,7 @@ export function WaterTracker({ onLog }: Props) {
             <View style={styles.customInputRow}>
                <TextInput 
                   style={styles.customInput}
-                  placeholder="Custom ml..."
+                  placeholder={t("water.customPlaceholder")}
                   placeholderTextColor={colors.textDim}
                   keyboardType="numeric"
                   value={customAmount}
@@ -99,8 +102,21 @@ export function WaterTracker({ onLog }: Props) {
                </Pressable>
             </View>
 
-            <Pressable style={styles.resetBtn} onPress={() => uid && setWaterIntake(uid, 0, profile?.timezone)}>
-               <Typography variant="label" color="#ff4444" style={{ fontSize: 11, fontWeight: "900" }}>RESET PROGRESS</Typography>
+            <Pressable
+              style={styles.resetBtn}
+              onPress={() => {
+                if (!uid || ml === 0) return;
+                // Confirmed: one tap used to wipe the day's water with no way back.
+                ToastService.confirm({
+                  title: t("water.resetTitle"),
+                  message: t("water.resetMessage"),
+                  confirmLabel: t("water.resetConfirm"),
+                  destructive: true,
+                  onConfirm: () => void setWaterIntake(uid, 0, profile?.timezone),
+                });
+              }}
+            >
+               <Typography variant="label" color={colors.danger} style={{ fontSize: 11, fontWeight: "900" }}>{t("water.reset")}</Typography>
             </Pressable>
          </View>
       </View>
@@ -134,10 +150,10 @@ const styles = StyleSheet.create({
   glass: {
     width: 70,
     height: 110,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: colors.bg,
     borderRadius: 18,
     borderWidth: 2,
-    borderColor: '#1c1c1e',
+    borderColor: colors.surfaceInset,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
@@ -168,12 +184,12 @@ const styles = StyleSheet.create({
   },
   quickBtn: {
     flex: 1,
-    backgroundColor: '#1c1c1e',
+    backgroundColor: colors.surfaceInset,
     paddingVertical: 10,
     borderRadius: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#2c2c2e',
+    borderColor: colors.surfaceInset,
   },
   quickBtnText: {
     color: '#fff',
@@ -186,14 +202,14 @@ const styles = StyleSheet.create({
   },
   customInput: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: colors.bg,
     borderRadius: 12,
     paddingHorizontal: 12,
     color: '#fff',
     fontSize: 13,
     fontWeight: '600',
     borderWidth: 1,
-    borderColor: '#1c1c1e',
+    borderColor: colors.surfaceInset,
     height: 44,
   },
   addBtn: {

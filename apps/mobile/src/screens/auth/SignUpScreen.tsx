@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, ScrollView } from "react-native";
+import { useTranslation } from "react-i18next";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -9,6 +10,7 @@ import { PrimaryButton } from "../../components/Button";
 import { TextField } from "../../components/TextField";
 import { appEnv } from "../../config/env";
 import { BrandLogo } from "../../components/BrandLogo";
+import { GoogleLogo } from "../../components/GoogleLogo";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../navigation/types";
@@ -27,10 +29,10 @@ type SignUpScreenProps = {
 
 export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }: SignUpScreenProps) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { t } = useTranslation();
   const isCoach = role === "coach";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -61,7 +63,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
         role,
       });
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Sign up failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.signup.failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -69,7 +71,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
 
   const handleGoogleLogin = async () => {
     if (!appEnv.google.webClientId) {
-      setErrorText("Google Authentication is not configured.");
+      setErrorText(t("auth.googleNotConfigured"));
       return;
     }
 
@@ -82,7 +84,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
       setErrorText(null);
       await onGoogleLogin(role);
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Google sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.googleFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -96,66 +98,54 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
       setErrorText(null);
       await onFacebookLogin(role);
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Facebook sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.facebookFailed"));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <ScreenShell
-      centered
-      title={<BrandLogo width={160} height={75} />}
-      subtitle="Create your account"
-      titleStyle={styles.centeredHeader}
-      subtitleStyle={styles.centeredHeader}
-      contentStyle={styles.contentTight}
-    >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={styles.form}>
+    // Same as LoginScreen: the wordmark travels with the form rather than
+    // being pinned to the top by the shell header.
+    <ScreenShell contentStyle={styles.contentTight}>
+      {/* Same shape as LoginScreen: centred when it fits, scrolls when it does not. */}
+      <ScrollView
+        contentContainerStyle={styles.formScroll}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.brand}>
+          <BrandLogo width={160} height={75} />
           {/*
-            * The trainee and coach forms are identical, so without this banner
-            * the only evidence of which account you are creating is the button
-            * you tapped a screen ago. It states the role and offers a way back
-            * — saying "you are creating a coach account" with no escape would
-            * just be a dead end.
-            */}
-          <View style={styles.roleBanner}>
-            <Ionicons
-              name={isCoach ? "trophy-outline" : "fitness-outline"}
-              size={16}
-              color={colors.primary}
-            />
-            <Text style={styles.roleBannerTitle} numberOfLines={1}>
-              {isCoach ? "Coach account" : "Trainee account"}
-            </Text>
-            <Pressable
-              onPress={() => navigation.navigate("Welcome")}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Change account type"
-            >
-              <Text style={styles.roleBannerChange}>Change</Text>
-            </Pressable>
-          </View>
+            The role moved into this line from a separate pill below it.
+            Trainee and coach see an identical form, so it still has to be
+            named — but naming it here costs no height, where the banner cost
+            a 44px row plus a gap and pushed the form into a scroll.
+          */}
+          <Text style={styles.brandSubtitle}>
+            {isCoach ? t("auth.signup.subtitleCoach") : t("auth.signup.subtitleTrainee")}
+          </Text>
+        </View>
 
+        <View style={styles.form}>
           <TextField
-            label="Name"
+            label={t("auth.signup.name")}
             required
             value={name}
             onChangeText={setName}
-            placeholder="Your full name"
+            placeholder={t("auth.signup.namePlaceholder")}
             autoComplete="name"
             textContentType="name"
             editable={!isSubmitting}
           />
 
           <TextField
-            label="Email"
+            label={t("auth.email")}
             required
             value={email}
             onChangeText={setEmail}
-            placeholder="name@example.com"
+            placeholder={t("auth.emailPlaceholder")}
             autoCapitalize="none"
             autoComplete="email"
             textContentType="emailAddress"
@@ -163,17 +153,11 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             editable={!isSubmitting}
           />
 
-          <TextField
-            label="Phone"
-            helperText="Optional"
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="99 000 555"
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            textContentType="telephoneNumber"
-            editable={!isSubmitting}
-          />
+          {/*
+            The optional phone field lived here. It is collected in profile
+            settings instead — asking for it during signup lengthened the one
+            form standing between a user and the app, for a value nothing read.
+          */}
 
           {/*
             Validation only speaks once the field has been touched. Showing
@@ -181,35 +165,35 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             they got something wrong before they have typed anything.
           */}
           <TextField
-            label="Password"
+            label={t("auth.password")}
             required
             password
             value={password}
             onChangeText={setPassword}
-            placeholder="At least 6 characters"
+            placeholder={t("auth.passwordPlaceholder")}
             autoComplete="new-password"
             textContentType="newPassword"
             editable={!isSubmitting}
             errorText={
               password.length > 0 && password.length < 6
-                ? "Must be at least 6 characters"
+                ? t("auth.signup.passwordTooShort")
                 : undefined
             }
           />
 
           <TextField
-            label="Confirm password"
+            label={t("auth.signup.confirm")}
             required
             password
             value={confirmPassword}
             onChangeText={setConfirmPassword}
-            placeholder="Re-type your password"
+            placeholder={t("auth.signup.confirmPlaceholder")}
             autoComplete="new-password"
             textContentType="newPassword"
             editable={!isSubmitting}
             errorText={
               confirmPassword.length > 0 && confirmPassword !== password
-                ? "Passwords do not match"
+                ? t("auth.signup.mismatch")
                 : undefined
             }
           />
@@ -230,7 +214,7 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             onPress={() => setAcceptedTerms((prev) => !prev)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: acceptedTerms }}
-            accessibilityLabel="I understood the terms and policy"
+            accessibilityLabel={t("auth.signup.termsA11y")}
           >
             <View style={[styles.checkbox, acceptedTerms && styles.checkboxActive]}>
               {acceptedTerms && (
@@ -238,13 +222,13 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
               )}
             </View>
             <Text style={styles.termsText}>
-              I understood the <Text style={styles.termsLink}>terms & policy</Text>
+              {t("auth.signup.termsPrefix")}<Text style={styles.termsLink}>{t("auth.signup.termsLink")}</Text>
             </Text>
           </Pressable>
 
           {/* The last thing read before committing, so it names the role too. */}
           <PrimaryButton
-            title={isCoach ? "Create coach account" : "Create trainee account"}
+            title={isCoach ? t("auth.signup.submitCoach") : t("auth.signup.submitTrainee")}
             disabled={!canSubmit}
             loading={isSubmitting}
             onPress={() => void handleSignUp()}
@@ -257,22 +241,22 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
             </Typography>
           ) : null}
 
-          <Text style={styles.socialLabel}>or sign up with</Text>
+          <Text style={styles.socialLabel}>{t("auth.signup.socialLabel")}</Text>
           <View style={styles.socialRow}>
             <Pressable
               style={[styles.socialIconBtn, isSubmitting && styles.socialIconBtnDisabled]}
               disabled={isSubmitting}
               accessibilityRole="button"
-              accessibilityLabel="Sign up with Google"
+              accessibilityLabel={t("auth.signup.googleA11y")}
               onPress={() => void handleGoogleLogin()}
             >
-              <Ionicons name="logo-google" size={24} color="#4285F4" />
+              <GoogleLogo size={24} />
             </Pressable>
             <Pressable
               style={[styles.socialIconBtn, isSubmitting && styles.socialIconBtnDisabled]}
               disabled={isSubmitting}
               accessibilityRole="button"
-              accessibilityLabel="Sign up with Facebook"
+              accessibilityLabel={t("auth.signup.facebookA11y")}
               onPress={() => void handleFacebookLogin()}
             >
               <Ionicons name="logo-facebook" size={24} color="#1877F2" />
@@ -285,30 +269,34 @@ export function SignUpScreen({ role, onSignUp, onGoogleLogin, onFacebookLogin }:
 }
 
 const styles = StyleSheet.create({
-  contentTight: {
-    marginTop: 0,
-    // ScreenShell's `centered` mode gives the content area flex: 0, so a long
-    // form contributes its FULL height to the layout instead of scrolling
-    // inside a bounded box. Once that exceeds the screen, the container's
-    // justifyContent: "center" splits the overflow top and bottom and shoves
-    // the header off the top edge — which is what was clipping the logo.
-    //
-    // flex: 1 hands the leftover height to the scroll area, so the header stays
-    // put at full size and the form scrolls within what remains.
-    flex: 1,
-  },
-  centeredHeader: {
-    textAlign: "center",
-    width: "100%",
-  },
-
   /*
    * inputGroup / label / input are gone — TextField owns the well, the label,
-   * the placeholder colour and the validation line, so five copies of each
-   * collapsed into five component calls.
+   * the placeholder colour and the validation line, so four copies of each
+   * collapsed into four component calls. primaryButton / primaryButtonText /
+   * disabledButton went with them: they described a button this screen stopped
+   * rendering when it moved to PrimaryButton, and were still hand-maintained.
    */
+  contentTight: {
+    // The shell renders no header here, so the content area takes the full
+    // height and the ScrollView inside it handles both centring and overflow.
+    marginTop: 0,
+    flex: 1,
+  },
+  formScroll: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingVertical: spacing["2xl"],
+  },
+  brand: {
+    alignItems: "center",
+    marginBottom: spacing["2xl"],
+  },
+  brandSubtitle: {
+    ...typography.body,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
+  },
   form: {
-    marginTop: spacing.xl,
     gap: spacing.lg,
   },
   termsRow: {
@@ -339,83 +327,42 @@ const styles = StyleSheet.create({
   },
   // roleGrid / roleCard / roleIcon* / roleLabel* / roleSub removed with the
   // trainee-coach picker — the role now arrives as a prop from Welcome.
-  roleBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.primaryMuted,
-    borderRadius: 999,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    alignSelf: "flex-start",
-  },
-  roleBannerTitle: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: "800",
-    marginEnd: 4,
-  },
-  roleBannerChange: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  primaryButton: {
-    marginTop: 4,
-    backgroundColor: colors.primary,
-    paddingVertical: 15,
-    borderRadius: 14,
-    alignItems: "center",
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
+  // roleBanner / roleBannerTitle / roleBannerChange removed — the role is
+  // stated in the brand subtitle now, and the button that commits the account
+  // still names it ("Create coach account").
   signupBtn: {
-    marginTop: 10,
-  },
-  primaryButtonText: {
-    color: colors.primaryText,
-    fontWeight: "800",
-    fontSize: 18,
-  },
-  disabledButton: {
-    opacity: 0.5,
+    marginTop: spacing.sm,
   },
   errorText: {
-    color: colors.danger,
     textAlign: "center",
-    fontSize: 13,
   },
   socialLabel: {
+    ...typography.label,
+    color: colors.textSecondary,
     textAlign: "center",
-    color: colors.textMuted,
-    marginTop: 10,
-    fontSize: 14,
+    marginTop: spacing.sm,
   },
   socialRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 20,
-    marginTop: 10,
-    marginBottom: 20,
+    gap: spacing.xl,
   },
+  /*
+   * White fill is Google's and Meta's brand requirement for their sign-in
+   * controls, so these are the one pair in the app that do not take their
+   * surface from the palette.
+   */
   socialIconBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: touchTarget.large,
+    height: touchTarget.large,
+    borderRadius: radius.pill,
     backgroundColor: "#ffffff",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
+  // Not `opacity`, which multiplies against the page behind it — the brand
+  // glyphs need to stay legible while a sign-up is in flight.
   socialIconBtnDisabled: {
-    opacity: 0.55,
+    backgroundColor: colors.textSecondary,
   },
 });
-

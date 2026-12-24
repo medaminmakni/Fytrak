@@ -1,3 +1,16 @@
+import { programStrings } from "./programStrings";
+import { workoutStrings } from "./workoutStrings";
+import { nutritionStrings } from "./nutritionStrings";
+import { progressStrings } from "./progressStrings";
+import { homeStrings } from "./homeStrings";
+import { onboardingStrings } from "./onboardingStrings";
+import { authStrings } from "./authStrings";
+import { coachingStrings } from "./coachingStrings";
+import { chatStrings } from "./chatStrings";
+import { profileStrings } from "./profileStrings";
+import { uiStrings } from "./uiStrings";
+import { coachDashStrings } from "./coachDashStrings";
+
 export const resources = {
   en: {
     translation: {
@@ -35,6 +48,18 @@ export const resources = {
       addSet: "Add Set",
       exerciseGuide: "Exercise Guide",
       noInstructions: "No instructions provided yet.",
+      ...programStrings.en,
+      ...workoutStrings.en,
+      ...nutritionStrings.en,
+      ...progressStrings.en,
+      ...homeStrings.en,
+      ...onboardingStrings.en,
+      ...authStrings.en,
+      ...coachingStrings.en,
+      ...chatStrings.en,
+      ...profileStrings.en,
+      ...uiStrings.en,
+      ...coachDashStrings.en,
     },
   },
   fr: {
@@ -69,6 +94,18 @@ export const resources = {
       addSet: "Ajouter une série",
       exerciseGuide: "Guide d'exercice",
       noInstructions: "Aucune instruction disponible.",
+      ...programStrings.fr,
+      ...workoutStrings.fr,
+      ...nutritionStrings.fr,
+      ...progressStrings.fr,
+      ...homeStrings.fr,
+      ...onboardingStrings.fr,
+      ...authStrings.fr,
+      ...coachingStrings.fr,
+      ...chatStrings.fr,
+      ...profileStrings.fr,
+      ...uiStrings.fr,
+      ...coachDashStrings.fr,
     },
   },
   ar: {
@@ -103,6 +140,18 @@ export const resources = {
       addSet: "إضافة مجموعة",
       exerciseGuide: "دليل التمرين",
       noInstructions: "لا توجد تعليمات بعد.",
+      ...programStrings.ar,
+      ...workoutStrings.ar,
+      ...nutritionStrings.ar,
+      ...progressStrings.ar,
+      ...homeStrings.ar,
+      ...onboardingStrings.ar,
+      ...authStrings.ar,
+      ...coachingStrings.ar,
+      ...chatStrings.ar,
+      ...profileStrings.ar,
+      ...uiStrings.ar,
+      ...coachDashStrings.ar,
     },
   },
 } as const;

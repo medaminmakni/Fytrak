@@ -9,6 +9,7 @@ import {
     Pressable,
     ActivityIndicator
 } from "react-native";
+import { useScrollToFocusedInput } from "../../hooks/useScrollToFocusedInput";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,6 +20,10 @@ import { useNavigation } from "@react-navigation/native";
 import { useEffect } from "react";
 
 export function EditCoachProfileScreen() {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+
     const navigation = useNavigation<any>();
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -113,7 +118,11 @@ export function EditCoachProfileScreen() {
             subtitle="Update your professional brand"
             contentStyle={styles.shellContent}
         >
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+            <ScrollView
+                ref={scrollRef}
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.section}>
                     <Text style={styles.label}>Display Name</Text>
                     <TextInput
@@ -222,13 +231,13 @@ const styles = StyleSheet.create({
         paddingStart: 4,
     },
     input: {
-        backgroundColor: "#161616",
+        backgroundColor: colors.surface,
         borderRadius: 16,
         padding: 16,
         color: "#fff",
         fontSize: 15,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
         marginBottom: 4,
     },
     textArea: {
@@ -240,11 +249,12 @@ const styles = StyleSheet.create({
         gap: 12,
         alignItems: "center",
     },
+    // Secondary to the save button, which is this screen's one accent.
     addMiniBtn: {
         width: 52,
         height: 52,
         borderRadius: 14,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.surfaceInset,
         alignItems: "center",
         justifyContent: "center",
     },
@@ -257,7 +267,7 @@ const styles = StyleSheet.create({
     tag: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         paddingHorizontal: 12,
         paddingVertical: 8,
         borderRadius: 10,
@@ -290,18 +300,18 @@ const styles = StyleSheet.create({
     stepperContainer: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#161616",
+        backgroundColor: colors.surface,
         borderRadius: 20,
         padding: 8,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
         justifyContent: "space-between",
     },
     stepperBtn: {
         width: 50,
         height: 50,
         borderRadius: 15,
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         alignItems: "center",
         justifyContent: "center",
         borderWidth: 1,

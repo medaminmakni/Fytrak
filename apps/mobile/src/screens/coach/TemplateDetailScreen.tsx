@@ -1,22 +1,36 @@
 import { ToastService } from "../../components/Toast";
 import { useEffect, useState } from "react";
 import {
+    ActivityIndicator,
+    Image,
+    Modal,
+    Pressable,
+    ScrollView,
     StyleSheet,
     Text,
-    View,
-    ScrollView,
-    Pressable,
-    ActivityIndicator,
-    Modal,
-    TextInput
+    TextInput,
+    View
 } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
+import { getClientTodayDateKey } from "../../utils/dateKeys";
+import { formatClientProgramDate } from "../../features/programs/programDateInput";
+import { prescriptionSets } from "../../features/workouts/prescriptionSets";
+import { exerciseSummary } from "../../features/programs/sessionEditor";
+import { formatRest, parseRestSeconds } from "../../features/shared/restValue";
 import { Ionicons } from "@expo/vector-icons";
 import { auth, db } from "../../config/firebase";
 import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { CoachTemplate, subscribeToCoachTrainees, savePrescribedWorkout, savePrescribedMeal } from "../../services/userSession";
+import { CoachTemplate, subscribeToCoachTrainees, savePrescribedWorkout, savePrescribedMeal, saveProgram } from "../../services/userSession";
+
+/** Two initials, same rule as the clients screen. */
+const initialsFor = (name: string): string => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
 
 export function TemplateDetailScreen() {
     const route = useRoute<any>();
@@ -58,6 +72,63 @@ export function TemplateDetailScreen() {
 
     const handleAssign = async (trainee: any) => {
         if (!template) return;
+
+        /*
+         * A PROGRAM is assigned here too, like a workout or a meal.
+         *
+         * It was opening the builder instead, on the reasoning that a program
+         * needs a start date. That reasoning was right about the fact and
+         * wrong about the remedy: the builder now defaults to today, so the
+         * date was never actually being asked for — the coach was just made to
+         * walk through a form to accept a default.
+         *
+         * Assigned from today, with the date named in the confirmation so it
+         * is a stated fact rather than a hidden one. The confirm exists
+         * because a program is weeks long: a workout lands on one day and is
+         * cheap to redo, a twelve-week block is not.
+         */
+        if (type === "program") {
+            const user = auth.currentUser;
+            if (!user) return;
+            const startDateKey = getClientTodayDateKey(null);
+            const weeks = Array.isArray(template.data?.weeks) ? template.data.weeks : [];
+
+            if (weeks.length === 0) {
+                ToastService.error("Nothing to assign", "This template has no weeks yet.");
+                return;
+            }
+
+            setPickerVisible(false);
+            ToastService.confirm({
+                title: `Start for ${trainee.name || "this client"}?`,
+                message: `${template.title} runs ${weeks.length} ${weeks.length === 1 ? "week" : "weeks"} from ${formatClientProgramDate(startDateKey) ?? startDateKey}.`,
+                confirmLabel: "Assign",
+                onConfirm: async () => {
+                    try {
+                        setIsAssigning(true);
+                        await saveProgram(user.uid, trainee.id, {
+                            title: template.title,
+                            description: template.data?.description ?? "",
+                            level: template.data?.level ?? "INTERMEDIATE",
+                            durationWeeks: template.data?.durationWeeks ?? weeks.length,
+                            weeks,
+                            startDateKey,
+                        });
+                        ToastService.success(
+                            "Program assigned",
+                            `${trainee.name} starts ${formatClientProgramDate(startDateKey) ?? startDateKey}.`,
+                        );
+                    } catch (error) {
+                        console.error(error);
+                        ToastService.error("Error", "Failed to assign the program.");
+                    } finally {
+                        setIsAssigning(false);
+                    }
+                },
+            });
+            return;
+        }
+
         try {
             setIsAssigning(true);
             const user = auth.currentUser;
@@ -137,12 +208,12 @@ export function TemplateDetailScreen() {
     return (
         <ScreenShell
             title={template.title}
-            subtitle={`${type === "workout" ? "Workout" : "Meal"} Template`}
+            subtitle={`${type === "workout" ? "Workout" : type === "program" ? "Program" : "Meal"} Template`}
             contentStyle={styles.shellContent}
             rightActionIcon="trash-outline"
             onRightAction={handleDelete}
         >
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 {type === "workout" ? (
                     <View style={styles.section}>
                         <Text style={styles.label}>Exercises</Text>
@@ -153,10 +224,61 @@ export function TemplateDetailScreen() {
                                 </View>
                                 <View style={{ flex: 1 }}>
                                     <Text style={styles.exName}>{ex.name}</Text>
-                                    <Text style={styles.exMeta}>{ex.targetSets} sets • {ex.targetReps} reps • {ex.restTime} rest</Text>
+                                    {/*
+                                      Described from `suggestedSets` via the
+                                      shared summariser, not from the old
+                                      `targetSets`/`targetReps` pair.
+
+                                      Those two fields cannot express what a
+                                      template now holds — per-set weights, RPE,
+                                      bodyweight or timed work — so reading them
+                                      directly printed "undefined sets •
+                                      undefined reps" for anything built with
+                                      the current editor. `prescriptionSets`
+                                      bridges older templates, so both shapes
+                                      render.
+                                    */}
+                                    <Text style={styles.exMeta}>
+                                        {[
+                                            exerciseSummary({ suggestedSets: prescriptionSets(ex) } as never).text,
+                                            formatRest(parseRestSeconds(ex.restTime)) ? `${formatRest(parseRestSeconds(ex.restTime))} rest` : null,
+                                        ].filter(Boolean).join(" • ")}
+                                    </Text>
                                 </View>
                             </View>
                         ))}
+                    </View>
+                ) : type === "program" ? (
+                    <View style={styles.section}>
+                        <Text style={styles.label}>Structure</Text>
+                        {/*
+                          Counted from the stored weeks, not from
+                          `durationWeeks`. The two disagree when a coach shortens
+                          a program after building it, and the count is what the
+                          template actually contains.
+                        */}
+                        {(Array.isArray(template.data?.weeks) ? template.data.weeks : []).map((week: any, idx: number) => {
+                            const sessions = Array.isArray(week?.sessions) ? week.sessions : [];
+                            return (
+                                <View key={week?.id ?? idx} style={styles.exerciseRow}>
+                                    <View style={styles.indexCircle}>
+                                        <Text style={styles.indexText}>{week?.weekNumber ?? idx + 1}</Text>
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.exName}>{week?.title?.trim() || `Week ${week?.weekNumber ?? idx + 1}`}</Text>
+                                        <Text style={styles.exMeta}>
+                                            {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+                                            {sessions.length > 0
+                                                ? ` • ${sessions.reduce((n: number, session: any) => n + (session?.exercises?.length ?? 0), 0)} exercises`
+                                                : ""}
+                                        </Text>
+                                    </View>
+                                </View>
+                            );
+                        })}
+                        {(!Array.isArray(template.data?.weeks) || template.data.weeks.length === 0) && (
+                            <Text style={styles.exMeta}>This template has no weeks yet.</Text>
+                        )}
                     </View>
                 ) : (
                     <View style={styles.section}>
@@ -179,14 +301,18 @@ export function TemplateDetailScreen() {
 
                 <View style={styles.footer}>
                     <Pressable
-                        style={[styles.primaryBtn, { backgroundColor: "#1c1c1e", borderWidth: 1, borderColor: "#333", marginBottom: 12 }]}
-                        onPress={() => navigation.navigate("CreateTemplate", { type, template })}
+                        style={[styles.primaryBtn, { backgroundColor: colors.surfaceInset, borderWidth: 1, borderColor: "#333", marginBottom: 12 }]}
+                        onPress={() => (type === "program"
+                            ? navigation.navigate("CreateProgram", { templateMode: true, template })
+                            : navigation.navigate("CreateTemplate", { type: type as "workout" | "meal", template }))}
                     >
                         <Text style={[styles.primaryBtnText, { color: "#fff" }]}>EDIT TEMPLATE</Text>
                         <Ionicons name="create-outline" size={20} color="#fff" />
                     </Pressable>
 
                     <Pressable style={styles.primaryBtn} onPress={() => setPickerVisible(true)}>
+                        {/* "Start" not "assign": the coach still has a start
+                            date to choose and a review gate to pass. */}
                         <Text style={styles.primaryBtnText}>ASSIGN TO CLIENT</Text>
                         <Ionicons name="people" size={20} color={colors.primaryText} />
                     </Pressable>
@@ -214,7 +340,7 @@ export function TemplateDetailScreen() {
                             />
                         </View>
 
-                        <ScrollView showsVerticalScrollIndicator={false}>
+                        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                             {filteredTrainees.length === 0 ? (
                                 <Text style={styles.emptyText}>
                                     {searchQuery ? "No clients found." : "You don't have any active clients yet."}
@@ -227,7 +353,25 @@ export function TemplateDetailScreen() {
                                         onPress={() => handleAssign(t)}
                                         disabled={isAssigning}
                                     >
-                                        <View style={styles.avatarMini}><Text style={styles.avatarTxt}>{(t.name || "?")[0]}</Text></View>
+                                        {/*
+                                          The photo, when the client has one.
+                                          `subscribeToCoachTrainees` already
+                                          returns `profileImageUrl` — this list
+                                          simply never read it, so every client
+                                          showed as a letter while the clients
+                                          screen showed their face.
+                                        */}
+                                        <View style={styles.avatarMini}>
+                                            {t.profileImageUrl ? (
+                                                <Image
+                                                    source={{ uri: t.profileImageUrl }}
+                                                    style={styles.avatarImage}
+                                                    accessibilityLabel={`${t.name || "Client"}'s profile photo`}
+                                                />
+                                            ) : (
+                                                <Text style={styles.avatarTxt}>{initialsFor(t.name || "")}</Text>
+                                            )}
+                                        </View>
                                         <Text style={styles.traineeName}>{t.name || "Anonymous"}</Text>
                                         <Ionicons name="chevron-forward" size={18} color={colors.iconFaint} />
                                     </Pressable>
@@ -261,18 +405,18 @@ const styles = StyleSheet.create({
     exerciseRow: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#161616",
+        backgroundColor: colors.surface,
         padding: 16,
         borderRadius: 20,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
         gap: 16,
     },
     indexCircle: {
         width: 32,
         height: 32,
         borderRadius: 16,
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         alignItems: "center",
         justifyContent: "center",
         borderWidth: 1,
@@ -282,11 +426,11 @@ const styles = StyleSheet.create({
     exName: { color: "#fff", fontSize: 16, fontWeight: "700" },
     exMeta: { color: colors.textMuted, fontSize: 13, fontWeight: "500", marginTop: 2 },
     mealCard: {
-        backgroundColor: "#161616",
+        backgroundColor: colors.surface,
         padding: 20,
         borderRadius: 24,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
         gap: 20,
     },
     mealDesc: { color: "#fff", fontSize: 15, lineHeight: 22, fontWeight: "500" },
@@ -313,15 +457,15 @@ const styles = StyleSheet.create({
         height: "60%",
         padding: 24,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
     },
     modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
     modalTitle: { color: "#fff", fontSize: 20, fontWeight: "900" },
-    closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#1c1c1e", alignItems: "center", justifyContent: "center" },
+    closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceInset, alignItems: "center", justifyContent: "center" },
     traineeItem: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#111",
+        backgroundColor: colors.surface,
         padding: 16,
         borderRadius: 20,
         marginBottom: 12,
@@ -329,20 +473,23 @@ const styles = StyleSheet.create({
         borderColor: "#222",
         gap: 16,
     },
-    avatarMini: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
+    /* `overflow: hidden` clips the photo to the circle; without it the image
+       renders as a square over the rounded background. */
+    avatarMini: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceInset, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+    avatarImage: { width: "100%", height: "100%" },
     avatarTxt: { color: colors.primaryText, fontWeight: "900", fontSize: 16 },
     traineeName: { flex: 1, color: "#fff", fontSize: 16, fontWeight: "700" },
     emptyText: { color: colors.textMuted, textAlign: "center", marginTop: 40, fontSize: 15 },
     modalSearch: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#111",
+        backgroundColor: colors.surface,
         borderRadius: 16,
         paddingHorizontal: 16,
         height: 52,
         gap: 12,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
         marginBottom: 20,
     },
     modalSearchInput: {

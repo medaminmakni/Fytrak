@@ -8,8 +8,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useScrollToFocusedInput } from "../../../hooks/useScrollToFocusedInput";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
+import { intlLocaleFor } from "../../../i18n/useLocaleFormat";
 import * as Haptics from "expo-haptics";
 import { colors } from "../../../theme/colors";
 import { radius, spacing, typography } from "../../../theme/tokens";
@@ -30,6 +33,11 @@ const clamp = (value: number, min: number, max: number) => {
 };
 
 export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
+  /* Android resizes for the keyboard but does not scroll the focused
+     field into view; this does. See the hook for why. */
+  const { scrollRef, onScroll } = useScrollToFocusedInput();
+  const { t, i18n } = useTranslation();
+
   const [level, setLevel] = useState<ProfileLevel>("Beginner");
   const [lastTrainedDate, setLastTrainedDate] = useState(new Date());
   const [trainingExp, setTrainingExp] = useState("");
@@ -67,16 +75,20 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onComplete();
     } catch (e) {
-      ToastService.error("Error", "Failed to save details.");
+      ToastService.error(t("workout.toast.errorTitle"), t("workout.toast.intakeFailed"));
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll}>
+    <ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.onboardCard}>
-        <SectionTitle title="Experience" icon="fitness" />
+        <SectionTitle title={t("intake.experience")} icon="fitness" />
         <View style={styles.groupRow}>
           {(["Beginner", "Intermediate", "Advanced"] as const).map((item) => (
             <Pressable
@@ -85,14 +97,14 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
               onPress={() => setLevel(item)}
             >
               <Text style={[styles.pillText, level === item && styles.pillTextActive]}>
-                {item.toUpperCase()}
+                {t(`intake.level.${item}`)}
               </Text>
             </Pressable>
           ))}
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Training Months?</Text>
+          <Text style={styles.label}>{t("intake.trainingMonths")}</Text>
           <TextInput
             style={styles.input}
             placeholderTextColor={colors.textMuted}
@@ -101,9 +113,9 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
           />
         </View>
 
-        <SectionTitle title="Health" icon="medkit" />
+        <SectionTitle title={t("intake.health")} icon="medkit" />
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Injuries?</Text>
+          <Text style={styles.label}>{t("intake.injuries")}</Text>
           <TextInput
             style={styles.input}
             placeholderTextColor={colors.textMuted}
@@ -113,7 +125,7 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
         </View>
         <View style={styles.row}>
           <MetricStepper
-            label="Flexibility (1-10)"
+            label={t("intake.flexibility")}
             value={flexibility}
             onAdjust={(delta: number) =>
               setFlexibility(clamp(flexibility + delta, 1, 10))
@@ -121,12 +133,12 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
           />
         </View>
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Last Session?</Text>
+          <Text style={styles.label}>{t("intake.lastSession")}</Text>
           <Pressable
             style={styles.dateInput}
             onPress={() => setShowDatePicker(true)}
           >
-            <Text style={styles.dateText}>{lastTrainedDate.toDateString()}</Text>
+            <Text style={styles.dateText}>{lastTrainedDate.toLocaleDateString(intlLocaleFor(i18n.language), { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</Text>
             <Ionicons name="calendar-outline" size={18} color={colors.primary} />
           </Pressable>
           {showDatePicker && (
@@ -142,27 +154,27 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
           )}
         </View>
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Medical / Postures</Text>
+          <Text style={styles.label}>{t("intake.medical")}</Text>
           <TextInput
             style={[styles.input, styles.multiLineInput]}
             multiline
-            placeholder="Describe any issues..."
+            placeholder={t("intake.medicalPlaceholder")}
             placeholderTextColor={colors.textMuted}
             value={healthIssues}
             onChangeText={setHealthIssues}
           />
         </View>
 
-        <SectionTitle title="Work life" icon="briefcase" />
+        <SectionTitle title={t("intake.workLife")} icon="briefcase" />
         <View style={styles.inputGroup}>
           <View style={styles.row}>
             <TimeInput
-              label="START"
+              label={t("intake.start")}
               date={workStart}
               onPress={() => setShowWorkStartPicker(true)}
             />
             <TimeInput
-              label="END"
+              label={t("intake.end")}
               date={workEnd}
               onPress={() => setShowWorkEndPicker(true)}
             />
@@ -192,14 +204,14 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
         </View>
         <View style={styles.row}>
           <MetricStepper
-            label="Work Stress"
+            label={t("intake.workStress")}
             value={workStress}
             onAdjust={(delta: number) =>
               setWorkStress(clamp(workStress + delta, 1, 10))
             }
           />
           <MetricStepper
-            label="Physicality"
+            label={t("intake.physicality")}
             value={workToughness}
             onAdjust={(delta: number) =>
               setWorkToughness(clamp(workToughness + delta, 1, 10))
@@ -210,7 +222,7 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
           {isSaving ? (
             <ActivityIndicator color="#000" />
           ) : (
-            <Text style={styles.finishBtnText}>START TRAINING</Text>
+            <Text style={styles.finishBtnText}>{t("intake.startTraining")}</Text>
           )}
         </Pressable>
       </View>
@@ -250,10 +262,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   pillText: { color: colors.textMuted, fontSize: 11, fontWeight: "900" },
@@ -261,34 +273,34 @@ const styles = StyleSheet.create({
   inputGroup: { gap: 4, marginBottom: 12 },
   label: { color: colors.textMuted, fontSize: 14, fontWeight: "600", marginBottom: 4 },
   input: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     borderRadius: 14,
     padding: 14,
     color: "#fff",
     fontSize: 14,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   multiLineInput: { height: 80 },
   row: { flexDirection: "row", gap: 12, marginBottom: 16 },
   dateInput: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   dateText: { color: "#fff" },
   timeLink: {
     flex: 1,
     padding: 12,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   timeValue: { color: "#fff", fontSize: 13 },
   timerLabel: { color: colors.textDim, fontSize: 11, fontWeight: "900" },

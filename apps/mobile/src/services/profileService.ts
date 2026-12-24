@@ -180,25 +180,48 @@ export const subscribeToSessionState = (uid: string, callback: (session: Session
 
 // --- PROFILE CRUD ---
 
-export const subscribeToUserProfile = (uid: string, callback: (profile: UserProfile) => void) => {
+/**
+ * Subscribes to one user's profile.
+ *
+ * This function used to manufacture `macroTargets: { calories: 2100, protein:
+ * 160, carbs: 220, fats: 65 }` in THREE separate places — a missing document, a
+ * real document with no targets, and a failed read. Those numbers are a
+ * coaching prescription. They were rendered to trainees as their own plan and
+ * to coaches as their client's, and nothing anywhere distinguished them from
+ * targets a coach had actually set. All three are gone; none is replaced with a
+ * different default.
+ *
+ * `macroTargets` is now `undefined` whenever it is genuinely absent, which the
+ * `UserProfile` type has always allowed (`macroTargets?: MacroTargets`).
+ *
+ * @param onError Called for a read failure AND for a missing document. Both
+ *   mean "there is no profile to show", and neither may be answered with an
+ *   invented one. Callers that pass it render an explicit unavailable state;
+ *   the callback is simply never invoked, so nothing downstream sees a
+ *   half-real profile.
+ */
+export const subscribeToUserProfile = (
+  uid: string,
+  callback: (profile: UserProfile) => void,
+  onError?: (error: Error) => void
+) => {
   const ref = doc(db, usersCollection, uid);
   return onSnapshot(
     ref,
     (snapshot) => {
       if (!snapshot.exists()) {
-        callback({
-          uid,
-          email: "",
-          role: "trainee",
-          goal: "Not set",
-          macroTargets: { calories: 2100, protein: 160, carbs: 220, fats: 65 },
-          workoutProfileCompleted: false,
-          nutritionProfileCompleted: false,
-          isPremium: false,
-          assignmentStatus: "unassigned",
-          selectedCoachId: null,
-          selectedCoachName: null,
-        });
+        /*
+         * No document is not a blank trainee.
+         *
+         * This synthesised a whole profile — `role: "trainee"` for any uid
+         * including a coach's, `assignmentStatus: "unassigned"` for someone who
+         * may well be assigned, and a full macro prescription nobody wrote. The
+         * document is created during session bootstrap (`syncSessionState`), so
+         * reaching here at all means something is wrong; answering it with a
+         * fiction hid that.
+         */
+        console.error(`[ProfileService] No profile document for ${uid}.`);
+        onError?.(new Error("This profile could not be found."));
         return;
       }
       const data = snapshot.data();
@@ -215,7 +238,13 @@ export const subscribeToUserProfile = (uid: string, callback: (profile: UserProf
         injuries: training.injuries || profile.injuries,
         name: data.name,
         bio: data.bio || profile.bio,
-        macroTargets: data.macroTargets || { calories: 2100, protein: 160, carbs: 220, fats: 65 },
+        /*
+         * Undefined when the user has no targets. `|| {...}` meant a trainee
+         * who had never completed nutrition onboarding was shown 2,100 kcal as
+         * their plan, and `hasTargets` was true, so no screen ever offered the
+         * "no plan set" state that exists for exactly this case.
+         */
+        macroTargets: data.macroTargets,
         workoutProfileCompleted: data.workoutProfileCompleted || false,
         nutritionProfileCompleted: data.nutritionProfileCompleted || false,
         isPremium: data.isPremium || false,
@@ -243,19 +272,20 @@ export const subscribeToUserProfile = (uid: string, callback: (profile: UserProf
     },
     (error) => {
       console.error("[ProfileService] User profile subscription failed:", error);
-      callback({
-        uid,
-        email: "",
-        role: "trainee",
-        goal: "Not set",
-        macroTargets: { calories: 2100, protein: 160, carbs: 220, fats: 65 },
-        workoutProfileCompleted: false,
-        nutritionProfileCompleted: false,
-        isPremium: false,
-        assignmentStatus: "unassigned",
-        selectedCoachId: null,
-        selectedCoachName: null,
-      });
+
+      /*
+       * A failed read is NOT a profile.
+       *
+       * This called `callback` with a synthesised object carrying the same
+       * invented macro targets. On the coach's client-day report those numbers
+       * rendered as the client's nutrition plan, so a network failure was drawn
+       * as a real, specific prescription — and `hasTargets` was true, which
+       * suppressed the "no plan set" state that would otherwise have hinted
+       * something was off.
+       *
+       * Every caller now passes `onError`, so no screen is left waiting.
+       */
+      onError?.(error instanceof Error ? error : new Error("Could not load this profile."));
     }
   );
 };
@@ -288,7 +318,22 @@ export const saveCompleteProfile = async (uid: string, payload: CompleteProfileP
     },
     workoutProfileCompleted: false,
     nutritionProfileCompleted: false,
-    macroTargets: payload.macroTargets || { calories: 2100, protein: 160, carbs: 220, fats: 65 },
+    /*
+     * A FOURTH fabrication site, and the only one that persisted.
+     *
+     * This wrote `{ calories: 2100, protein: 160, carbs: 220, fats: 65 }` into
+     * the document whenever the payload carried no targets — which is the
+     * normal case here, since this step sets `nutritionProfileCompleted: false`
+     * and the real targets arrive later from the nutrition intake. The stored
+     * value was then indistinguishable from targets a coach had actually set,
+     * so fixing only the read path would not have helped these users: their
+     * document genuinely contains 2,100.
+     *
+     * The key is omitted entirely rather than written as null, so `undefined`
+     * means the same thing everywhere and `merge: true` cannot clear real
+     * targets on a re-run of onboarding.
+     */
+    ...(payload.macroTargets ? { macroTargets: payload.macroTargets } : {}),
     updatedAt: serverTimestamp(),
   }, { merge: true });
 };
@@ -327,8 +372,12 @@ export const saveUserRole = async (uid: string, role: UserRole): Promise<void> =
 
 // --- ASSIGNMENT ---
 
-export const saveCoachRequest = async (uid: string, coach: { id: string; name: string }): Promise<void> => {
-  await requestCoachAssignment(uid, coach);
+export const saveCoachRequest = async (
+  uid: string,
+  coach: { id: string; name: string },
+  introMessage?: string | null,
+): Promise<void> => {
+  await requestCoachAssignment(uid, coach, introMessage);
 };
 
 export const saveAssignmentStatus = async (uid: string, status: AssignmentStatus): Promise<void> => {
@@ -450,20 +499,24 @@ export const captureAccountTimezone = async (
 // --- PROGRESS PHOTOS ---
 
 /**
- * Saves the day's progress photo.
+ * Saves a progress photo.
  *
- * ONE PHOTO PER CLIENT-LOCAL DAY, enforced by document identity: the document
- * id IS the client date key, so a second save for the same day replaces the
- * first rather than accumulating. This is structural — there is no counter to
- * get out of step, and it holds without a trusted backend.
+ * SEVERAL PER DAY. The document id used to BE the client date key, which made
+ * one-per-day structural — and silently destroyed the morning's photo when
+ * someone took an afternoon one. Front, side and back are the normal way these
+ * are taken, so the old rule threw away exactly the comparison the feature is
+ * for. Ids are now auto-generated and the date is an ordinary field.
  *
- * Scope of that guarantee, stated precisely:
- *   - It applies to photos written by this function.
- *   - Photos saved before this change have auto-generated ids and are NOT
- *     covered; a legacy document and a new one can coexist for the same date.
- *   - It is a data-shape guarantee only. It is NOT the deferred privacy
- *     guarantee: V0 has no one-session viewing, no post-view locking, and no
- *     deletion of the uploaded bytes. Those need the custom backend.
+ * WHAT THIS DOES NOT CHANGE
+ *
+ * Coaches still cannot read this collection. The document holds a permanent
+ * public CDN URL and field-level read filtering does not exist in Firestore
+ * rules, so the whole document stays owner-only. A coach sees a photo only if
+ * the trainee explicitly shares one — see `setDailyReportPhoto`.
+ *
+ * Nor is this the deferred privacy guarantee: V0 still has no one-session
+ * viewing, no post-view locking, and no deletion of the uploaded bytes. Those
+ * need the custom backend.
  */
 export const saveProgressPhoto = async (uid: string, photo: Omit<ProgressPhoto, "id" | "createdAt">): Promise<void> => {
   if (!uid) throw new Error("User id is required.");
@@ -474,11 +527,67 @@ export const saveProgressPhoto = async (uid: string, photo: Omit<ProgressPhoto, 
   };
   if (!dateContext.dateKey) throw new Error("A client date is required for a progress photo.");
 
-  const photoRef = doc(db, usersCollection, uid, "photos", dateContext.dateKey);
+  // `doc(collection)` with no id generates one client-side, so the reference is
+  // known before the write and the batch still commits atomically with the
+  // daily-report flag.
+  const photoRef = doc(collection(db, usersCollection, uid, "photos"));
   const batch = writeBatch(db);
   batch.set(photoRef, { ...photo, createdAt: serverTimestamp() });
   batch.set(dailyReportRef(uid, dateContext.dateKey), dailyReportActivityPatch(uid, dateContext, "Photo"), { merge: true });
   await batch.commit();
+};
+
+/**
+ * Shares ONE of the day's photos with the coach, or withdraws it.
+ *
+ * The trainee's own choice, per day, off by default. Taking a photo does not
+ * show it to anyone; only this does.
+ *
+ * WHY THE URL IS COPIED ONTO THE REPORT
+ *
+ * The photo document is owner-only and must stay that way — it is the private
+ * archive. The daily report is the surface a coach is already allowed to read,
+ * so the shared image is the one URL deliberately placed there. That keeps
+ * "which photos exist" and "which photo I chose to show" as different
+ * questions with different answers.
+ *
+ * HONEST LIMIT
+ *
+ * The URL is a permanent public CDN link. `null` removes it from the report so
+ * the coach's app stops showing it, but it CANNOT unpublish the bytes —
+ * deleting those needs a backend V0 does not have. Anyone who kept the link
+ * keeps the image.
+ */
+export const setDailyReportPhoto = async (
+  uid: string,
+  clientDateKey: string,
+  photo: { id: string; url: string } | null
+): Promise<void> => {
+  if (!uid) throw new Error("User id is required.");
+  if (!clientDateKey) throw new Error("A client date is required.");
+
+  await setDoc(
+    dailyReportRef(uid, clientDateKey),
+    {
+      clientDateKey,
+      traineeId: uid,
+      sharedPhotoUrl: photo?.url ?? null,
+      sharedPhotoId: photo?.id ?? null,
+      sharedPhotoAt: photo ? serverTimestamp() : null,
+      /*
+       * Required by `ownerCanUpdateDailyActivity`, which asserts
+       * `lastActivityAt == request.time` on every owner write — omitting it
+       * would fail the rule with a bare permission error.
+       *
+       * It is also the right value: sharing is something the trainee did on
+       * that day, and bumping it moves the day back into the coach's
+       * needs-looking-at state, which is exactly what sharing is asking for.
+       */
+      lastActivityAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 };
 
 export const subscribeToProgressPhotos = (

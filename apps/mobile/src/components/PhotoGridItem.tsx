@@ -1,6 +1,8 @@
 import React, { memo } from "react";
 import { View, StyleSheet, Pressable, Image, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
+import { intlLocaleFor } from "../i18n/useLocaleFormat";
 import { colors } from "../theme/colors";
 import { type ProgressPhoto } from "../services/userSession";
 
@@ -39,6 +41,8 @@ interface PhotoGridItemProps {
   onView: (url: string) => void;
   onLongPress: (p: ProgressPhoto) => void;
   width: number;
+  /** True when this photo is the one the coach can see for its day. */
+  isShared?: boolean;
 }
 
 export const PhotoGridItem = memo(({
@@ -50,8 +54,10 @@ export const PhotoGridItem = memo(({
   onSelect,
   onView,
   onLongPress,
-  width
+  width,
+  isShared = false,
 }: PhotoGridItemProps) => {
+  const { t, i18n } = useTranslation();
   return (
     <Pressable
       style={[styles.gridPhotoBox, { width, height: width }]}
@@ -81,12 +87,26 @@ export const PhotoGridItem = memo(({
         </View>
       )}
 
+      {/*
+        Shared photos are marked, unshared ones are not.
+
+        Only the positive state gets a badge: an unmarked thumbnail reads as
+        private, which is the safe default to assume. Badging both would make
+        the grid noisy and the important state harder to spot.
+      */}
+      {isShared && !isSelectionMode && !isCompareMode && (
+        <View style={styles.sharedBadge}>
+          <Ionicons name="eye" size={12} color="#000" />
+          <Text style={styles.sharedBadgeText}>{t("photos.coachBadge")}</Text>
+        </View>
+      )}
+
       {!isSelectionMode && !isCompareMode && (
         <View style={styles.gridDateTag}>
           <Text style={styles.gridDateText}>
             {/^\d{4}-\d{2}-\d{2}$/.test(photo.date)
-              ? new Date(`${photo.date}T12:00:00`).toLocaleDateString([], { month: "short", day: "numeric" })
-              : "Unknown date"}
+              ? new Date(`${photo.date}T12:00:00`).toLocaleDateString(intlLocaleFor(i18n.language), { month: "short", day: "numeric" })
+              : t("photos.unknownDate")}
           </Text>
         </View>
       )}
@@ -98,6 +118,9 @@ export const PhotoGridItem = memo(({
     prev.isCompareMode === next.isCompareMode &&
     prev.isCompareSelected === next.isCompareSelected &&
     prev.photo.url === next.photo.url &&
+    // Without this the badge never appears: the comparator would report the
+    // item unchanged and memo would keep the stale render.
+    prev.isShared === next.isShared &&
     prev.width === next.width;
 });
 
@@ -105,7 +128,7 @@ const styles = StyleSheet.create({
   gridPhotoBox: { 
     borderRadius: 12, 
     overflow: "hidden", 
-    backgroundColor: "#1c1c1e" 
+    backgroundColor: colors.surfaceInset
   },
   gridPhotoMissing: {
     alignItems: "center",
@@ -118,7 +141,7 @@ const styles = StyleSheet.create({
   },
   selectionBorderOverlay: { 
     ...StyleSheet.absoluteFillObject, 
-    borderColor: "#ff4444", 
+    borderColor: colors.danger,
     borderWidth: 3, 
     borderRadius: 12, 
     backgroundColor: "rgba(255, 68, 68, 0.2)" 
@@ -146,14 +169,28 @@ const styles = StyleSheet.create({
     position: 'absolute', 
     top: 10, 
     end: 10, 
-    backgroundColor: colors.primary, 
+    backgroundColor: colors.primary,
     paddingHorizontal: 8, 
     paddingVertical: 4, 
     borderRadius: 6 
   },
-  badgeText: { 
-    color: '#000', 
-    fontSize: 11, 
-    fontWeight: '900' 
+  badgeText: {
+    color: '#000',
+    fontSize: 11,
+    fontWeight: '900'
   },
+  /* Top-start, so it cannot collide with the COMPARE badge at top-end. */
+  sharedBadge: {
+    position: "absolute",
+    top: 6,
+    start: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  sharedBadgeText: { color: "#000", fontSize: 9, fontWeight: "900", letterSpacing: 0.3 },
 });

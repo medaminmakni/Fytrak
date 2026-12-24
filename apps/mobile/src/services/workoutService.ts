@@ -24,10 +24,15 @@ import { dailyReportActivityPatch, dailyReportRef } from "./dailyReportService";
 import type { WorkoutSetType, WorkoutSet, WorkoutLog, PrescribedWorkout } from "../types/domain";
 export type { WorkoutSetType, WorkoutSet, WorkoutLog, PrescribedWorkout };
 
+/**
+ * @deprecated Superseded by `StoredCheckIn` in features/workouts/checkIn.ts,
+ * where every field is optional because an unanswered question is stored as an
+ * absent key rather than a default value. Kept only for any old import path.
+ */
 export type WorkoutCheckIn = {
-  energy: number;
-  soreness: number;
-  mood: number;
+  energy?: number;
+  soreness?: number;
+  mood?: number;
 };
 
 const usersCollection = "users";
@@ -66,15 +71,52 @@ export const saveWorkoutLog = async (
     dailyReportActivityPatch(uid, dateContext, "Workout"),
     { merge: true }
   );
+  /*
+   * Pain is denormalised onto the summary in the SAME batch as the workout, so
+   * the coach's queue can never show a pain report for a session that failed to
+   * save, or miss one that did.
+   *
+   * The roster already reads this document for every client, so surfacing pain
+   * costs no extra reads and needs no listener per client — which matters
+   * because V0 has no scheduler and no functions to do it server-side.
+   *
+   * A session WITHOUT pain deliberately writes nothing here: it must not clear
+   * a report the coach has not acted on yet.
+   */
+  const painFlagged = workout.checkIn?.painFlagged === true;
+  const painNote = typeof workout.checkIn?.painNote === "string"
+    ? workout.checkIn.painNote.trim().slice(0, 200)
+    : "";
+
   batch.update(doc(db, usersCollection, uid), {
     "clientSummary.workoutsLast7Days": Math.min(100, recentSnapshot.size + 1),
     "clientSummary.lastWorkoutAt": serverTimestamp(),
+    // The client-local day, pinned at write time. Deriving it later would
+    // re-date every historical session if the client ever moves timezone.
+    "clientSummary.lastWorkoutDateKey": dateContext.dateKey,
+    ...(painFlagged
+      ? {
+          "clientSummary.lastPainAt": serverTimestamp(),
+          "clientSummary.lastPainDateKey": dateContext.dateKey,
+          ...(painNote ? { "clientSummary.lastPainNote": painNote } : {}),
+        }
+      : {}),
     "clientSummary.updatedAt": serverTimestamp(),
   });
   await batch.commit();
   return docRef.id;
 };
 
+/**
+ * The client's most recent workouts, CAPPED AT 50.
+ *
+ * The cap makes this listener unsuitable for counting anything. A 12-week
+ * program at four sessions a week is 48 prescribed sessions, and manual logs
+ * share the same 50, so a completion total derived from here would quietly
+ * undercount the moment a client trained often enough to matter — an
+ * undercount presented as a fact is worse than no figure at all. Use it to
+ * SHOW recent workouts; derive counts from a bounded, complete read.
+ */
 export const subscribeToWorkouts = (uid: string, callback: (workouts: WorkoutLog[]) => void) => {
   const q = query(collection(db, usersCollection, uid, "workouts"), orderBy("createdAt", "desc"), limit(50));
   return onSnapshot(
@@ -127,6 +169,48 @@ export const subscribeToDailyWorkouts = (
   );
 };
 
+/**
+ * Every log that claims to satisfy a session of ONE program.
+ *
+ * This is the complete, bounded read the coach's completion count needs — the
+ * general `subscribeToWorkouts` listener is capped at 50 and mixes in manual
+ * logs, so it can only ever undercount. Here the query itself selects the
+ * program, and `maxDocs` is sized by the caller to the program's session count.
+ *
+ * `truncated` is true when the limit was reached. The caller must then treat
+ * the count as unknown: a result at the limit may be missing logs, and a floor
+ * shown as a total is the exact lie the null count exists to prevent.
+ *
+ * Single-field equality with no orderBy, so no composite index is needed.
+ */
+export const subscribeToProgramLogs = (
+  traineeId: string,
+  programId: string,
+  maxDocs: number,
+  callback: (logs: WorkoutLog[], truncated: boolean) => void,
+  onError?: (error: Error) => void,
+) => {
+  const resultLimit = Math.max(1, Math.min(500, Math.floor(maxDocs))) + 1;
+  const q = query(
+    collection(db, usersCollection, traineeId, "workouts"),
+    where("sourceProgramId", "==", programId),
+    limit(resultLimit),
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const logs = snapshot.docs
+        .slice(0, resultLimit - 1)
+        .map((logDoc) => ({ id: logDoc.id, ...logDoc.data() } as WorkoutLog));
+      callback(logs, snapshot.size >= resultLimit);
+    },
+    (error) => {
+      console.error("[WorkoutService] Program logs subscription failed:", error);
+      onError?.(error);
+    },
+  );
+};
+
 // --- PRESCRIBED WORKOUTS ---
 
 /**
@@ -163,6 +247,7 @@ export const savePrescribedWorkout = async (
       : {}),
     assignedAt: serverTimestamp(),
   });
+
 };
 
 export const subscribeToPrescribedWorkouts = (traineeId: string, callback: (workouts: PrescribedWorkout[]) => void) => {

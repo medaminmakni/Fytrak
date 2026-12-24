@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../../../../theme/colors";
 import { iconSize } from "../../../../theme/tokens";
 import { DashboardSection } from "./DashboardSection";
@@ -32,12 +33,16 @@ type Props = {
  * cannot distinguish red from amber.
  */
 export function AttentionCenter({ items }: Props) {
+  const { t } = useTranslation();
   if (items.length === 0) {
     return null;
   }
 
   return (
-    <DashboardSection title="Needs attention">
+    <DashboardSection
+      title={t("coachDash.attention.title")}
+      subtitle={t("coachDash.attention.subtitle")}
+    >
       <View style={dashboardStyles.list}>
         {items.map((item) => (
           <Pressable

@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { requestPasswordReset } from "../../services/auth";
+import { ToastService } from "../../components/Toast";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -11,30 +14,9 @@ import { PrimaryButton } from "../../components/Button";
 import { TextField } from "../../components/TextField";
 import { appEnv } from "../../config/env";
 import Svg, { Path, Circle } from "react-native-svg";
+import { GoogleLogo } from "../../components/GoogleLogo";
 
 import { BrandLogo } from "../../components/BrandLogo";
-
-// PREMIUM SVG LOGOS
-const GoogleLogo = () => (
-  <Svg width="20" height="20" viewBox="0 0 24 24">
-    <Path
-      fill="#4285F4"
-      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-    />
-    <Path
-      fill="#34A853"
-      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-1 .67-2.28 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-    />
-    <Path
-      fill="#FBBC05"
-      d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.83z"
-    />
-    <Path
-      fill="#EA4335"
-      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.83c.87-2.6 3.3-4.52 6.16-4.52z"
-    />
-  </Svg>
-);
 
 const FacebookLogo = () => (
   <Svg width="20" height="20" viewBox="0 0 24 24">
@@ -58,6 +40,26 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [isSendingReset, setIsSendingReset] = useState(false);
+  const { t } = useTranslation();
+
+  const handleForgotPassword = async () => {
+    const trimmed = email.trim();
+    if (!trimmed.includes("@")) {
+      setErrorText(t("auth.login.resetNeedsEmail"));
+      return;
+    }
+    setErrorText(null);
+    setIsSendingReset(true);
+    try {
+      await requestPasswordReset(trimmed);
+      ToastService.success(t("auth.login.resetSentTitle"), t("auth.login.resetSentMessage", { email: trimmed }));
+    } catch (error) {
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.generic"));
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
   const canSubmit = useMemo(() => email.trim().includes("@") && password.trim().length >= 6, [email, password]);
 
   const handleLogin = async () => {
@@ -70,7 +72,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       setErrorText(null);
       await onLogin({ email: email.trim(), password: password.trim() });
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Login failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.login.failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -78,7 +80,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
 
   const handleGoogleLogin = async () => {
     if (!appEnv.google.webClientId) {
-      setErrorText("Google Authentication is not configured.");
+      setErrorText(t("auth.googleNotConfigured"));
       return;
     }
 
@@ -89,7 +91,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       setErrorText(null);
       await onGoogleLogin();
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Google sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.googleFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -103,27 +105,46 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
       setErrorText(null);
       await onFacebookLogin();
     } catch (error) {
-      setErrorText(error instanceof Error ? error.message : "Facebook sign-in failed.");
+      setErrorText(error instanceof Error ? error.message : t("auth.errors.facebookFailed"));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <ScreenShell
-      centered
-      title={<BrandLogo width={160} height={75} />}
-      subtitle="Sign in to continue"
-      titleStyle={styles.centeredHeader}
-      subtitleStyle={styles.centeredHeader}
-      contentStyle={styles.contentTight}
-    >
-      <View style={styles.form}>
+    /*
+     * No ScreenShell header. The wordmark used to be the shell's `title`, which
+     * pinned it to the top of the screen while the form centred in the space
+     * below — so the brand floated on its own, disconnected from the thing it
+     * was introducing. It is part of the form block now, and the whole group
+     * centres together.
+     */
+    <ScreenShell contentStyle={styles.contentTight}>
+      {/*
+        `flexGrow: 1` with `justifyContent: "center"` rather than a plain View.
+        The form is shorter than the screen, so it used to stack from the top
+        and leave a third of the display empty underneath; centring it inside
+        the leftover space fills the screen. The ScrollView is what keeps that
+        safe — on a short device, or with the keyboard open, the same content
+        now scrolls instead of pushing the sign-in button off the bottom.
+      */}
+      <ScrollView
+        contentContainerStyle={styles.formScroll}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.brand}>
+          <BrandLogo width={160} height={75} />
+          <Text style={styles.brandSubtitle}>{t("auth.login.subtitle")}</Text>
+        </View>
+
+        <View style={styles.form}>
         <TextField
-          label="Email"
+          label={t("auth.email")}
           value={email}
           onChangeText={setEmail}
-          placeholder="name@example.com"
+          placeholder={t("auth.emailPlaceholder")}
           autoCapitalize="none"
           autoComplete="email"
           textContentType="emailAddress"
@@ -133,10 +154,10 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
         />
 
         <TextField
-          label="Password"
+          label={t("auth.password")}
           value={password}
           onChangeText={setPassword}
-          placeholder="At least 6 characters"
+          placeholder={t("auth.passwordPlaceholder")}
           password
           autoComplete="current-password"
           textContentType="password"
@@ -146,14 +167,22 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
         />
 
         {/*
-          The "Forgot password?" control that sat here was a Pressable with no
-          onPress — it looked tappable and did nothing, and there is no password
-          reset flow anywhere in the app to wire it to. Removed rather than left
-          as a dead affordance; see the report for the reset flow it needs.
+          A real reset now: Firebase emails the link. It uses the address typed
+          above rather than a second form, and never says whether an account
+          exists for it.
         */}
+        <Pressable
+          onPress={() => void handleForgotPassword()}
+          disabled={isSubmitting || isSendingReset}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={styles.forgotRow}
+        >
+          <Text style={styles.forgotText}>{t("auth.login.forgot")}</Text>
+        </Pressable>
 
         <PrimaryButton
-          title="Log in"
+          title={t("auth.login.submit")}
           disabled={!canSubmit}
           loading={isSubmitting}
           onPress={() => void handleLogin()}
@@ -172,7 +201,7 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
 
         <View style={styles.dividerRow}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
+          <Text style={styles.dividerText}>{t("auth.or")}</Text>
           <View style={styles.dividerLine} />
         </View>
 
@@ -180,31 +209,35 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
           style={[styles.socialButton, isSubmitting && styles.socialButtonDisabled]}
           disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Sign in with Google"
+          accessibilityLabel={t("auth.login.google")}
           onPress={() => void handleGoogleLogin()}
         >
           <GoogleLogo />
-          <Typography color="#000" variant="button">Sign in with Google</Typography>
+          <Typography color="#000" variant="button">{t("auth.login.google")}</Typography>
         </Pressable>
 
         <Pressable
           style={[styles.socialButton, isSubmitting && styles.socialButtonDisabled]}
           disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Continue with Facebook"
+          accessibilityLabel={t("auth.login.facebook")}
           onPress={() => void handleFacebookLogin()}
         >
           <FacebookLogo />
-          <Typography color="#000" variant="button">Continue with Facebook</Typography>
+          <Typography color="#000" variant="button">{t("auth.login.facebook")}</Typography>
         </Pressable>
 
-        <View style={styles.signupRow}>
-          <Text style={styles.signupText}>Don't have an account? </Text>
-          <Pressable onPress={() => navigation.navigate("SignUp")}>
-            <Text style={styles.signupLink}>Sign up</Text>
+          <Pressable
+            style={styles.signupRow}
+            onPress={() => navigation.navigate("SignUp")}
+            accessibilityRole="button"
+            accessibilityLabel={t("auth.login.noAccountA11y")}
+          >
+            <Text style={styles.signupText}>{t("auth.login.noAccount")}</Text>
+            <Text style={styles.signupLink}>{t("auth.login.signUp")}</Text>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
     </ScreenShell>
   );
 }
@@ -216,19 +249,28 @@ export function LoginScreen({ onLogin, onGoogleLogin, onFacebookLogin }: LoginSc
  * rendering long ago and were still being maintained by hand.
  */
 const styles = StyleSheet.create({
+  forgotRow: { alignSelf: "flex-end", paddingVertical: 4 },
+  forgotText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+  formScroll: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingBottom: spacing.xl,
+  },
   form: {
-    marginTop: spacing.xl,
     gap: spacing.lg,
   },
   contentTight: {
     marginTop: 0,
-    // See SignUpScreen: ScreenShell's `centered` mode gives the content area
-    // flex: 0, so a tall form overflows and pushes the header off the top edge.
     flex: 1,
   },
-  centeredHeader: {
-    textAlign: "center",
-    width: "100%",
+  brand: {
+    alignItems: "center",
+    marginBottom: spacing["3xl"],
+  },
+  brandSubtitle: {
+    ...typography.body,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
   },
   loginBtn: {
     marginTop: spacing.sm,
@@ -284,4 +326,3 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
 });
-

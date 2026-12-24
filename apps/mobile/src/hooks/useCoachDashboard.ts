@@ -1,5 +1,6 @@
 import { ToastService } from "../components/Toast";
 import { useState, useEffect, useMemo, useCallback } from "react";
+import i18n from "../i18n";
 import { subscribeWithCache } from "../data/subscriptions/subscriptionCache";
 import {
     toCoachClientSignals,
@@ -11,10 +12,7 @@ import {
     type CoachTrainee,
 } from "../services/userSession";
 import { useCurrentUser } from "./useCurrentUser";
-import {
-    buildCoachDashboardIntelligence,
-    type CoachClientIntelligence
-} from "../features/coaching/coachIntelligence";
+import type { CoachClientSignal } from "../features/coaching/coachIntelligence";
 
 export function useCoachDashboard() {
     const uid = useCurrentUser();
@@ -73,6 +71,7 @@ export function useCoachDashboard() {
                     },
                     assignmentStatus: "pending",
                     selectedCoachId: uid,
+                    introMessage: request.introMessage ?? null,
                 })));
             }),
             setPendingRequests
@@ -89,18 +88,33 @@ export function useCoachDashboard() {
     // flash on every Firestore snapshot for a microsecond computation.
     const clientSignals = useMemo(() => toCoachClientSignals(assigned), [assigned]);
 
-    const dashboard = useMemo(() => buildCoachDashboardIntelligence(clientSignals), [clientSignals]);
-
-    const clientIntelligenceById = useMemo(() => {
-        return new Map<string, CoachClientIntelligence>(dashboard.clients.map((client) => [client.traineeId, client]));
-    }, [dashboard.clients]);
-
-    const atRiskClients = useMemo(() => {
-        return dashboard.clients.filter((client) => client.risk !== "low");
-    }, [dashboard.clients]);
+    /*
+     * The roster signals, keyed by trainee. Raw facts only.
+     *
+     * This used to be `buildCoachDashboardIntelligence(clientSignals)`, whose
+     * output — `complianceScore`, a HIGH/MEDIUM/LOW `risk`, `riskReason`,
+     * `suggestedNudge`, `avgCompliance` — reached the coach dashboard through
+     * `atRiskClients`, `checkInsDue` and `stats.consistency`.
+     *
+     * None of it was provable. `complianceScore` is 55 points for workouts
+     * logged, 25 for meals *logged* (a count, never compared against a target)
+     * and 20 for protein, of which 12 are paid out for free to any client with
+     * no protein target set. `risk` is that number thresholded, and `riskReason`
+     * printed the result as though it were an observation.
+     *
+     * The scoring functions have since been deleted outright: once this
+     * dashboard stopped reading them, a grep found no caller anywhere in the
+     * app. Attention here is classified by `describeSignalActivity` alone, and
+     * only its `silent` branch counts.
+     */
+    const clientSignalById = useMemo(() => {
+        return new Map<string, CoachClientSignal>(
+            clientSignals.map((signal) => [signal.traineeId, signal]),
+        );
+    }, [clientSignals]);
 
     const recentActivity = useMemo(() => {
-        return dashboard.clients
+        return clientSignals
             .filter((client) => client.lastWorkoutAt)
             .sort((a, b) => {
                 const aTime = a.lastWorkoutAt ? a.lastWorkoutAt.getTime() : 0;
@@ -108,79 +122,67 @@ export function useCoachDashboard() {
                 return bTime - aTime;
             })
             .slice(0, 4);
-    }, [dashboard.clients]);
-
-    const checkInsDue = useMemo(() => {
-        return dashboard.clients.filter((client) => client.risk === "high").length;
-    }, [dashboard.clients]);
+    }, [clientSignals]);
 
     const unreadMessages = useMemo(() => {
         return threadSummaries.reduce((sum, thread) => sum + thread.unreadByCoach, 0);
     }, [threadSummaries]);
 
     const stats = useMemo(() => {
+        // `consistency: dashboard.avgCompliance` was removed with the risk
+        // engine. Both remaining values are counts of rows the coach can open.
         return {
             totalClients: assigned.length,
             newLeads: pending.length,
-            consistency: dashboard.avgCompliance,
         };
-    }, [assigned.length, dashboard.avgCompliance, pending.length]);
-
-    const insights = useMemo(() => {
-        if (pending.length > 0) {
-            return [
-                {
-                    title: "New Opportunity",
-                    sub: `${pending.length} pending request${pending.length === 1 ? "" : "s"} waiting for your review.`,
-                    icon: "mail-outline",
-                    tone: "warning" as const,
-                },
-                ...dashboard.insights,
-            ];
-        }
-        return dashboard.insights;
-    }, [dashboard.insights, pending.length]);
+    }, [assigned.length, pending.length]);
 
     const handleAction = useCallback(async (traineeId: string, name: string, accept: boolean) => {
-        const action = accept ? "Accept" : "Reject";
         ToastService.confirm({
-            title: `${action} request?`,
-            message: `${name} is waiting for your coaching decision.`,
-            confirmLabel: action,
+            title: accept ? i18n.t("coachDash.review.acceptTitle") : i18n.t("coachDash.review.rejectTitle"),
+            message: i18n.t("coachDash.review.message", { name }),
+            confirmLabel: accept ? i18n.t("coachDash.review.accept") : i18n.t("coachDash.review.reject"),
             destructive: !accept,
             onConfirm: async () => {
                 try {
                     await respondToTraineeRequest(traineeId, accept);
                 } catch (error) {
-                    console.error(`Failed to ${action} trainee:`, error);
-                    ToastService.error("Error", `Could not ${action.toLowerCase()} request.`);
+                    console.error(`Failed to ${accept ? "accept" : "reject"} trainee:`, error);
+                    ToastService.error(
+                        i18n.t("coachDash.review.errorTitle"),
+                        accept ? i18n.t("coachDash.review.acceptFailed") : i18n.t("coachDash.review.rejectFailed"),
+                    );
                 }
             },
         });
     }, []);
 
-    const handleReviewRequest = useCallback((traineeId: string, name: string) => {
+    const handleReviewRequest = useCallback((traineeId: string, name: string, introMessage?: string | null) => {
         // Three outcomes — accept, reject, or decide later — so this is a
         // choice rather than a confirmation. Dismissing leaves the request
         // pending, which is the safe default for someone else's application.
         ToastService.choose({
-            title: "Review client request",
-            message: `${name} is waiting for your coaching decision.`,
-            cancelLabel: "Decide later",
+            title: i18n.t("coachDash.review.title"),
+            // The trainee's own words, when they wrote any — the one thing
+            // on this dialog that is actually about them.
+            message: introMessage
+                ? i18n.t("coachDash.review.messageWithIntro", { name, intro: introMessage })
+                : i18n.t("coachDash.review.message", { name }),
+            cancelLabel: i18n.t("coachDash.review.later"),
             options: [
                 {
-                    label: "Accept",
+                    label: i18n.t("coachDash.review.accept"),
                     onPress: () => void respondToTraineeRequest(traineeId, true).catch((error) => {
                         console.error("Failed to accept trainee:", error);
-                        ToastService.error("Error", "Could not accept request.");
+                        ToastService.error(i18n.t("coachDash.review.errorTitle"), i18n.t("coachDash.review.acceptFailed"));
                     }),
                 },
                 {
-                    label: "Reject",
+                    label: i18n.t("coachDash.review.reject"),
                     destructive: true,
                     onPress: () => void respondToTraineeRequest(traineeId, false).catch((error) => {
                         console.error("Failed to reject trainee:", error);
-                        ToastService.error("Error", "Could not reject request.");
+                        ToastService.error(i18n.t("coachDash.review.errorTitle"), i18n.t("coachDash.review.rejectFailed"));
                     }),
                 },
             ],
@@ -193,12 +195,9 @@ export function useCoachDashboard() {
         assigned,
         isLoading,
         stats,
-        insights,
         unreadMessages,
-        checkInsDue,
-        atRiskClients,
         recentActivity,
-        clientIntelligenceById,
+        clientSignalById,
         handleAction,
         handleReviewRequest,
     };

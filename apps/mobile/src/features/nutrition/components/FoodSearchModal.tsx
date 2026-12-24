@@ -8,6 +8,8 @@ import {
   TextInput,
   View,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../theme/colors";
@@ -42,6 +44,11 @@ export function FoodSearchModal({
       transparent={true}
       onRequestClose={onClose}
     >
+      {/* The sheet lifts with the keyboard; without this it opens over the field. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
@@ -73,7 +80,7 @@ export function FoodSearchModal({
             )}
           </View>
 
-          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             {results.length === 0 ? (
               trimmedQuery.length >= 2 ? (
                 <View style={styles.emptyResults}>
@@ -83,7 +90,7 @@ export function FoodSearchModal({
                 </View>
               ) : (
                 <View style={styles.initialState}>
-                  <Ionicons name="restaurant-outline" size={48} color="#1c1c1e" />
+                  <Ionicons name="restaurant-outline" size={48} color={colors.surfaceInset} />
                   <Typography variant="label" color={colors.textDim} style={{ marginTop: 12 }}>
                     Type at least 2 characters to search
                   </Typography>
@@ -103,7 +110,7 @@ export function FoodSearchModal({
                       <Ionicons 
                         name="fast-food" 
                         size={18} 
-                        color={food.isVerified ? colors.primary : colors.textDim} 
+                        color={food.isVerified ? colors.primary : colors.textDim}
                       />
                     </View>
                   )}
@@ -132,6 +139,7 @@ export function FoodSearchModal({
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -149,7 +157,7 @@ const styles = StyleSheet.create({
     height: "90%", 
     padding: 24, 
     borderWidth: 1, 
-    borderColor: "#1c1c1e" 
+    borderColor: colors.surfaceInset
   },
   modalHeader: { 
     flexDirection: "row", 
@@ -162,7 +170,7 @@ const styles = StyleSheet.create({
     width: 44, 
     height: 44, 
     borderRadius: 14, 
-    backgroundColor: "#111", 
+    backgroundColor: colors.surface,
     alignItems: "center", 
     justifyContent: "center",
     borderWidth: 1,
@@ -171,7 +179,7 @@ const styles = StyleSheet.create({
   searchBarWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#111",
+    backgroundColor: colors.surface,
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
@@ -199,12 +207,12 @@ const styles = StyleSheet.create({
   foodSelectItem: { 
     flexDirection: "row", 
     alignItems: "center", 
-    backgroundColor: "#0a0a0a", 
+    backgroundColor: colors.bg,
     borderRadius: 20, 
     padding: 16, 
     marginBottom: 12, 
     borderWidth: 1, 
-    borderColor: "#1c1c1e",
+    borderColor: colors.surfaceInset,
     gap: 16
   },
   foodThumb: { 
@@ -216,7 +224,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 12,
-    backgroundColor: "#111",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
@@ -235,7 +243,7 @@ const styles = StyleSheet.create({
     flexShrink: 1
   },
   modalItemSub: { 
-    color: colors.textMuted, 
+    color: colors.textMuted,
     fontSize: 12, 
     fontWeight: "600" 
   },
@@ -243,7 +251,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", 
     alignItems: "center", 
     gap: 4, 
-    backgroundColor: colors.primary, 
+    backgroundColor: colors.primary,
     paddingHorizontal: 8, 
     paddingVertical: 3, 
     borderRadius: 8 
@@ -257,7 +265,7 @@ const styles = StyleSheet.create({
     width: 36, 
     height: 36, 
     borderRadius: 18, 
-    backgroundColor: colors.primary, 
+    backgroundColor: colors.primary,
     alignItems: "center", 
     justifyContent: "center" 
   },

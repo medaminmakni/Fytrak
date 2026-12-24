@@ -6,6 +6,7 @@ import { colors } from "../../../theme/colors";
 import { spacing } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
 import { Ionicons } from "@expo/vector-icons";
+import { useLocaleFormat } from "../../../i18n/useLocaleFormat";
 import { PhotoGridItem } from "../../../components/PhotoGridItem";
 import { ProgressCamera } from "../../../components/ProgressCamera";
 import { CompareSlider } from "../../../components/CompareSlider";
@@ -19,6 +20,7 @@ const GAP = 8;
 export function PhotosTab() {
   const { width: windowWidth } = Dimensions.get("window");
   const navigation = useNavigation<any>();
+  const { t, formatDate } = useLocaleFormat();
   const { profile: userProfile } = useUserProfile();
   const {
     photos,
@@ -26,6 +28,9 @@ export function PhotosTab() {
     handleCapture,
     handlePickPhoto,
     handleDeleteSelected: deleteSelected,
+    // `isShared` only — the grid still badges shared photos, but the decision
+    // itself is made in Progress > Daily.
+    isShared,
   } = useProgressPhotos();
 
   // Photo UI State
@@ -50,7 +55,7 @@ export function PhotosTab() {
         const isAlreadySelected = prev.find(x => x.id === p.id);
         if (isAlreadySelected) return prev.filter(x => x.id !== p.id);
         if (prev.length >= 2) {
-          ToastService.success("Limit Reached", "Select only 2 photos to compare.");
+          ToastService.success(t("photos.toast.limitTitle"), t("photos.toast.limitMessage"));
           return prev;
         }
         return [...prev, p];
@@ -62,7 +67,7 @@ export function PhotosTab() {
       if (next.length === 0) setIsSelectionMode(false);
       return next;
     });
-  }, [isCompareMode]);
+  }, [isCompareMode, t]);
 
   const handleLongPress = useCallback((p: ProgressPhoto) => {
     if (!isSelectionMode && !isCompareMode) {
@@ -89,20 +94,20 @@ export function PhotosTab() {
     setActiveComparePair([sorted[0], sorted[1]]);
   };
 
-  const isPremium = userProfile?.isPremium;
+  const hasPhotoAccess = userProfile?.isPremium === true || userProfile?.assignmentStatus === "assigned";
 
-  if (!isPremium) {
+  if (!hasPhotoAccess) {
     return (
       <View style={styles.lockedContainer}>
         <View style={styles.vaultLocked}>
           <View style={styles.vaultLockedIcon}>
             <Ionicons name="images" size={32} color="#333" />
           </View>
-          <Typography variant="h2" style={{ marginBottom: 12 }}>Unlock Transformation Vault</Typography>
-          <Text style={styles.vaultLockedDesc}>Get a coach to unlock progress photos, before/after comparisons, and body composition tracking.</Text>
+          <Typography variant="h2" style={{ marginBottom: 12 }}>{t("photos.lockedTitle")}</Typography>
+          <Text style={styles.vaultLockedDesc}>{t("photos.lockedDesc")}</Text>
           <Pressable style={styles.vaultLockedCta} onPress={() => navigation.navigate("CoachAssignment")}>
             <Ionicons name="sparkles" size={14} color="#000" />
-            <Text style={styles.vaultLockedCtaText}>UNLOCK WITH COACH</Text>
+            <Text style={styles.vaultLockedCtaText}>{t("photos.lockedCta")}</Text>
           </Pressable>
         </View>
       </View>
@@ -114,10 +119,10 @@ export function PhotosTab() {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Typography variant="h2">
-            {isCompareMode ? "SELECT 2 PHOTOS" : isSelectionMode ? `${selection.length} SELECTED` : "Photos"}
+            {isCompareMode ? t("photos.selectTwo") : isSelectionMode ? t("photos.selected", { count: selection.length }) : t("photos.title")}
           </Typography>
           <Typography variant="bodySmall" color={colors.textMuted}>
-            {isCompareMode ? "Pick snapshots to compare" : isSelectionMode ? "Tap to select more" : "Visual transformation logs"}
+            {isCompareMode ? t("photos.compareHint") : isSelectionMode ? t("photos.selectHint") : t("photos.subtitle")}
           </Typography>
         </View>
         <View style={styles.headerActions}>
@@ -126,7 +131,7 @@ export function PhotosTab() {
               style={styles.cancelBtn}
               onPress={() => { setIsCompareMode(false); setIsSelectionMode(false); setSelection([]); setCompareSelection([]); }}
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t("photos.cancel")}</Text>
             </Pressable>
           ) : (
             <>
@@ -141,8 +146,8 @@ export function PhotosTab() {
           {isSelectionMode && (
             <Pressable style={styles.deleteBtn} disabled={isSaving} onPress={handleDeleteSelected}>
               {isSaving
-                ? <ActivityIndicator size="small" color="#ff4444" />
-                : <Ionicons name="trash-outline" size={20} color="#ff4444" />}
+                ? <ActivityIndicator size="small" color={colors.danger} />
+                : <Ionicons name="trash-outline" size={20} color={colors.danger} />}
             </Pressable>
           )}
           {isCompareMode && compareSelection.length === 2 && (
@@ -163,9 +168,9 @@ export function PhotosTab() {
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Ionicons name="camera-outline" size={48} color="#222" />
-            <Text style={styles.emptyText}>No photos yet. Start tracking your journey!</Text>
+            <Text style={styles.emptyText}>{t("photos.empty")}</Text>
             <Pressable style={styles.emptyAddBtn} onPress={() => setIsCameraVisible(true)}>
-              <Text style={styles.emptyAddBtnText}>TAKE FIRST PHOTO</Text>
+              <Text style={styles.emptyAddBtnText}>{t("photos.takeFirst")}</Text>
             </Pressable>
           </View>
         }
@@ -180,6 +185,7 @@ export function PhotosTab() {
             onView={setSelectedPhoto}
             onLongPress={handleLongPress}
             width={itemWidth}
+            isShared={isShared(item)}
           />
         )}
       />
@@ -194,8 +200,8 @@ export function PhotosTab() {
           <CompareSlider
             beforeUri={activeComparePair[0].url}
             afterUri={activeComparePair[1].url}
-            beforeDate={new Date(activeComparePair[0].date).toLocaleDateString()}
-            afterDate={new Date(activeComparePair[1].date).toLocaleDateString()}
+            beforeDate={formatDate(activeComparePair[0].clientDateKey || activeComparePair[0].date) ?? activeComparePair[0].date}
+            afterDate={formatDate(activeComparePair[1].clientDateKey || activeComparePair[1].date) ?? activeComparePair[1].date}
             onClose={() => setActiveComparePair(null)}
           />
         )}
@@ -213,10 +219,15 @@ export function PhotosTab() {
         <View style={styles.viewerOverlay}>
           <ViewerBackButton
             onPress={() => setSelectedPhoto(null)}
-            accessibilityLabel="Back to photos"
+            accessibilityLabel={t("photos.backA11y")}
           />
           {selectedPhoto && (
             <View style={styles.viewerContent}>
+              {/*
+                Viewing only. Sharing is chosen in Progress > Daily, on the
+                visual check-in section that IS the report — one place to make
+                the decision rather than the same control in two.
+              */}
               <Image source={{ uri: selectedPhoto }} style={styles.viewerImage} resizeMode="contain" />
             </View>
           )}
@@ -258,11 +269,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   cancelBtn: {
     paddingHorizontal: 12,
@@ -313,12 +324,12 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   emptyAddBtn: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   emptyAddBtnText: {
     color: "#fff",
@@ -329,10 +340,10 @@ const styles = StyleSheet.create({
   vaultLocked: {
     alignItems: "center",
     padding: 30,
-    backgroundColor: "#161616",
+    backgroundColor: colors.surface,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
     borderStyle: "dashed",
     marginTop: 20,
   },
@@ -340,7 +351,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 20,

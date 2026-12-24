@@ -15,6 +15,7 @@ import { colors } from '../theme/colors';
 import { Typography } from './Typography';
 import { ExerciseLibraryItem, t } from '../constants/exercises';
 import { getExerciseVideoLink } from '../utils/videoLinks';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
   exercise: ExerciseLibraryItem | null;
@@ -25,6 +26,8 @@ type Props = {
 };
 
 export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActionLabel, onPrimaryAction }: Props) {
+  // `t` is already the exercise-name translator imported above.
+  const { t: tr } = useTranslation();
   const { height: windowHeight } = Dimensions.get("window");
   const [videoError, setVideoError] = useState<string | null>(null);
 
@@ -45,7 +48,7 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
     try {
       await WebBrowser.openBrowserAsync(videoLink.watchUrl);
     } catch {
-      setVideoError("Could not open the video. Please try again.");
+      setVideoError(tr("ui.exercise.videoError"));
     }
   };
 
@@ -80,16 +83,16 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
                     <Ionicons name="play" size={32} color="#000" />
                   </View>
                   <View style={styles.videoCaption}>
-                    <Typography variant="label" color="#fff">Video demonstration</Typography>
+                    <Typography variant="label" color="#fff">{tr("ui.exercise.video")}</Typography>
                     <Text style={styles.videoCaptionText}>
-                      {videoLink.isYouTube ? "Open on YouTube" : "Open video"}
+                      {videoLink.isYouTube ? tr("ui.exercise.openYouTube") : tr("ui.exercise.openVideo")}
                     </Text>
                   </View>
                 </Pressable>
               ) : (
                 <View style={styles.videoPlaceholder}>
                   <Ionicons name="videocam-off" size={48} color="#333" />
-                  <Typography variant="label" color={colors.textDim}>No video available</Typography>
+                  <Typography variant="label" color={colors.textDim}>{tr("ui.exercise.noVideo")}</Typography>
                 </View>
               )}
             </View>
@@ -105,7 +108,7 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
               </View>
 
               <View style={styles.section}>
-                <Typography variant="h2" style={styles.sectionTitle}>Instructions</Typography>
+                <Typography variant="h2" style={styles.sectionTitle}>{tr("ui.exercise.instructions")}</Typography>
                 {exercise.instructions && exercise.instructions.length > 0 ? (
                   exercise.instructions.map((inst, idx) => (
                     <View key={idx} style={styles.stepRow}>
@@ -114,12 +117,12 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
                     </View>
                   ))
                 ) : (
-                  <Typography variant="label" color={colors.textMuted}>No instructions provided for this exercise.</Typography>
+                  <Typography variant="label" color={colors.textMuted}>{tr("ui.exercise.noInstructions")}</Typography>
                 )}
               </View>
 
               <View style={styles.section}>
-                <Typography variant="h2" style={styles.sectionTitle}>Target Areas</Typography>
+                <Typography variant="h2" style={styles.sectionTitle}>{tr("ui.exercise.targetAreas")}</Typography>
                 <View style={styles.muscleMapPlaceholder}>
                    <Ionicons name="body" size={32} color={colors.primary} />
                    <View style={styles.muscleInfo}>
@@ -135,7 +138,7 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
             <View style={styles.actionDock}>
               <Pressable style={styles.primaryActionButton} onPress={() => onPrimaryAction(exercise)}>
                 <Ionicons name="add" size={20} color={colors.primaryText} />
-                <Text style={styles.primaryActionText}>{primaryActionLabel || "Add to workout"}</Text>
+                <Text style={styles.primaryActionText}>{primaryActionLabel || tr("ui.exercise.add")}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -156,12 +159,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#0a0a0a',
+    backgroundColor: colors.bg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#1c1c1e',
+    borderColor: colors.surfaceInset,
   },
   handleContainer: {
     alignItems: 'center',
@@ -241,9 +244,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   secondaryPill: {
-    backgroundColor: '#1c1c1e',
+    backgroundColor: colors.surfaceInset,
     borderWidth: 1,
-    borderColor: '#2c2c2e',
+    borderColor: colors.surfaceInset,
   },
   pillText: {
     color: '#000',
@@ -299,12 +302,12 @@ const styles = StyleSheet.create({
   muscleMapPlaceholder: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111',
+    backgroundColor: colors.surface,
     padding: 20,
     borderRadius: 16,
     gap: 20,
     borderWidth: 1,
-    borderColor: '#1c1c1e',
+    borderColor: colors.surfaceInset,
   },
   muscleInfo: {
     gap: 4,
@@ -332,7 +335,7 @@ const styles = StyleSheet.create({
     paddingBottom: 22,
     backgroundColor: 'rgba(10,10,10,0.96)',
     borderTopWidth: 1,
-    borderTopColor: '#1c1c1e',
+    borderTopColor: colors.surfaceInset,
   },
   primaryActionButton: {
     minHeight: 56,

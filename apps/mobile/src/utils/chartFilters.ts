@@ -31,5 +31,11 @@ export function getCutoffDate(filter: ChartFilter): Date {
 export function toSafeDate(value: any): Date {
   if (!value) return new Date(0);
   if (value.toDate) return value.toDate();
+  // A bare date key names a calendar day, not an instant. `new Date(key)`
+  // reads it as UTC midnight, which is the previous day west of UTC — a
+  // check-in "due 25 Sep" showed as 24 Sep. Local noon keeps the named day.
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T12:00:00`);
+  }
   return new Date(value);
 }

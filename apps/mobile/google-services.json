@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "314272170712-o947f4gn089v2foq20bi3j2ehjb3fosb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.fytrak",
+            "certificate_hash": "7747bcdf2c34935e900166e88c22f555e64b0f56"
+          }
+        },
+        {
           "client_id": "314272170712-pmp56i0epsuc93n9vb4uf73n8u8kcki2.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

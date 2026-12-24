@@ -9,6 +9,7 @@ import {
   collection,
   addDoc,
   deleteDoc,
+  getDoc,
   getDocs,
   query,
   where,
@@ -26,12 +27,16 @@ import {
 export type Coach = {
   id: string;
   name: string;
+  /** Empty when the coach has not chosen any. Never a placeholder. */
   specialties: string[];
-  rating: number;
-  clients: number;
+  /** No rating system exists yet; null unless a real number is stored. */
+  rating: number | null;
+  /** Published by the coach's own app. `null` until they have opened it. */
+  clients: number | null;
   verified: boolean;
-  responseTime: string;
-  avatarUrl?: string;
+  /** Null unless the coach profile actually states one. */
+  responseTime: string | null;
+  profileImageUrl?: string | null;
 };
 
 export type CoachProfilePayload = {
@@ -48,7 +53,12 @@ export type CoachRequestPayload = {
 export type CoachTemplate = {
   id: string;
   coachId: string;
-  type: "workout" | "meal";
+  /*
+   * "program" joins the two originals rather than getting a collection of its
+   * own: a program template is the same thing — a reusable structure a coach
+   * saves and spends later — and the `templates` rules already cover any type.
+   */
+  type: "workout" | "meal" | "program";
   title: string;
   data: any;
   createdAt: any;
@@ -70,19 +80,22 @@ export type CoachTrainee = {
   assignmentStatus?: "assigned" | "pending" | "rejected" | "expired" | "unassigned";
   selectedCoachId?: string | null;
   selectedCoachName?: string | null;
+  /** Present only on a pending request: the trainee's note to the coach. */
+  introMessage?: string | null;
   activeAssignmentId?: string | null;
+  profileImageUrl?: string | null;
   timezone?: string | null;
   clientSummary?: ClientSummary;
 };
 
-export type CoachClientSignal = {
-  traineeId: string;
-  lastWorkoutAt: Date | null;
-  workoutsLast7Days: number;
-  mealsLast7Days: number;
-  avgDailyProtein: number;
-  proteinTarget: number | null;
-};
+/*
+ * Re-exported, not re-declared. This was a second copy of the type that lives
+ * in features/coaching/coachIntelligence — two structurally identical
+ * definitions that had to be edited in lockstep, and adding `timezone` to one
+ * of them is what surfaced it.
+ */
+export type { CoachClientSignal } from "../features/coaching/coachIntelligence";
+import type { CoachClientSignal } from "../features/coaching/coachIntelligence";
 
 const usersCollection = "users";
 
@@ -135,14 +148,64 @@ export const fetchCoaches = async (): Promise<Coach[]> => {
     return {
       id: doc.id,
       name: data.name || "Unknown Coach",
-      specialties: cp?.specialties || ["Professional Coach"],
-      rating: data.rating || 4.9,
-      clients: data.clients || 0,
+      /*
+       * These used to be filled in when missing: every coach showed 4.9 stars
+       * and a "Fast" response time, and a coach with no specialties became a
+       * "Professional Coach". Nothing in the app writes a rating or a response
+       * time, so every one of those was invented and shown to trainees
+       * choosing who to pay. Absent now means absent.
+       */
+      specialties: Array.isArray(cp?.specialties) ? cp.specialties : [],
+      rating: typeof data.rating === "number" && Number.isFinite(data.rating) ? data.rating : null,
+      /*
+       * The count the coach's own app published, or null.
+       *
+       * `data.clients` was read here and written NOWHERE — no code path in the
+       * app ever set it — so every coach in discovery advertised "0+ clients"
+       * regardless of their roster. `null` means "not published yet", which the
+       * card omits rather than rendering as zero: a coach with clients showing
+       * "0+" is worse than showing nothing.
+       */
+      clients: typeof cp?.clientCount === "number" ? cp.clientCount : null,
       verified: data.verified || false,
-      responseTime: data.responseTime || "Fast",
-      avatarUrl: data.avatarUrl,
+      responseTime: typeof data.responseTime === "string" && data.responseTime.trim() ? data.responseTime : null,
+      // Canonical field written by OAuth and profile uploads. The fallback is
+      // temporary compatibility for old test documents.
+      profileImageUrl: data.profileImageUrl || data.avatarUrl || null,
     };
-  }).sort((a, b) => Number(b.verified) - Number(a.verified) || b.rating - a.rating);
+  }).sort((a, b) => Number(b.verified) - Number(a.verified) || (b.rating ?? 0) - (a.rating ?? 0));
+};
+
+/**
+ * Publishes how many assigned clients a coach has.
+ *
+ * Discovery needs this number, but a trainee browsing coaches cannot count it:
+ * the roster query is `selectedCoachId == me`, which only the coach can run.
+ * So the coach's own app publishes it onto their profile, where the public
+ * coach-profile read rule already exposes it.
+ *
+ * Written to `coachProfile.clientCount` specifically because `coachProfile` is
+ * already in `ownerCanUpdateProfile`'s allowed key list — this needs no rules
+ * change, and it stays a field the coach owns and writes about themselves.
+ *
+ * Skips the write when the number has not changed, so a roster listener firing
+ * on every client edit does not turn into a write per snapshot.
+ */
+export const publishCoachClientCount = async (coachId: string, count: number): Promise<void> => {
+  if (!coachId || !Number.isInteger(count) || count < 0) return;
+  try {
+    const ref = doc(db, usersCollection, coachId);
+    const snapshot = await getDoc(ref);
+    if (snapshot.exists() && snapshot.data()?.coachProfile?.clientCount === count) return;
+    await setDoc(ref, {
+      coachProfile: { clientCount: count },
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch (error) {
+    // Telemetry-grade. A coach's roster must not fail to render because a
+    // count could not be published.
+    console.error("[CoachService] Could not publish client count:", error);
+  }
 };
 
 // --- TRAINEE MANAGEMENT ---
@@ -203,6 +266,11 @@ export const subscribeToCoachTrainees = (
 export const toCoachClientSignal = (trainee: CoachTrainee): CoachClientSignal => ({
   traineeId: trainee.id,
   lastWorkoutAt: toDateOrNull(trainee.clientSummary?.lastWorkoutAt),
+  // Carried so the coach's screens can resolve the CLIENT's calendar day
+  // rather than their own. Null until the client opens the app after timezone
+  // capture shipped, which the UI renders as "unknown" rather than guessing.
+  timezone: trainee.timezone ?? null,
+  lastWorkoutDateKey: trainee.clientSummary?.lastWorkoutDateKey ?? null,
   workoutsLast7Days: trainee.clientSummary?.workoutsLast7Days ?? 0,
   mealsLast7Days: trainee.clientSummary?.mealsLast7Days ?? 0,
   avgDailyProtein: trainee.clientSummary?.avgDailyProtein ?? 0,
@@ -216,9 +284,6 @@ export const toCoachClientSignals = (trainees: CoachTrainee[]): CoachClientSigna
 export const fetchCoachClientSignal = async (trainee: CoachTrainee): Promise<CoachClientSignal> =>
   toCoachClientSignal(trainee);
 
-/** @deprecated synchronous under the hood — use `toCoachClientSignals`. */
-export const fetchCoachClientSignals = async (trainees: CoachTrainee[]): Promise<CoachClientSignal[]> =>
-  toCoachClientSignals(trainees);
 
 export const respondToTraineeRequest = async (traineeId: string, accept: boolean): Promise<void> => {
   await resolveCoachRequest(traineeId, accept);
@@ -238,7 +303,7 @@ export const updateCoachTemplate = async (coachId: string, templateId: string, u
   await setDoc(ref, updates, { merge: true });
 };
 
-export const subscribeToCoachTemplates = (coachId: string, type: "workout" | "meal" | null, callback: (templates: CoachTemplate[]) => void) => {
+export const subscribeToCoachTemplates = (coachId: string, type: "workout" | "meal" | "program" | null, callback: (templates: CoachTemplate[]) => void) => {
   const coll = collection(db, usersCollection, coachId, "templates");
   const q = type ? query(coll, where("type", "==", type), limit(50)) : query(coll, limit(50));
   return onSnapshot(

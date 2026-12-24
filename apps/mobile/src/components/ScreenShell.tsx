@@ -1,5 +1,19 @@
 import { PropsWithChildren, ReactNode, useState } from "react";
-import { Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle, Image } from "react-native";
+import { I18nManager, KeyboardAvoidingView, Platform, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle, Image } from "react-native";
+import i18n from "../i18n";
+
+/**
+ * Directional icons point the way text runs. Every back button in the app is
+ * this header's left action, so mirroring it here fixes all of them in RTL.
+ */
+const MIRRORED_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  "chevron-back": "chevron-forward",
+  "chevron-forward": "chevron-back",
+  "arrow-back": "arrow-forward",
+  "arrow-forward": "arrow-back",
+};
+const directional = (icon: keyof typeof Ionicons.glyphMap): keyof typeof Ionicons.glyphMap =>
+  I18nManager.isRTL ? MIRRORED_ICONS[icon] ?? icon : icon;
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,7 +22,12 @@ import { IconButton } from "./IconButton";
 import { ContextMenu, ContextMenuItem } from "./ContextMenu";
 
 type ScreenShellProps = PropsWithChildren<{
-  title: ReactNode;
+  /**
+   * Omit to render no header at all. Auth screens have no page title — the
+   * wordmark is the identity, and it belongs with the form rather than pinned
+   * above it.
+   */
+  title?: ReactNode;
   /**
    * A plain string gets the standard subtitle style. Pass a node only when the
    * line needs structure the style cannot carry — the chat header's verified
@@ -31,6 +50,19 @@ type ScreenShellProps = PropsWithChildren<{
   rightActionImageUri?: string;
   onRightAction?: () => void;
   rightActionMenu?: ContextMenuItem[];
+  /**
+   * Lifts content clear of the keyboard. On by default.
+   *
+   * Every screen that took text had to remember this, and most did not — the
+   * keyboard opened straight over the field being typed into. Owning it here
+   * means a new screen gets it without anyone remembering.
+   *
+   * Set false only when the screen manages its own avoidance (a chat pinned to
+   * the bottom, for instance): nesting two of these fights over the same inset.
+   */
+  keyboardAvoiding?: boolean;
+  /** Extra offset when a header or tab bar sits above the content. */
+  keyboardVerticalOffset?: number;
 }>;
 
 export function ScreenShell({
@@ -47,26 +79,37 @@ export function ScreenShell({
   rightActionImageUri,
   onRightAction,
   rightActionMenu,
+  keyboardAvoiding = true,
+  keyboardVerticalOffset = 0,
   children,
 }: ScreenShellProps) {
   const [menuVisible, setMenuVisible] = useState(false);
+  const hasHeader =
+    title !== undefined ||
+    subtitle !== undefined ||
+    Boolean(leftActionIcon) ||
+    Boolean(rightActionIcon) ||
+    Boolean(rightActionImageUri) ||
+    Boolean(headerAccessory);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
       <View style={[styles.container, centered && styles.containerCentered]}>
+        {hasHeader ? (
         <View style={[styles.header, centered && { alignItems: "center" }]}>
           <View style={[styles.headerTitleRow, centered && { justifyContent: "center", width: "100%" }]}>
             {leftActionIcon && onLeftAction && (
               <IconButton
-                icon={leftActionIcon}
+                icon={directional(leftActionIcon)}
                 onPress={onLeftAction}
-                accessibilityLabel="Go back"
+                accessibilityLabel={i18n.t("common.goBack")}
                 style={styles.leftButton}
               />
             )}
-            
+
             {typeof title === "string" ? (
-              <Text 
-                numberOfLines={1} 
+              <Text
+                numberOfLines={1}
                 style={[styles.title, titleStyle, !centered && { flex: 1 }, centered && { textAlign: "center" }]}
               >
                 {title}
@@ -86,7 +129,7 @@ export function ScreenShell({
                 accessibilityLabel={rightActionImageUri ? "Open profile" : "Open action"}
                 hitSlop={8}
                 style={[
-                  styles.headerButton, 
+                  styles.headerButton,
                   rightActionImageUri && styles.avatarButton,
                   rightActionMenu && styles.menuButton
                 ]}
@@ -117,7 +160,32 @@ export function ScreenShell({
             subtitle ?? null
           )}
         </View>
-        <View style={[styles.content, centered && styles.contentCentered, contentStyle]}>{children}</View>
+        ) : null}
+        {keyboardAvoiding ? (
+          <KeyboardAvoidingView
+            style={styles.content}
+            /*
+             * iOS insets by padding. ANDROID DOES NOTHING HERE — deliberately.
+             *
+             * `softwareKeyboardLayoutMode: "resize"` already shrinks the window
+             * on Android, so the view is smaller before this component runs.
+             * `behavior="height"` then shrank it a SECOND time: the layout
+             * settled at roughly half the visible area, and a field near the
+             * bottom stayed under the keyboard no matter how far you scrolled.
+             *
+             * Letting the platform resize and leaving the scroll view to scroll
+             * is the supported Android path.
+             */
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            keyboardVerticalOffset={keyboardVerticalOffset}
+          >
+            <View style={[styles.contentInner, centered && styles.contentCentered, contentStyle]}>
+              {children}
+            </View>
+          </KeyboardAvoidingView>
+        ) : (
+          <View style={[styles.content, centered && styles.contentCentered, contentStyle]}>{children}</View>
+        )}
       </View>
       {rightActionMenu && (
         <ContextMenu
@@ -217,6 +285,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginTop: spacing.sm,
   },
+  contentInner: { flex: 1 },
   contentCentered: {
     flex: 0,
     marginTop: spacing.xl,

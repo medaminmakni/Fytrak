@@ -3,6 +3,9 @@ import { ActivityIndicator, Animated, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { ScreenShell } from "../../components/ScreenShell";
+import { useTranslation } from "react-i18next";
+import { LanguagePicker } from "../../features/profile/components/LanguagePicker";
+import { CoachInviteCard } from "../../features/coaching/components/CoachInviteCard";
 import { ToastService } from "../../components/Toast";
 import { colors } from "../../theme/colors";
 import { spacing } from "../../theme/tokens";
@@ -41,10 +44,14 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
     const user = auth.currentUser;
     if (!user) return;
 
-    const unsubProfile = subscribeToUserProfile(user.uid, (data) => {
-      setProfile(data);
-      setIsLoading(false);
-    });
+    const unsubProfile = subscribeToUserProfile(
+      user.uid,
+      (data) => {
+        setProfile(data);
+        setIsLoading(false);
+      },
+      () => setIsLoading(false)
+    );
 
     const unsubTrainees = subscribeToCoachTrainees(user.uid, (data) => {
       setTraineeCount(data.length);
@@ -79,18 +86,20 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
     }
   }, [fadeAnim, isLoading]);
 
+  const { t } = useTranslation();
+
   const handleLogout = () => {
     ToastService.confirm({
-      title: "Sign out",
-      message: "Are you sure you want to leave Fytrak?",
-      confirmLabel: "Sign out",
+      title: t("home.toast.signOutTitle"),
+      message: t("home.toast.signOutMessage"),
+      confirmLabel: t("home.toast.signOut"),
       destructive: true,
       onConfirm: async () => {
         try {
           await logOut();
-          ToastService.info("Signed out", "Your Fytrak session has been closed.");
+          ToastService.info(t("home.toast.signedOutTitle"), t("home.toast.signedOutMessage"));
         } catch (error) {
-          ToastService.error("Sign out failed", error instanceof Error ? error.message : "Please try again.");
+          ToastService.error(t("home.toast.signOutFailedTitle"), error instanceof Error ? error.message : t("home.toast.signOutFailedMessage"));
         }
       },
     });
@@ -106,9 +115,9 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
     try {
       await saveUserProfile(auth.currentUser.uid, { name: cleanName });
       setIsEditingName(false);
-      ToastService.success("Profile updated", "Your identity is up to date.");
+      ToastService.success(t("profile.toast.nameUpdated"), t("profile.toast.nameUpdatedMessage"));
     } catch (error) {
-      ToastService.error("Update failed", "Could not update your name.");
+      ToastService.error(t("profile.toast.updateFailedTitle"), t("profile.toast.nameFailed"));
     }
   };
 
@@ -116,7 +125,7 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        ToastService.error("Permission needed", "Photo access is required to update your profile image.");
+        ToastService.error(t("profile.toast.permissionTitle"), t("profile.toast.permissionMessage"));
         return;
       }
 
@@ -130,10 +139,10 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
       if (!result.canceled && auth.currentUser) {
         setIsUploadingImage(true);
         await uploadProfileImage(auth.currentUser.uid, result.assets[0].uri);
-        ToastService.success("Photo updated", "Your profile now feels more personal.");
+        ToastService.success(t("profile.toast.photoUpdated"), t("profile.toast.photoUpdatedMessage"));
       }
     } catch (error) {
-      ToastService.error("Upload failed", "Could not update your profile photo.");
+      ToastService.error(t("profile.toast.photoFailedTitle"), t("profile.toast.photoFailedMessage"));
     } finally {
       setIsUploadingImage(false);
     }
@@ -153,19 +162,17 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
       };
       await saveUserProfile(auth.currentUser.uid, { coachProfile: updatedCoachProfile });
       setIsEditingBio(false);
-      ToastService.success("Bio updated", "Your professional bio is now sharper.");
+      ToastService.success(t("profile.toast.bioUpdated"), t("profile.toast.bioUpdatedMessage"));
     } catch (error) {
-      ToastService.error("Update failed", "Could not update your bio.");
+      ToastService.error(t("profile.toast.updateFailedTitle"), t("profile.toast.bioFailed"));
     }
   };
 
   return (
     <ScreenShell
-      title="Profile"
-      subtitle="Professional identity and settings"
+      title={t("profile.title")}
+      subtitle={t("profile.coachSubtitle")}
       contentStyle={styles.shellContent}
-      rightActionIcon="settings-outline"
-      onRightAction={() => ToastService.info("Settings", "App settings coming soon.")}
     >
       {isLoading ? (
         <View style={styles.loader}>
@@ -205,9 +212,14 @@ export function CoachProfileScreen({ session }: { session: SessionState }) {
             onSave={() => void handleUpdateBio()}
           />
 
+          {/* The only way a coach can hand a client the ID the Invite tab asks for. */}
+          <CoachInviteCard coachId={auth.currentUser?.uid ?? ""} />
+
           <CoachExpertiseSection 
             specialties={profile?.coachProfile?.specialties} 
           />
+
+          <LanguagePicker />
 
           <ProfileAccountPanel
             profile={profile}

@@ -1,3 +1,5 @@
+import type { ProgramSuggestedSetShape } from "../types/domain";
+import { legacySummaryFor } from "../features/workouts/prescriptionSets";
 import { ToastService } from "../components/Toast";
 import { useState, useEffect } from "react";
 import { auth } from "../config/firebase";
@@ -10,21 +12,48 @@ import {
 import { ExerciseLibraryItem, t as tEx } from "../constants/exercises";
 import { useExerciseSearch } from "./useExerciseSearch";
 import { parseScheduleDateInput } from "../features/plans/scheduleInput";
+import { saveAdjustment } from "../services/planRevisionService";
+import type { PlanRevisionContext } from "../navigation/types";
 
 export type PrescribedExerciseInput = {
     name: string;
     type: WorkoutSetType;
-    targetSets: number;
-    targetReps: string;
+    /** Per-set targets, the same shape a program session carries. */
+    suggestedSets: ProgramSuggestedSetShape[];
     restTime: string;
 };
 
-export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any) {
+/**
+ * @param revision Present only when the coach arrived through Adjust plan.
+ *   When set, the schedule date is fixed to the day being replaced and the save
+ *   writes the prescription and its revision record in one batch. When absent
+ *   this hook behaves exactly as it did before — ordinary prescribing is
+ *   untouched, including undated standing plans.
+ */
+export function useWorkoutPrescriptionBuilder(
+    traineeId: string,
+    navigation: any,
+    revision?: PlanRevisionContext | null,
+    initialDateKey?: string | null,
+) {
     const [title, setTitle] = useState("");
-    // Blank = unscheduled, which is the pre-Phase-D behaviour and stays valid.
-    const [scheduledDate, setScheduledDate] = useState("");
+    /*
+     * Blank = unscheduled, which is the pre-Phase-D behaviour and stays valid.
+     * An adjustment seeds it with the day being replaced and locks it: the
+     * revision record and the prescription must name the same day, and a
+     * free-text field the coach could edit is exactly how they diverge.
+     */
+    const [scheduledDate, setScheduledDate] = useState(
+        revision?.effectiveFromDateKey ?? initialDateKey ?? ""
+    );
+    const isAdjustment = Boolean(revision);
     const [exercises, setExercises] = useState<PrescribedExerciseInput[]>([
-        { name: "", type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" }
+        /*
+         * ONE EMPTY SET, NO NUMBERS. This defaulted to 4 × 10-12 with 60s rest,
+         * so a coach who never touched the fields still shipped a prescription
+         * they had not written — and it looked deliberate to the client.
+         */
+        { name: "", type: "WEIGHT_REPS", suggestedSets: [{ type: "WEIGHT_REPS" }], restTime: "" }
     ]);
     const [templates, setTemplates] = useState<CoachTemplate[]>([]);
     const [libModalVisible, setLibModalVisible] = useState(false);
@@ -42,6 +71,11 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
         isSearching,
         filteredExercises,
         findExerciseInfo,
+        searchFailure,
+        retry: retryExerciseSearch,
+        loadMore: loadMoreExercises,
+        hasMore: hasMoreExercises,
+        isLoadingMore: isLoadingMoreExercises,
     } = useExerciseSearch({ includeEquipment: true });
 
     const filteredTemplates = templates.filter(t =>
@@ -66,13 +100,16 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
     };
 
     const applyExerciseSelection = (exercise: ExerciseLibraryItem) => {
-        const targetReps = exercise.defaultType === "TIME" ? "60" : "10-12";
+        /*
+         * Choosing an exercise names it and nothing else. It used to also set
+         * 4 sets of 10-12 with 60s rest, which the coach then had to notice and
+         * correct — a default is a prescription they did not write.
+         */
         const next = {
             name: tEx(exercise.name),
             type: exercise.defaultType,
-            targetSets: 4,
-            targetReps: targetReps,
-            restTime: "60s",
+            suggestedSets: [{ type: exercise.defaultType }],
+            restTime: "",
         };
 
         if (activeExerciseIndex === null) {
@@ -90,9 +127,8 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
         const next = {
             name: customName,
             type: "WEIGHT_REPS" as WorkoutSetType,
-            targetSets: 4,
-            targetReps: "10-12",
-            restTime: "60s",
+            suggestedSets: [{ type: "WEIGHT_REPS" as WorkoutSetType }],
+            restTime: "",
         };
 
         if (activeExerciseIndex === null) {
@@ -106,7 +142,7 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
     };
 
     const addExercise = () => {
-        setExercises([...exercises, { name: "", type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" }]);
+        setExercises([...exercises, { name: "", type: "WEIGHT_REPS", suggestedSets: [{ type: "WEIGHT_REPS" }], restTime: "" }]);
     };
 
     const updateExercise = (index: number, field: string, value: any) => {
@@ -117,7 +153,7 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
 
     const removeExercise = (index: number) => {
         const newEx = exercises.filter((_, i) => i !== index);
-        setExercises(newEx.length ? newEx : [{ name: "", type: "WEIGHT_REPS", targetSets: 4, targetReps: "10-12", restTime: "60s" }]);
+        setExercises(newEx.length ? newEx : [{ name: "", type: "WEIGHT_REPS", suggestedSets: [{ type: "WEIGHT_REPS" }], restTime: "" }]);
     };
 
     const handleSave = async () => {
@@ -139,20 +175,53 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
             return;
         }
 
+        /*
+         * An adjustment must carry every field its revision record needs. A
+         * half-populated route parameter is how a revision ends up pointing at
+         * nothing, so it is refused here rather than written incomplete.
+         */
+        if (revision && (!revision.effectiveFromDateKey || !revision.reason.trim())) {
+            ToastService.error("Missing adjustment details", "Start again from Adjust plan.");
+            return;
+        }
+
         try {
             setIsSubmitting(true);
             const user = auth.currentUser;
             if (!user) throw new Error("No coach session");
 
-            await savePrescribedWorkout(traineeId, {
+            const workoutDoc = {
                 coachId: user.uid,
                 coachName: user.displayName || "Your Coach",
                 title: title.trim(),
-                exercises: exercises,
+                exercises: exercises.map((exercise) => ({
+                    ...exercise,
+                    // Older clients read targetSets/targetReps; new ones read
+                    // suggestedSets. Both are written so neither breaks.
+                    ...legacySummaryFor(exercise.suggestedSets ?? []),
+                })),
                 isCompleted: false
-            }, schedule.scheduledDateKey);
+            };
 
-            if (saveAsTemplate) {
+            if (revision) {
+                // One batch: the prescription and the revision that points at
+                // it. Neither can exist without the other.
+                await saveAdjustment(
+                    {
+                        traineeId,
+                        kind: "workout",
+                        effectiveFromDateKey: revision.effectiveFromDateKey,
+                        reason: revision.reason,
+                        summary: revision.summary,
+                        traineeTimezone: revision.traineeTimezone,
+                    },
+                    { kind: "workout", workout: workoutDoc },
+                );
+            } else {
+                await savePrescribedWorkout(traineeId, workoutDoc, schedule.scheduledDateKey);
+            }
+
+            if (saveAsTemplate && !revision) {
                 const { saveCoachTemplate } = require("../services/userSession");
                 await saveCoachTemplate(user.uid, {
                     title: title.trim(),
@@ -161,13 +230,24 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
                 });
             }
 
-            ToastService.success("Workout assigned", schedule.scheduledDateKey
+            if (revision) {
+                ToastService.success(
+                    "Adjustment saved",
+                    `Scheduled for ${revision.effectiveFromDateKey}. That day only — every other day is unchanged.`,
+                );
+            } else {
+                ToastService.success("Workout assigned", schedule.scheduledDateKey
                     ? `Scheduled for ${schedule.scheduledDateKey}. It will appear on your client's plan for that day.`
                     : "Unscheduled — your client will see this as their next coach workout.");
-            navigation.goBack();
+            }
+            if (revision) navigation.pop(2);
+            else navigation.goBack();
         } catch (error) {
             console.error(error);
-            ToastService.error("Error", "Failed to assign workout.");
+            ToastService.error(
+                "Error",
+                error instanceof Error ? error.message : "Failed to assign workout.",
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -178,6 +258,8 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
         setTitle,
         scheduledDate,
         setScheduledDate,
+        isAdjustment,
+        revision: revision ?? null,
         exercises,
         templates,
         libModalVisible,
@@ -198,6 +280,11 @@ export function useWorkoutPrescriptionBuilder(traineeId: string, navigation: any
         setSelectedExerciseInfo,
         isSearching,
         filteredExercises,
+        searchFailure,
+        retryExerciseSearch,
+        loadMoreExercises,
+        hasMoreExercises,
+        isLoadingMoreExercises,
         applyTemplate,
         findExerciseInfo,
         applyExerciseSelection,

@@ -1,6 +1,7 @@
 import { ToastService } from "../../components/Toast";
 import React, { useState, useRef, useEffect } from 'react';
 import { View, StyleSheet, Animated, Dimensions} from "react-native";
+import { useTranslation } from "react-i18next";
 import { GenderStep } from './steps/GenderStep';
 import { BirthdayStep } from './steps/BirthdayStep';
 import { BodyMetricsStep } from './steps/BodyMetricsStep';
@@ -18,6 +19,7 @@ interface OnboardingFlowProps {
 }
 
 export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
+  const { t } = useTranslation();
   const [currentStep, setCurrentStep] = useState<OnboardingStep>('GENDER');
   const [formData, setFormData] = useState<OnboardingData>({
     gender: null,
@@ -67,8 +69,8 @@ export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
       console.error('Failed to complete onboarding:', error);
       setIsCompleting(false);
       ToastService.error(
-        'Could Not Save Profile',
-        'Please check your connection and try again.'
+        t("onboarding.saveFailedTitle"),
+        t("onboarding.saveFailedMessage")
       );
     }
   };
@@ -89,10 +91,10 @@ export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
     switch (currentStep) {
       case 'GENDER':
         ToastService.confirm({
-          title: 'Sign out?',
-          message: "You haven't finished setting up your profile. Going back now signs you out and your answers won't be saved.",
-          confirmLabel: 'Sign out',
-          cancelLabel: 'Stay',
+          title: t("onboarding.exitTitle"),
+          message: t("onboarding.exitMessage"),
+          confirmLabel: t("onboarding.exitConfirm"),
+          cancelLabel: t("onboarding.exitCancel"),
           destructive: true,
           onConfirm: onExit,
         });
@@ -108,11 +110,25 @@ export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
   const renderStep = () => {
     const props = { onNext: handleNext, onBack: handleBack };
     switch (currentStep) {
-      case 'GENDER':   return <GenderStep {...props} />;
-      case 'BIRTHDAY': return <BirthdayStep {...props} />;
-      case 'METRICS':  return <BodyMetricsStep {...props} />;
-      case 'GOAL':     return <GoalStep {...props} />;
-      case 'LEVEL':    return <LevelStep {...props} />;
+      /*
+       * EVERY STEP IS SEEDED FROM `formData`. Each one used to hold its own
+       * hardcoded default, so stepping back re-mounted a blank screen and threw
+       * away what the user had already answered. The flow owns the values; the
+       * steps only edit them.
+       */
+      case 'GENDER':   return <GenderStep {...props} initialGender={formData.gender as 'male' | 'female' | null} />;
+      case 'BIRTHDAY': return <BirthdayStep {...props} initialBirthday={formData.birthday} />;
+      // Gender is chosen two steps earlier; the figure needs it.
+      case 'METRICS':  return (
+        <BodyMetricsStep
+          {...props}
+          gender={formData.gender}
+          initialHeight={formData.height}
+          initialWeight={formData.weight}
+        />
+      );
+      case 'GOAL':     return <GoalStep {...props} initialGoal={formData.goal} />;
+      case 'LEVEL':    return <LevelStep {...props} initialLevel={formData.level} />;
       case 'SUCCESS':  return <SuccessStep plan={calculateNutritionPlan(formData)} onFinish={() => handleNext()} isSaving={isCompleting} />;
     }
   };

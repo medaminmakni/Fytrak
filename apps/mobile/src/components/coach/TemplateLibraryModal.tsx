@@ -1,6 +1,7 @@
-import { Modal, View, Text, TextInput, ScrollView, Pressable, StyleSheet } from "react-native";
+import {KeyboardAvoidingView, Platform, Modal, View, Text, TextInput, ScrollView, Pressable, StyleSheet} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../theme/colors";
+import { templateSummary } from "../../features/plans/templateSummary";
 import { CoachTemplate } from "../../services/userSession";
 
 type TemplateLibraryModalProps = {
@@ -27,7 +28,12 @@ export function TemplateLibraryModal({
             transparent={true}
             onRequestClose={onClose}
         >
-            <View style={styles.modalOverlay}>
+            {/* The sheet lifts with the keyboard; without this it opens over the field. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+      <View style={styles.modalOverlay}>
                 <View style={styles.modalContent}>
                     <View style={styles.modalHeader}>
                         <Text style={styles.modalTitle}>Select Template</Text>
@@ -47,7 +53,7 @@ export function TemplateLibraryModal({
                         />
                     </View>
 
-                    <ScrollView style={styles.modalList}>
+                    <ScrollView style={styles.modalList} keyboardShouldPersistTaps="handled">
                         {filteredTemplates.length === 0 ? (
                             <Text style={styles.emptyText}>No templates found.</Text>
                         ) : (
@@ -55,7 +61,15 @@ export function TemplateLibraryModal({
                                 <Pressable key={t.id} style={styles.modalItem} onPress={() => onApplyTemplate(t)}>
                                     <View style={{ flex: 1 }}>
                                         <Text style={styles.modalItemTitle}>{t.title}</Text>
-                                        <Text style={styles.modalItemSub}>{t.data.exercises?.length || 0} exercises</Text>
+                                        {/*
+                                          Described by the shared summariser.
+                                          This read `data.exercises` — the
+                                          WORKOUT shape — so a program template,
+                                          whose exercises sit inside
+                                          weeks[].sessions[], always showed
+                                          "0 exercises".
+                                        */}
+                                        <Text style={styles.modalItemSub}>{templateSummary(t)}</Text>
                                     </View>
                                     <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
                                 </Pressable>
@@ -64,6 +78,7 @@ export function TemplateLibraryModal({
                     </ScrollView>
                 </View>
             </View>
+      </KeyboardAvoidingView>
         </Modal>
     );
 }
@@ -75,7 +90,7 @@ const styles = StyleSheet.create({
         justifyContent: "flex-end",
     },
     modalContent: {
-        backgroundColor: "#111",
+        backgroundColor: colors.surface,
         borderTopLeftRadius: 32,
         borderTopRightRadius: 32,
         height: "85%",
@@ -102,7 +117,7 @@ const styles = StyleSheet.create({
     modalSearch: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#1c1c1e",
+        backgroundColor: colors.surfaceInset,
         borderRadius: 16,
         paddingHorizontal: 16,
         height: 50,
@@ -110,7 +125,7 @@ const styles = StyleSheet.create({
         marginBottom: 16,
         gap: 12,
         borderWidth: 1,
-        borderColor: "#2c2c2e",
+        borderColor: colors.surfaceInset,
     },
     modalSearchInput: {
         flex: 1,

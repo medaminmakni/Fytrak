@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
@@ -11,24 +12,27 @@ import { GoalOption } from '../../../types/onboarding';
 interface GoalStepProps {
   onNext: (goal: string) => void;
   onBack: () => void;
+  /** Restored when the user steps back. */
+  initialGoal?: string | null;
 }
 
-export function GoalStep({ onNext, onBack }: GoalStepProps) {
-  const [selected, setSelected] = useState<string | null>(null);
+export function GoalStep({ onNext, onBack, initialGoal = null }: GoalStepProps) {
+  const { t } = useTranslation();
+  const [selected, setSelected] = useState<string | null>(initialGoal);
 
   const goals: GoalOption[] = [
-    { id: 'lose_weight', title: 'Lose Weight', subtitle: 'Burn fat and get leaner with personalized deficit plans.', icon: 'fire', iconType: 'mcm', color: '#FF5722' },
-    { id: 'build_muscle', title: 'Build Muscle', subtitle: 'Gain strength and mass with high-intensity training.', icon: 'arm-flex', iconType: 'mcm', color: '#4CAF50' },
-    { id: 'get_fit', title: 'Get Fit', subtitle: 'Improve overall health, endurance, and flexibility.', icon: 'heart-pulse', iconType: 'mcm', color: '#E91E63' },
-    { id: 'athletic_performance', title: 'Performance', subtitle: 'Maximize speed, agility, and elite athletic power.', icon: 'flash', iconType: 'ionicons', color: colors.primary },
+    { id: 'lose_weight', title: t("onboarding.goal.lose_weight.title"), subtitle: t("onboarding.goal.lose_weight.subtitle"), icon: 'fire', iconType: 'mcm', color: '#FF5722' },
+    { id: 'build_muscle', title: t("onboarding.goal.build_muscle.title"), subtitle: t("onboarding.goal.build_muscle.subtitle"), icon: 'arm-flex', iconType: 'mcm', color: '#4CAF50' },
+    { id: 'get_fit', title: t("onboarding.goal.get_fit.title"), subtitle: t("onboarding.goal.get_fit.subtitle"), icon: 'heart-pulse', iconType: 'mcm', color: '#E91E63' },
+    { id: 'athletic_performance', title: t("onboarding.goal.athletic_performance.title"), subtitle: t("onboarding.goal.athletic_performance.subtitle"), icon: 'flash', iconType: 'ionicons', color: colors.primary },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
       <OnboardingHeader onBack={onBack} progress={80} />
       <View style={styles.content}>
-        <Typography variant="h1">What's your goal?</Typography>
-        <Typography variant="subtitle" style={styles.sub}>Select your primary focus so we can tailor your experience.</Typography>
+        <Typography variant="h1">{t("onboarding.goal.title")}</Typography>
+        <Typography variant="subtitle" style={styles.sub}>{t("onboarding.goal.sub")}</Typography>
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           {goals.map((g) => (
@@ -50,7 +54,7 @@ export function GoalStep({ onNext, onBack }: GoalStepProps) {
         </ScrollView>
       </View>
       <View style={styles.footer}>
-        <PrimaryButton title="Confirm Goal" icon="arrow-forward" disabled={!selected} onPress={() => selected && onNext(selected)} />
+        <PrimaryButton title={t("onboarding.goal.confirm")} icon="arrow-forward" disabled={!selected} onPress={() => selected && onNext(selected)} />
       </View>
     </SafeAreaView>
   );
@@ -62,7 +66,7 @@ const styles = StyleSheet.create({
   sub: { marginTop: 8 },
   scroll: { flex: 1, marginTop: 20 },
   scrollContent: { gap: 12, paddingBottom: 20 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#161616', borderRadius: 24, padding: 16, borderWidth: 1, borderColor: '#333', gap: 12 },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: '#333', gap: 12 },
   iBox: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   infoCol: { flex: 1 },
   cardSub: { fontSize: 12, color: colors.textDim, marginTop: 2, fontWeight: '600', lineHeight: 16 },

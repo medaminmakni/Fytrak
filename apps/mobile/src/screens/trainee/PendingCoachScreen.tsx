@@ -1,37 +1,41 @@
-import { Pressable, StyleSheet, Text, View, ActivityIndicator } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { Ionicons } from "@expo/vector-icons";
 import { saveAssignmentStatus } from "../../services/userSession";
 import { auth } from "../../config/firebase";
 import { ToastService } from "../../components/Toast";
-import { logOut } from "../../services/auth";
+import type { RootStackNavigation } from "../../navigation/types";
 
 type PendingCoachScreenProps = {
   coachName: string | null;
 };
 
 export function PendingCoachScreen({ coachName }: PendingCoachScreenProps) {
-  const handleLogout = async () => {
-    try {
-      await logOut();
-      ToastService.info("Signed out", "Your Fytrak session has been closed.");
-    } catch (error) {
-      ToastService.error("Sign out failed", "Please try again.");
-    }
-  };
+  const navigation = useNavigation<RootStackNavigation>();
+  const { t } = useTranslation();
+  const returnToDashboard = () => navigation.navigate("TraineeTabs");
 
   const handleCancelRequest = () => {
     ToastService.confirm({
-      title: "Cancel request",
-      message: "Are you sure you want to cancel your coach assignment request?",
-      cancelLabel: "Keep it",
-      confirmLabel: "Cancel request",
+      title: t("pendingCoach.cancelTitle"),
+      message: t("pendingCoach.cancelMessage"),
+      cancelLabel: t("pendingCoach.keep"),
+      confirmLabel: t("pendingCoach.cancelConfirm"),
       destructive: true,
       onConfirm: async () => {
-        if (auth.currentUser) {
+        if (!auth.currentUser) return;
+        try {
           await saveAssignmentStatus(auth.currentUser.uid, "unassigned");
-          ToastService.info("Request cancelled", "You can choose another coach anytime.");
+          ToastService.info(t("pendingCoach.cancelledTitle"), t("pendingCoach.cancelledMessage"));
+          returnToDashboard();
+        } catch (error) {
+          // An unhandled rejection here left the dialog closed and the
+          // request silently still pending.
+          console.error("[PendingCoach] Cancel failed:", error);
+          ToastService.error(t("pendingCoach.cancelFailedTitle"), t("pendingCoach.cancelFailedMessage"));
         }
       },
     });
@@ -39,48 +43,55 @@ export function PendingCoachScreen({ coachName }: PendingCoachScreenProps) {
 
   return (
     <ScreenShell
-      title="Request sent"
-      subtitle="Waiting for coach approval"
+      title={t("pendingCoach.title")}
+      subtitle={t("pendingCoach.subtitle")}
+      leftActionIcon="arrow-back"
+      onLeftAction={returnToDashboard}
       contentStyle={styles.shellContent}
     >
-      <View style={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.container}>
         <View style={styles.card}>
           <View style={styles.statusBadge}>
             <ActivityIndicator color={colors.primary} size="small" />
-            <Text style={styles.statusText}>PENDING APPROVAL</Text>
+            <Text style={styles.statusText}>{t("pendingCoach.status")}</Text>
           </View>
 
-          <Text style={styles.title}>Your request is with {coachName ?? "your coach"}</Text>
+          <Text style={styles.title}>{t("pendingCoach.heading", { coach: coachName ?? t("pendingCoach.yourCoach") })}</Text>
           <Text style={styles.description}>
-            While your coach reviews your profile, you can still use these features to stay on track.
+            {t("pendingCoach.description")}
           </Text>
 
           <View style={styles.featureGrid}>
-            <FeatureItem icon="chatbubbles" label="Direct Chat" sub="Unlocks after coach approval" />
-            <FeatureItem icon="nutrition" label="Macro Tracking" sub="Log your meals as usual" />
-            <FeatureItem icon="stats-chart" label="Daily Metrics" sub="Track weight and activity" />
+            <FeatureItem icon="chatbubbles" label={t("pendingCoach.chat")} sub={t("pendingCoach.chatSub")} />
+            <FeatureItem icon="nutrition" label={t("pendingCoach.macros")} sub={t("pendingCoach.macrosSub")} />
+            <FeatureItem icon="stats-chart" label={t("pendingCoach.metrics")} sub={t("pendingCoach.metricsSub")} />
           </View>
         </View>
 
         <View style={styles.actions}>
-          <Pressable style={styles.logoutBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={20} color={colors.textMuted} />
-            <Text style={styles.logoutBtnText}>LOG OUT</Text>
+          <Pressable style={styles.returnBtn} onPress={returnToDashboard}>
+            <Ionicons name="home-outline" size={20} color={colors.textMuted} />
+            <Text style={styles.returnBtnText}>{t("pendingCoach.back")}</Text>
           </Pressable>
 
           <Pressable style={styles.cancelBtn} onPress={handleCancelRequest}>
-            <Ionicons name="close-circle-outline" size={20} color="#ff4444" />
-            <Text style={styles.cancelBtnText}>CANCEL REQUEST</Text>
+            <Ionicons name="close-circle-outline" size={20} color={colors.danger} />
+            <Text style={styles.cancelBtnText}>{t("pendingCoach.cancel")}</Text>
           </Pressable>
         </View>
 
         <View style={styles.infoBox}>
           <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
           <Text style={styles.infoText}>
-            Once approved, your workout plans and advanced tracking will unlock automatically.
+            {t("pendingCoach.info")}
           </Text>
         </View>
-      </View>
+        </View>
+      </ScrollView>
     </ScreenShell>
   );
 }
@@ -101,18 +112,21 @@ function FeatureItem({ icon, label, sub }: { icon: keyof typeof Ionicons.glyphMa
 
 const styles = StyleSheet.create({
   shellContent: {
-    paddingBottom: 20,
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 24,
   },
   container: {
     paddingTop: 10,
     gap: 20,
   },
   card: {
-    backgroundColor: "#161616",
+    backgroundColor: colors.surface,
     borderRadius: 28,
     padding: 24,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
     alignItems: "center",
     gap: 16,
   },
@@ -156,17 +170,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     padding: 16,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   iconContainer: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#2c2c2e",
+    backgroundColor: colors.surfaceInset,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -187,18 +201,18 @@ const styles = StyleSheet.create({
   actions: {
     gap: 12,
   },
-  logoutBtn: {
+  returnBtn: {
     height: 56,
     borderRadius: 16,
-    backgroundColor: "#1c1c1e",
+    backgroundColor: colors.surfaceInset,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
   },
-  logoutBtnText: {
+  returnBtnText: {
     color: colors.textMuted,
     fontWeight: "800",
     fontSize: 14,
@@ -216,7 +230,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cancelBtnText: {
-    color: "#ff4444",
+    color: colors.danger,
     fontWeight: "800",
     fontSize: 14,
     letterSpacing: 0.5,
@@ -225,11 +239,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#161616",
+    backgroundColor: colors.surface,
     padding: 16,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: colors.surfaceInset,
   },
   infoText: {
     flex: 1,
