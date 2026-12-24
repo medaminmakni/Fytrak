@@ -342,9 +342,11 @@ export function ProfileProgressPanel({
 export function ProfileAccountPanel({
   profile,
   onLogout,
+  onDeleteAccount,
 }: {
   profile: UserProfile | null;
   onLogout: () => void;
+  onDeleteAccount: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -361,6 +363,14 @@ export function ProfileAccountPanel({
         </View>
         <Ionicons name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"} size={18} color={colors.textDim} />
       </Pressable>
+      {/* Quieter than Sign out: findable, but not the red thing beside it. */}
+      <Pressable
+        style={({ pressed }) => [styles.deleteAccount, pressed && styles.pressed]}
+        onPress={onDeleteAccount}
+        accessibilityRole="button"
+      >
+        <Text style={styles.deleteAccountText}>{t("deleteAccount.action")}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -372,6 +382,8 @@ function formatVolume(volume: number): string {
 }
 
 const styles = StyleSheet.create({
+  deleteAccount: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  deleteAccountText: { color: colors.textSecondary, fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
   hero: {
     position: "relative",
     alignItems: "center",

@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test:logic": "node scripts/verifyProductLogic.cjs",
-    "test:rules": "npx --yes firebase-tools emulators:exec --config ../../firebase.json --only firestore --project demo-fytrak \"node scripts/verifyFirestoreRules.cjs\"",
+    "test:rules": "npx --yes firebase-tools emulators:exec --config ../../firebase.json --only firestore --project demo-fytrak \"node scripts/verifyFirestoreRules.cjs && node scripts/verifyAccountDeletion.cjs\"",
     "backfill:saas": "node scripts/backfillSaasData.cjs"
   },
   "dependencies": {

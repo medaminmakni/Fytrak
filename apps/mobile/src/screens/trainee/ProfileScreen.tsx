@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../../navigation/types";
 import * as ImagePicker from "expo-image-picker";
 import { ScreenShell } from "../../components/ScreenShell";
 import { useTranslation } from "react-i18next";
@@ -39,7 +41,7 @@ export function ProfileScreen({ session }: { session: SessionState }) {
   const [tempBio, setTempBio] = useState("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   useEffect(() => {
     setTempName(profile?.name || auth.currentUser?.displayName || "");
@@ -202,6 +204,7 @@ export function ProfileScreen({ session }: { session: SessionState }) {
           <ProfileAccountPanel
             profile={profile}
             onLogout={handleLogout}
+            onDeleteAccount={() => navigation.navigate("DeleteAccount")}
           />
         </Animated.ScrollView>
       )}

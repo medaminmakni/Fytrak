@@ -2,6 +2,7 @@
  * Profile Service — User profile CRUD, onboarding, and metrics.
  * Part of Feature-Sliced Design (FSD) refactoring.
  */
+import { isDeletingAccount } from "../features/account/accountData";
 import {
   doc,
   getDoc,
@@ -167,7 +168,7 @@ export const subscribeToSessionState = (uid: string, callback: (session: Session
     (snapshot) => {
       if (snapshot.exists()) {
         callback(toSessionState(snapshot.data()));
-      } else {
+      } else if (!isDeletingAccount(uid)) {
         callback(authenticatedSessionState());
       }
     },
