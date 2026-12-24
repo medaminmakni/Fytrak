@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { forwardChevron } from "../../utils/rtl";
 import i18n from "../../i18n";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View, Pressable, ActivityIndicator, TextInput } from "react-native";
@@ -11,6 +13,7 @@ import { subscribeToCoachTemplates, CoachTemplate } from "../../services/userSes
 import { templateSummary } from "../../features/plans/templateSummary";
 
 export function CoachLibraryScreen() {
+    const { t: tr } = useTranslation();
     const [templates, setTemplates] = useState<CoachTemplate[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<"workout" | "meal" | "program">("workout");
@@ -51,8 +54,8 @@ export function CoachLibraryScreen() {
 
     return (
         <ScreenShell
-            title="Library"
-            subtitle="Manage your training and meal templates"
+            title={tr("forms.shelf.title")}
+            subtitle={tr("forms.shelf.subtitle")}
             contentStyle={styles.shellContent}
         >
             <View style={styles.headerRow}>
@@ -61,19 +64,19 @@ export function CoachLibraryScreen() {
                         style={[styles.tab, activeTab === "workout" && styles.tabActive]}
                         onPress={() => { setIsLoading(true); setActiveTab("workout"); }}
                     >
-                        <Text style={[styles.tabText, activeTab === "workout" && styles.tabTextActive]}>Workouts</Text>
+                        <Text style={[styles.tabText, activeTab === "workout" && styles.tabTextActive]}>{tr("forms.shelf.tab.workout")}</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityState={{ selected: activeTab === "meal" }}
                         style={[styles.tab, activeTab === "meal" && styles.tabActive]}
                         onPress={() => { setIsLoading(true); setActiveTab("meal"); }}
                     >
-                        <Text style={[styles.tabText, activeTab === "meal" && styles.tabTextActive]}>Meals</Text>
+                        <Text style={[styles.tabText, activeTab === "meal" && styles.tabTextActive]}>{tr("forms.shelf.tab.meal")}</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityState={{ selected: activeTab === "program" }}
                         style={[styles.tab, activeTab === "program" && styles.tabActive]}
                         onPress={() => { setIsLoading(true); setActiveTab("program"); }}
                     >
-                        <Text style={[styles.tabText, activeTab === "program" && styles.tabTextActive]}>Programs</Text>
+                        <Text style={[styles.tabText, activeTab === "program" && styles.tabTextActive]}>{tr("forms.shelf.tab.program")}</Text>
                     </Pressable>
                 </View>
 
@@ -87,9 +90,9 @@ export function CoachLibraryScreen() {
 
             <View style={styles.searchBar}>
                 <Ionicons name="search" size={18} color={colors.iconFaint} />
-                <TextInput accessibilityLabel={`Search ${activeTab}s...`}
+                <TextInput accessibilityLabel={tr(`forms.shelf.search.${activeTab}`)}
                     style={styles.searchInput}
-                    placeholder={`Search ${activeTab}s...`}
+                    placeholder={tr(`forms.shelf.search.${activeTab}`)}
                     placeholderTextColor={colors.textMuted}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -109,13 +112,11 @@ export function CoachLibraryScreen() {
                                     color="#333"
                                 />
                             </View>
-                            <Text style={styles.emptyTitle}>Nothing found</Text>
+                            <Text style={styles.emptyTitle}>{tr(searchQuery ? "forms.shelf.noMatch" : "forms.shelf.nothing")}</Text>
                             <Text style={styles.emptyText}>
                                 {searchQuery
-                                    ? "No templates match your search."
-                                    : activeTab === "program"
-                                        ? "Build a reusable multi-week plan, then start any client's program from it."
-                                        : `Save a ${activeTab} while prescribing it, or create a standalone template.`}
+                                    ? tr("forms.shelf.noMatchHelp")
+                                    : tr(`forms.shelf.empty.${activeTab}`)}
                             </Text>
                         </View>
                     ) : (
@@ -149,7 +150,7 @@ export function CoachLibraryScreen() {
                                             {templateSummary(t)}
                                         </Text>
                                     </View>
-                                    <Ionicons name="chevron-forward" size={16} color={colors.iconFaint} style={styles.cardArrow} />
+                                    <Ionicons name={forwardChevron} size={16} color={colors.iconFaint} style={styles.cardArrow} />
                                 </Pressable>
                             ))}
                             <Pressable accessibilityRole="button"
@@ -159,7 +160,7 @@ export function CoachLibraryScreen() {
                                 <View style={styles.addCircle}>
                                     <Ionicons name="add" size={24} color={colors.primary} />
                                 </View>
-                                <Text style={styles.addText}>Create new {activeTab}</Text>
+                                <Text style={styles.addText}>{tr(`forms.shelf.create.${activeTab}`)}</Text>
                             </Pressable>
                         </View>
                     )}
@@ -300,7 +301,6 @@ const styles = StyleSheet.create({
         color: colors.primaryText,
         fontWeight: "900",
         fontSize: 13,
-        letterSpacing: 1,
     },
     grid: {
         gap: 16,

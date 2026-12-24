@@ -1,3 +1,5 @@
+import { say } from "../../i18n/say";
+import { formatClientProgramDate } from "../programs/programDateInput";
 import { isValidDateKey } from "../../utils/dateKeys";
 
 /**
@@ -55,12 +57,12 @@ export const checkDateBounds = (
   minDateKey?: string | null,
   maxDateKey?: string | null,
 ): { ok: true } | { ok: false; message: string } => {
-  if (!isValidDateKey(key)) return { ok: false, message: "Choose a real date." };
+  if (!isValidDateKey(key)) return { ok: false, message: say("forms.date.real") };
   if (isValidDateKey(minDateKey) && key < (minDateKey as string)) {
-    return { ok: false, message: `Choose a date from ${minDateKey} onwards.` };
+    return { ok: false, message: say("forms.date.from", { date: formatClientProgramDate(minDateKey) }) };
   }
   if (isValidDateKey(maxDateKey) && key > (maxDateKey as string)) {
-    return { ok: false, message: `Choose a date up to ${maxDateKey}.` };
+    return { ok: false, message: say("forms.date.upTo", { date: formatClientProgramDate(maxDateKey) }) };
   }
   return { ok: true };
 };

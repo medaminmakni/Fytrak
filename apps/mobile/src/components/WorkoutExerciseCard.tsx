@@ -176,7 +176,7 @@ export function WorkoutExerciseCard({
       ) : null}
 
       <View style={styles.tableHeader}>
-        <Text style={[styles.columnLabel, styles.columnLabelStart, { flex: 0.5 }]}>{t("exerciseCard.colSet")}</Text>
+        <Text style={[styles.columnLabel, styles.columnLabelStart, { flex: 0.65 }]}>{t("exerciseCard.colSet")}</Text>
         {ex.type === "TIME" ? (
           <Text style={styles.columnLabel}>{t("exerciseCard.colSeconds")}</Text>
         ) : ex.type === "BODYWEIGHT" || ex.type === "REPS_ONLY" ? (
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   typePillText: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
   typePillTextActive: { color: "#000" },
   tableHeader: { flexDirection: "row", marginBottom: 12, paddingHorizontal: 12, alignItems: "center" },
-  columnLabel: { flex: 1, color: colors.textMuted, fontSize: 12, fontWeight: "900", textAlign: "center", letterSpacing: 0.5 },
+  columnLabel: { flex: 1, color: colors.textMuted, fontSize: 12, fontWeight: "900", textAlign: "center" },
   columnLabelStart: { textAlign: I18nManager.isRTL ? "right" : "left" },
   addSetBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 8, paddingVertical: 12, backgroundColor: colors.surfaceInset, borderRadius: 16, borderStyle: "dashed", borderWidth: 1, borderColor: "#333" },
   addSetText: { color: colors.primary, fontSize: 12, fontWeight: "800" },

@@ -1,3 +1,4 @@
+import { appLocale, say } from "../../i18n/say";
 import { addDaysToDateKey, daysBetweenDateKeys, isValidDateKey } from "../../utils/dateKeys";
 import { programDayCount, sessionDateKey } from "./programSchedule";
 
@@ -41,9 +42,15 @@ const intlFormat = (date: Date, locale: string | undefined, options: Intl.DateTi
   }
 };
 
+/** "Mon", in the app language. */
+export const weekdayLabel = (dateKey: string): string => {
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  return intlFormat(date, appLocale(), { weekday: "short" }) ?? WEEKDAYS[date.getUTCDay()];
+};
+
 export const formatClientProgramDate = (
   dateKey: string | null | undefined,
-  locale?: string,
+  locale: string = appLocale(),
 ): string | null => {
   if (!isValidDateKey(dateKey)) return null;
   const date = new Date(`${dateKey}T00:00:00.000Z`);
@@ -55,7 +62,7 @@ export const formatClientProgramDate = (
 export const programDateRangeLabel = (
   startDateKey: string | null | undefined,
   endDateKey: string | null | undefined,
-  locale?: string,
+  locale: string = appLocale(),
 ): string | null => {
   if (!isValidDateKey(startDateKey) || !isValidDateKey(endDateKey)) return null;
   const from = new Date(`${startDateKey}T00:00:00.000Z`);
@@ -114,18 +121,18 @@ export const parseSessionProgramDate = ({
   occupiedOffsets?: (number | null | undefined)[];
 }): SessionDateInputResult => {
   if (!isValidDateKey(startDateKey)) {
-    return { ok: false, message: "Set a valid program start date first." };
+    return { ok: false, message: say("forms.program.startFirst") };
   }
 
   const value = (selectedDateKey ?? "").trim();
   if (value.length === 0) return { ok: true, dayOffset: null };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !isValidDateKey(value)) {
-    return { ok: false, message: "Enter a real date in YYYY-MM-DD format." };
+    return { ok: false, message: say("forms.date.real") };
   }
 
   const totalDays = programDayCount(durationWeeks);
   if (totalDays === 0) {
-    return { ok: false, message: "Set a valid program duration first." };
+    return { ok: false, message: say("forms.program.durationFirst") };
   }
 
   const offset = daysBetweenDateKeys(startDateKey as string, value);
@@ -133,23 +140,30 @@ export const parseSessionProgramDate = ({
     const finalDateKey = addDaysToDateKey(startDateKey as string, totalDays - 1);
     return {
       ok: false,
-      message: `Choose a date from ${startDateKey} to ${finalDateKey}.`,
+      message: say("forms.date.between", {
+        from: formatClientProgramDate(startDateKey),
+        to: formatClientProgramDate(finalDateKey),
+      }),
     };
   }
 
   const weekRange = programWeekDateRange(startDateKey, weekNumber, durationWeeks);
   if (!weekRange || value < weekRange.firstDateKey || value > weekRange.lastDateKey) {
-    if (!weekRange) return { ok: false, message: "This week is outside the program duration." };
+    if (!weekRange) return { ok: false, message: say("forms.program.weekOutside") };
     return {
       ok: false,
-      message: `Week ${weekNumber} runs from ${weekRange.firstDateKey} to ${weekRange.lastDateKey}.`,
+      message: say("forms.program.weekRuns", {
+        week: weekNumber,
+        from: formatClientProgramDate(weekRange.firstDateKey),
+        to: formatClientProgramDate(weekRange.lastDateKey),
+      }),
     };
   }
 
   const occupied = occupiedOffsets.some(
     (candidate) => Number.isInteger(candidate) && candidate === offset,
   );
-  if (occupied) return { ok: false, message: "Another session is already scheduled for this date." };
+  if (occupied) return { ok: false, message: say("forms.program.dateTaken") };
 
   return { ok: true, dayOffset: offset };
 };

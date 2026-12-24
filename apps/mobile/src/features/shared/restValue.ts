@@ -1,3 +1,5 @@
+import { say } from "../../i18n/say";
+
 /**
  * Rest between sets, as seconds.
  *
@@ -42,10 +44,12 @@ export const parseRestSeconds = (value: unknown): number | undefined => {
 /** "90s" or "2 min", whichever a coach would say out loud. */
 export const formatRest = (seconds: number | null | undefined): string | null => {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return say("forms.unit.seconds", { value: seconds });
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
-  return remainder === 0 ? `${minutes} min` : `${minutes} min ${remainder}s`;
+  return remainder === 0
+    ? say("forms.unit.minutes", { value: minutes })
+    : say("forms.unit.minutesSeconds", { minutes, seconds: remainder });
 };
 
 /** The canonical string for the legacy `restTime` field. Never hand-typed. */

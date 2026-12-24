@@ -247,8 +247,8 @@ const ar: Strings = {
   myProgram: {
     entryTitle: "برنامجي",
     entryActive: "الأسبوع {{week}} من {{total}} · {{title}}",
-    entryUpcoming: "{{title}} · يبدأ في {{date}}",
-    entryCompleted: "{{title}} · مكتمل",
+    entryUpcoming: "\u200f{{title}} · يبدأ في {{date}}",
+    entryCompleted: "\u200f{{title}} · مكتمل",
     startToday: "ابدأ حصة اليوم",
     title: "برنامجي",
     loadingA11y: "جارٍ تحميل برنامجك",

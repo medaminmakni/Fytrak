@@ -1,3 +1,4 @@
+import { say, sayCount } from "../../i18n/say";
 import { addDaysToDateKey, daysBetweenDateKeys, isValidDateKey } from "../../utils/dateKeys";
 
 /**
@@ -28,14 +29,14 @@ export type ProgramLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
  * exercise selection, progression or schedule. Fytrak stores the coach's
  * decisions; it does not make them.
  */
-export const PROGRAM_LEVELS: { value: ProgramLevel; label: string }[] = [
-  { value: "BEGINNER", label: "Beginner" },
-  { value: "INTERMEDIATE", label: "Intermediate" },
-  { value: "ADVANCED", label: "Advanced" },
+export const PROGRAM_LEVELS: { value: ProgramLevel }[] = [
+  { value: "BEGINNER" },
+  { value: "INTERMEDIATE" },
+  { value: "ADVANCED" },
 ];
 
 export const programLevelLabel = (level: string | null | undefined): string =>
-  PROGRAM_LEVELS.find((entry) => entry.value === level)?.label ?? "Level not set";
+  say(`forms.program.level.${PROGRAM_LEVELS.some((entry) => entry.value === level) ? level : "none"}`);
 
 /**
  * V0 product limit.
@@ -113,14 +114,14 @@ export const generateScaffold = (weeks: number, sessionsPerWeek: number): Scaffo
       sessions.push({
         id: makeId("session"),
         sessionNumber: s,
-        title: `Session ${s}`,
+        title: say("forms.program.session", { number: s }),
         estimatedMinutes: 60,
         dayOffset: (w - 1) * 7 + Math.floor(((s - 1) * 7) / sessionsPerWeek),
         exercises: [],
         isCompleted: false,
       });
     }
-    out.push({ id: makeId("week"), weekNumber: w, title: `Week ${w}`, sessions });
+    out.push({ id: makeId("week"), weekNumber: w, title: say("forms.program.week", { number: w }), sessions });
   }
   return out;
 };
@@ -142,7 +143,7 @@ export const duplicateWeek = <
   return {
     id: makeId("week"),
     weekNumber: targetWeekNumber,
-    title: `Week ${targetWeekNumber}`,
+    title: say("forms.program.week", { number: targetWeekNumber }),
     sessions: source.sessions.map((session) => ({
       ...session,
       id: makeId("session"),
@@ -258,16 +259,16 @@ const isPositive = (value: unknown): boolean =>
 export const validateSuggestedSet = (set: ValidatableSet): string | null => {
   switch (set.type) {
     case "TIME":
-      return isPositive(set.targetDurationSec) ? null : "needs a target duration";
+      return isPositive(set.targetDurationSec) ? null : say("forms.issue.needsDuration");
     case "BODYWEIGHT":
     case "REPS_ONLY":
-      return isPositive(set.targetReps) ? null : "needs target reps";
+      return isPositive(set.targetReps) ? null : say("forms.issue.needsReps");
     case "WEIGHT_REPS":
-      if (!isPositive(set.targetReps)) return "needs target reps";
-      if (!isPositive(set.targetWeight)) return "needs a target weight";
+      if (!isPositive(set.targetReps)) return say("forms.issue.needsReps");
+      if (!isPositive(set.targetWeight)) return say("forms.issue.needsWeight");
       return null;
     default:
-      return "has an unknown set type";
+      return say("forms.issue.unknownType");
   }
 };
 
@@ -282,21 +283,21 @@ export const validateProgram = (program: ValidatableProgram): ProgramValidationI
   const issues: ProgramValidationIssue[] = [];
 
   if (!program.title?.trim()) {
-    issues.push({ where: "Program", message: "Give the program a name.", target: { kind: "program", field: "title" } });
+    issues.push({ where: say("forms.issue.program"), message: say("forms.issue.name"), target: { kind: "program", field: "title" } });
   }
   if (!isValidDateKey(program.startDateKey)) {
-    issues.push({ where: "Program", message: "Choose a valid start date.", target: { kind: "program", field: "startDate" } });
+    issues.push({ where: say("forms.issue.program"), message: say("forms.issue.start"), target: { kind: "program", field: "startDate" } });
   }
   if (!Number.isInteger(program.durationWeeks) || program.durationWeeks < 1 || program.durationWeeks > MAX_PROGRAM_WEEKS) {
-    issues.push({ where: "Program", message: `Duration must be 1–${MAX_PROGRAM_WEEKS} weeks.`, target: { kind: "program", field: "duration" } });
+    issues.push({ where: say("forms.issue.program"), message: say("forms.issue.duration", { max: MAX_PROGRAM_WEEKS }), target: { kind: "program", field: "duration" } });
   }
   if (!Array.isArray(program.weeks) || program.weeks.length === 0) {
-    issues.push({ where: "Program", message: "Add at least one week.", target: { kind: "program", field: "scaffold" } });
+    issues.push({ where: say("forms.issue.program"), message: say("forms.issue.addWeek"), target: { kind: "program", field: "scaffold" } });
     return issues;
   }
   const totalSessions = program.weeks.reduce((sum, week) => sum + (week.sessions?.length ?? 0), 0);
   if (totalSessions === 0) {
-    issues.push({ where: "Program", message: "Add at least one session.", target: { kind: "program", field: "scaffold" } });
+    issues.push({ where: say("forms.issue.program"), message: say("forms.issue.addSession"), target: { kind: "program", field: "scaffold" } });
   }
 
   /*
@@ -309,19 +310,22 @@ export const validateProgram = (program: ValidatableProgram): ProgramValidationI
   program.weeks.forEach((week, weekIndex) => {
     if ((week.sessions?.length ?? 0) > MAX_SESSIONS_PER_WEEK) {
       issues.push({
-        where: `Week ${week.weekNumber}`,
-        message: `A week can hold at most ${MAX_SESSIONS_PER_WEEK} sessions.`,
+        where: say("forms.program.week", { number: week.weekNumber }),
+        message: say("forms.program.weekMax", { max: MAX_SESSIONS_PER_WEEK }),
         target: { kind: "week", weekIndex, weekNumber: week.weekNumber },
       });
     }
 
     (week.sessions ?? []).forEach((session, sessionIndex) => {
-      const at = `Week ${week.weekNumber} · ${session.title?.trim() || `Session ${session.sessionNumber}`}`;
+      const at = say("forms.program.weekSession", {
+        week: week.weekNumber,
+        session: session.title?.trim() || say("forms.program.session", { number: session.sessionNumber }),
+      });
       const sessionAt = { weekIndex, weekNumber: week.weekNumber, sessionIndex } as const;
 
       const offset = session.dayOffset;
       if (typeof offset !== "number" || !Number.isInteger(offset)) {
-        issues.push({ where: at, message: "Needs a day.", target: { kind: "session", ...sessionAt, field: "date" } });
+        issues.push({ where: at, message: say("forms.issue.needsDay"), target: { kind: "session", ...sessionAt, field: "date" } });
       } else if (!isOffsetInProgram(offset, program.durationWeeks)) {
         /*
          * The offset is deliberately NOT quoted back. It is an internal
@@ -330,39 +334,39 @@ export const validateProgram = (program: ValidatableProgram): ProgramValidationI
          */
         issues.push({
           where: at,
-          message: `This date falls outside the ${program.durationWeeks}-week program.`,
+          message: say("forms.issue.outside", { weeks: program.durationWeeks }),
           target: { kind: "session", ...sessionAt, field: "date" },
         });
       } else {
         const owner = offsetOwner.get(offset);
         if (owner) {
-          issues.push({ where: at, message: `Same day as ${owner}. One session per day.`, target: { kind: "session", ...sessionAt, field: "date" } });
+          issues.push({ where: at, message: say("forms.issue.sameDay", { other: owner }), target: { kind: "session", ...sessionAt, field: "date" } });
         } else {
           offsetOwner.set(offset, at);
         }
       }
 
       if (session.estimatedMinutes !== undefined && !isPositive(session.estimatedMinutes)) {
-        issues.push({ where: at, message: "Estimated duration must be a positive number.", target: { kind: "session", ...sessionAt, field: "duration" } });
+        issues.push({ where: at, message: say("forms.issue.minutes"), target: { kind: "session", ...sessionAt, field: "duration" } });
       }
 
       if (!Array.isArray(session.exercises) || session.exercises.length === 0) {
-        issues.push({ where: at, message: "Add at least one exercise.", target: { kind: "session", ...sessionAt, field: "exercises" } });
+        issues.push({ where: at, message: say("forms.issue.addExercise"), target: { kind: "session", ...sessionAt, field: "exercises" } });
         return;
       }
 
       session.exercises.forEach((exercise, exerciseIndex) => {
-        const exerciseAt = `${at} · ${exercise.name?.trim() || "Unnamed exercise"}`;
+        const exerciseAt = `${at} · ${exercise.name?.trim() || say("forms.program.unnamedExercise")}`;
         if (!exercise.name?.trim()) {
-          issues.push({ where: exerciseAt, message: "Needs a name.", target: { kind: "exercise", ...sessionAt, exerciseIndex } });
+          issues.push({ where: exerciseAt, message: say("forms.issue.needsName"), target: { kind: "exercise", ...sessionAt, exerciseIndex } });
         }
         if (!Array.isArray(exercise.suggestedSets) || exercise.suggestedSets.length === 0) {
-          issues.push({ where: exerciseAt, message: "Add at least one set.", target: { kind: "exercise", ...sessionAt, exerciseIndex } });
+          issues.push({ where: exerciseAt, message: say("forms.issue.addSet"), target: { kind: "exercise", ...sessionAt, exerciseIndex } });
           return;
         }
         exercise.suggestedSets.forEach((set, index) => {
           const problem = validateSuggestedSet(set);
-          if (problem) issues.push({ where: `${exerciseAt} · Set ${index + 1}`, message: `Set ${problem}.`, target: { kind: "set", ...sessionAt, exerciseIndex, setIndex: index } });
+          if (problem) issues.push({ where: `${exerciseAt} · ${say("forms.issue.set", { number: index + 1 })}`, message: say("forms.issue.setProblem", { problem }), target: { kind: "set", ...sessionAt, exerciseIndex, setIndex: index } });
         });
       });
     });
@@ -377,8 +381,8 @@ export const validateProgram = (program: ValidatableProgram): ProgramValidationI
     && program.weeks.length !== program.durationWeeks
   ) {
     issues.push({
-      where: "Program",
-      message: `The scaffold has ${program.weeks.length} week${program.weeks.length === 1 ? "" : "s"}, but the duration is ${program.durationWeeks}. Regenerate the scaffold.`,
+      where: say("forms.issue.program"),
+      message: sayCount("forms.issue.weeksMismatch", program.weeks.length, { duration: program.durationWeeks }),
       target: { kind: "program", field: "scaffold" },
     });
   }

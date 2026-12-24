@@ -1,8 +1,12 @@
+import { openingWithName } from "../../i18n/say";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
+import { forwardChevron } from "../../utils/rtl";
 import { ToastService } from "../../components/Toast";
 import {
     MAX_PROGRAM_WEEKS,
     MAX_SESSIONS_PER_WEEK,
     PROGRAM_LEVELS,
+    programLevelLabel,
     generateScaffold,
     validateProgram,
     type ProgramIssueTarget,
@@ -11,7 +15,7 @@ import {
 } from "../../features/programs/programSchedule";
 import { SessionExerciseEditor } from "../../features/programs/components/SessionExerciseEditor";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, BackHandler } from "react-native";
+import { I18nManager, View, Text, StyleSheet, TextInput, ScrollView, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, BackHandler } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../theme/tokens";
@@ -22,7 +26,6 @@ import { useRoute, useNavigation } from "@react-navigation/native";
 import { auth } from "../../config/firebase";
 import { parseScheduleDateInput } from "../../features/plans/scheduleInput";
 import {
-    formatClientProgramDate,
     parseSessionProgramDate,
     programWeekDateRange,
     resolveSessionProgramDate,
@@ -73,7 +76,17 @@ import {
     type CopyWeekTarget,
 } from "../../features/programs/programBuilder";
 
+/**
+ * The stepper value for a template: its fullest week. A fixed "3" beside a
+ * two-session program would rebuild it into something else.
+ */
+const sessionsPerWeekOf = (weeks: unknown): string => {
+    const counts = Array.isArray(weeks) ? weeks.map((week) => week?.sessions?.length ?? 0) : [];
+    return String(Math.max(0, ...counts) || 3);
+};
+
 export function CreateProgramScreen() {
+    const { t, formatDate, tCount } = useLocaleFormat();
     const route = useRoute<any>();
     const navigation = useNavigation<any>();
     // Guarded: the app registers a `fytrak://` deep-link scheme and React
@@ -129,7 +142,7 @@ export function CreateProgramScreen() {
     const [durationWeeks, setDurationWeeks] = useState(
         existingTemplate?.data?.durationWeeks ? String(existingTemplate.data.durationWeeks) : "4"
     );
-    const [sessionsPerWeek, setSessionsPerWeek] = useState("3");
+    const [sessionsPerWeek, setSessionsPerWeek] = useState(sessionsPerWeekOf(existingTemplate?.data?.weeks));
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [weeks, setWeeks] = useState<ProgramWeek[]>(
         Array.isArray(existingTemplate?.data?.weeks) ? existingTemplate!.data.weeks : []
@@ -170,8 +183,8 @@ export function CreateProgramScreen() {
         const next = generateScaffold(weeksNum, sessionsNum);
         if (next.length === 0) {
             ToastService.error(
-                "Check the numbers",
-                `Duration must be 1–${MAX_PROGRAM_WEEKS} weeks and sessions per week 1–${MAX_SESSIONS_PER_WEEK}.`,
+                t("forms.builder.numbersTitle"),
+                t("forms.builder.numbers", { weeks: MAX_PROGRAM_WEEKS, sessions: MAX_SESSIONS_PER_WEEK }),
             );
             return;
         }
@@ -189,9 +202,9 @@ export function CreateProgramScreen() {
     const generateOutline = () => {
         if (outlineReady && (scaffoldDirty || scaffoldStale)) {
             ToastService.confirm({
-                title: "Replace the scaffold?",
-                message: "Regenerating replaces session dates, titles, durations, exercises, and manual add/remove changes.",
-                confirmLabel: "Replace",
+                title: t("forms.builder.replaceTitle"),
+                message: t("forms.builder.replaceMessage"),
+                confirmLabel: t("forms.common.replace"),
                 destructive: true,
                 onConfirm: buildScaffold,
             });
@@ -296,12 +309,13 @@ export function CreateProgramScreen() {
         setDescription(item.data?.description ?? "");
         if (item.data?.level) setLevel(item.data.level);
         if (item.data?.durationWeeks) setDurationWeeks(String(item.data.durationWeeks));
+        setSessionsPerWeek(sessionsPerWeekOf(templateWeeks));
         setWeeks(templateWeeks);
         setOutlineReady(templateWeeks.length > 0);
         setScaffoldConfig(null);
         setValidationIssues([]);
         setLibModalVisible(false);
-        ToastService.success("Template applied", "Set the start date, then review before assigning.");
+        ToastService.success(t("forms.builder.templateApplied"), t("forms.builder.templateAppliedHelp"));
     };
 
 
@@ -512,7 +526,9 @@ export function CreateProgramScreen() {
         setDurationWeeks(String(draft.durationWeeks));
         setSessionsPerWeek(String(draft.sessionsPerWeek));
         setWeeks(draft.weeks);
-        setScaffoldConfig({ durationWeeks: draft.durationWeeks, sessionsPerWeek: draft.sessionsPerWeek });
+        // The weeks that exist, not the saved stepper: a coach who changed the
+        // stepper and left could otherwise never put it back without rebuilding.
+        setScaffoldConfig({ durationWeeks: draft.weeks.length, sessionsPerWeek: draft.sessionsPerWeek });
         setScaffoldBaseline(builderStructureSignature(draft.weeks as unknown as BuilderWeek[]));
         setOutlineReady(true);
         setDraftSavedAt(draft.updatedAtMillis);
@@ -524,9 +540,9 @@ export function CreateProgramScreen() {
     const discardDraft = (draft: ProgramBuilderDraftV1) => {
         const sessions = (draft.weeks ?? []).reduce((sum, week) => sum + (week.sessions?.length ?? 0), 0);
         ToastService.confirm({
-            title: "Discard this draft?",
+            title: t("forms.builder.discardTitle"),
             message: discardDraftWarning(draft.weeks?.length ?? 0, sessions),
-            confirmLabel: "Discard",
+            confirmLabel: t("forms.common.delete"),
             destructive: true,
             onConfirm: () => {
                 clearProgramBuilderDraft(coachId, traineeId);
@@ -537,10 +553,10 @@ export function CreateProgramScreen() {
 
     /* Confirms the typed key as a real client-local date, or says why not. */
     const START_HELPER = startDate.trim()
-        ? formatClientProgramDate(startDate.trim())
-            ? `Program starts ${formatClientProgramDate(startDate.trim())} on your client's calendar.`
-            : "Enter a real date in YYYY-MM-DD format."
-        : "Choose the client-local date this program begins.";
+        ? formatDate(startDate.trim())
+            ? t("forms.builder.startSet", { date: formatDate(startDate.trim()) })
+            : t("forms.date.real")
+        : t("forms.builder.startHelp");
 
     /*
      * The same field, told the truth about what it does in a template.
@@ -550,10 +566,10 @@ export function CreateProgramScreen() {
      * cheaper than a coach discovering it after assigning.
      */
     const TEMPLATE_START_HELPER = startDate.trim()
-        ? formatClientProgramDate(startDate.trim())
-            ? `Laid out from ${formatClientProgramDate(startDate.trim())}. Only the pattern of days is saved — you pick the real start when you use this.`
-            : "Enter a real date in YYYY-MM-DD format."
-        : "Any date. It positions the weeks while you build; it is not saved with the template.";
+        ? formatDate(startDate.trim())
+            ? t("forms.builder.layoutSet", { date: formatDate(startDate.trim()) })
+            : t("forms.date.real")
+        : t("forms.builder.layoutHelp");
 
     const builderSummary = useMemo(
         () => scheduleSummary(weeks as unknown as BuilderWeek[], startDate, scaffoldDurationWeeks),
@@ -644,7 +660,7 @@ export function CreateProgramScreen() {
         if (!Number.isFinite(value) || value <= 0) {
             setSessionDurationErrors((current) => ({
                 ...current,
-                [sessionId]: "Enter a positive duration in minutes.",
+                [sessionId]: t("forms.builder.minutesError"),
             }));
             return;
         }
@@ -713,10 +729,8 @@ export function CreateProgramScreen() {
             || Object.keys(sessionDurationDrafts).length > 0
         ) {
             ToastService.error(
-                "Finish editing session details",
-                isTemplate
-                    ? "Confirm each date and duration field before saving the template."
-                    : "Confirm each date and duration field before assigning the program.",
+                t("forms.builder.unfinishedTitle"),
+                t("forms.builder.unfinished"),
             );
             return;
         }
@@ -728,8 +742,8 @@ export function CreateProgramScreen() {
 
         if (scaffoldStale) {
             ToastService.error(
-                "Regenerate the scaffold",
-                "Weeks or sessions per week changed after this scaffold was created.",
+                t("forms.builder.staleTitle"),
+                t("forms.builder.stale"),
             );
             return;
         }
@@ -746,11 +760,11 @@ export function CreateProgramScreen() {
         const schedule = parseScheduleDateInput(startDate);
         if (!schedule.ok || !schedule.scheduledDateKey) {
             ToastService.error(
-                "Check the start date",
+                t("forms.builder.startTitle"),
                 schedule.ok
                     ? (isTemplate
-                        ? "Choose any date — it lays the weeks out and is not saved with the template."
-                        : "Choose the client-local date this program starts.")
+                        ? t("forms.builder.layoutHelp")
+                        : t("forms.builder.startHelp"))
                     : schedule.message,
             );
             return;
@@ -785,7 +799,7 @@ export function CreateProgramScreen() {
         });
 
         if (issues.length > 0) {
-            const [first, ...rest] = issues;
+            const [first] = issues;
             /*
              * The toast is deliberately thin. It disappears, so it cannot be the
              * correction queue — the list below is, and it persists. Repeating
@@ -793,7 +807,7 @@ export function CreateProgramScreen() {
              * is about to be scrolled to.
              */
             ToastService.error(
-                rest.length > 0 ? `${issues.length} things to fix` : "One thing to fix",
+                t("forms.builder.toFix", { count: issues.length }),
                 first.where,
             );
             setValidationIssues(issues);
@@ -858,9 +872,10 @@ export function CreateProgramScreen() {
                  */
                 setAssignmentOutcome({
                     kind: "success",
-                    detail: `${scaffoldDurationWeeks} ${scaffoldDurationWeeks === 1 ? "week" : "weeks"}, `
-                        + `${reviewSummary.sessionCount} ${reviewSummary.sessionCount === 1 ? "session" : "sessions"}. `
-                        + "Start a client's program from it whenever you need to.",
+                    detail: t("forms.builder.savedDetail", {
+                        weeks: tCount("forms.unit.weeks", scaffoldDurationWeeks),
+                        sessions: tCount("forms.unit.sessions", reviewSummary.sessionCount),
+                    }),
                 });
                 return;
             }
@@ -888,11 +903,15 @@ export function CreateProgramScreen() {
              */
             setAssignmentOutcome({
                 kind: "success",
-                detail: `${reviewSummary.firstSession
-                    ? `First session: ${reviewSummary.firstSession.dateLabel} · ${reviewSummary.firstSession.title}.`
-                    : `Program starts ${schedule.scheduledDateKey}.`}${draftCleared
-                    ? ""
-                    : " The program is live, but this device could not remove its local draft. Do not publish that draft again."}`,
+                detail: [
+                    reviewSummary.firstSession
+                        ? t("forms.builder.sentFirst", {
+                            date: reviewSummary.firstSession.dateLabel,
+                            title: reviewSummary.firstSession.title,
+                        })
+                        : t("forms.builder.sentStart", { date: formatDate(schedule.scheduledDateKey) }),
+                    draftCleared ? null : t("forms.builder.draftStuck"),
+                ].filter(Boolean).join(" "),
             });
         } catch (error) {
             console.error(error);
@@ -905,8 +924,8 @@ export function CreateProgramScreen() {
             setAssignmentOutcome({
                 kind: "failure",
                 detail: isTemplate
-                    ? "Fytrak couldn't save the template. Nothing reached a client either way — your work is still on screen, so try again."
-                    : "Fytrak couldn't confirm publication. Your local draft is still here; check the client's programs before retrying if the connection dropped during the request.",
+                    ? t("forms.builder.templateNotSavedHelp")
+                    : t("forms.builder.unconfirmedHelp"),
             });
         } finally {
             setIsSubmitting(false);
@@ -917,13 +936,13 @@ export function CreateProgramScreen() {
         <ScreenShell
             keyboardAvoiding={false}
             title={isTemplate
-                ? (existingTemplate?.id ? "Edit program template" : "New program template")
-                : "New program"}
+                ? (existingTemplate?.id ? t("forms.builder.editTemplate") : t("forms.builder.newTemplate"))
+                : t("forms.builder.newTitle")}
             /* Naming the client is the point of the subtitle when assigning.
                A template has none, so it says what it is for instead. */
             subtitle={isTemplate
-                ? "Reusable multi-week plan for your library"
-                : `Multi-week plan for ${traineeName || "your client"}`}
+                ? t("forms.builder.templateHelp")
+                : t("forms.builder.forClient", { name: traineeName || t("forms.common.yourClient") })}
             contentStyle={styles.shellContent}
         >
             <KeyboardAvoidingView
@@ -935,10 +954,10 @@ export function CreateProgramScreen() {
 
                     {/* CORE BLUEPRINT */}
                     <Surface style={styles.card}>
-                        <SectionTitle title="Program details" icon="document-text-outline" />
+                        <SectionTitle title={t("forms.builder.details")} icon="document-text-outline" />
                         <TextField
-                            label="Program name"
-                            placeholder="e.g. Hypertrophy block A"
+                            label={t("forms.builder.name")}
+                            placeholder={t("forms.builder.nameExample")}
                             value={title}
                             onChangeText={setTitle}
                         />
@@ -952,7 +971,7 @@ export function CreateProgramScreen() {
                             >
                                 <Ionicons name="albums-outline" size={iconSize.sm} color={colors.primary} />
                                 <Typography variant="label" color={colors.primary}>
-                                    Start from a template
+                                    {t("forms.builder.fromTemplate")}
                                 </Typography>
                             </Pressable>
                         )}
@@ -973,15 +992,15 @@ export function CreateProgramScreen() {
                           real one.
                         */}
                         <DateField
-                            label="Starts"
+                            label={t("forms.builder.starts")}
                             value={startDate}
                             onChange={(value) => { setStartDate(value); setValidationIssues([]); }}
                             helperText={isTemplate ? TEMPLATE_START_HELPER : START_HELPER}
-                            placeholder={isTemplate ? "Choose any date to lay the weeks out" : "Choose the client's start date"}
+                            placeholder={t("forms.builder.startPlaceholder")}
                         />
                         <TextField
-                            label="Description"
-                            placeholder="Periodisation, focus, anything the client should know"
+                            label={t("forms.builder.description")}
+                            placeholder={t("forms.builder.descriptionExample")}
                             multiline
                             numberOfLines={3}
                             value={description}
@@ -991,10 +1010,10 @@ export function CreateProgramScreen() {
 
                     {/* PARAMETERS */}
                     <Surface style={styles.card}>
-                        <SectionTitle title="Schedule" icon="calendar-outline" />
+                        <SectionTitle title={t("forms.builder.schedule")} icon="calendar-outline" />
                         <View style={styles.row}>
                             <MetricStepper
-                                label="Weeks"
+                                label={t("forms.builder.weeks")}
                                 value={durationWeeks}
                                 onAdjust={(delta) => {
                                     setDurationWeeks(String(Math.min(Math.max(weeksNum + delta, 1), MAX_PROGRAM_WEEKS)));
@@ -1002,7 +1021,7 @@ export function CreateProgramScreen() {
                                 }}
                             />
                             <MetricStepper
-                                label="Sessions / wk"
+                                label={t("forms.builder.perWeek")}
                                 value={sessionsPerWeek}
                                 onAdjust={(delta) => {
                                     setSessionsPerWeek(String(Math.min(Math.max(sessionsNum + delta, 1), MAX_SESSIONS_PER_WEEK)));
@@ -1018,16 +1037,16 @@ export function CreateProgramScreen() {
                           so it says what it means.
                         */}
                         <View style={styles.levelRow}>
-                            {PROGRAM_LEVELS.map(({ value, label }) => (
+                            {PROGRAM_LEVELS.map(({ value }) => (
                                 <Pressable
                                     key={value}
                                     style={[styles.levelPill, level === value && styles.levelPillActive]}
                                     accessibilityRole="radio"
                                     accessibilityState={{ checked: level === value }}
-                                    accessibilityLabel={label}
+                                    accessibilityLabel={programLevelLabel(value)}
                                     onPress={() => setLevel(value)}
                                 >
-                                    <Text style={[styles.levelText, level === value && styles.levelTextActive]}>{label}</Text>
+                                    <Text style={[styles.levelText, level === value && styles.levelTextActive]}>{programLevelLabel(value)}</Text>
                                 </Pressable>
                             ))}
                         </View>
@@ -1037,20 +1056,18 @@ export function CreateProgramScreen() {
                           "Advanced" to change the scaffold — it changes nothing.
                         */}
                         <Typography variant="label" color={colors.textSecondary}>
-                            Describes the intended training complexity for your client. It does not
-                            change exercises, sets, volume, frequency or progression — you set all of
-                            those yourself.
+                            {t("forms.builder.levelHelp")}
                         </Typography>
 
                         <PrimaryButton
-                            title={outlineReady ? "Rebuild schedule" : "Build schedule"}
+                            title={outlineReady ? t("forms.builder.rebuild") : t("forms.builder.build")}
                             onPress={generateOutline}
                             variant="secondary"
                             icon="construct-outline"
                         />
                         {scaffoldStale ? (
                             <Typography variant="label" color={colors.warning}>
-                                Parameters changed. Regenerate before assigning this program.
+                                {t("forms.builder.stale")}
                             </Typography>
                         ) : null}
                     </Surface>
@@ -1069,7 +1086,7 @@ export function CreateProgramScreen() {
                             */}
                             <View style={{ marginStart: 4 }}>
                                 <Typography variant="label" color={colors.textDim}>
-                                    {`${builderSummary.weekCount} week${builderSummary.weekCount === 1 ? "" : "s"} · ${builderSummary.sessionCount} session${builderSummary.sessionCount === 1 ? "" : "s"}`}
+                                    {`${tCount("forms.unit.weeks", builderSummary.weekCount)} · ${tCount("forms.unit.sessions", builderSummary.sessionCount)}`}
                                     {builderSummary.rangeLabel ? ` · ${builderSummary.rangeLabel}` : ""}
                                 </Typography>
                                 {/*
@@ -1084,10 +1101,10 @@ export function CreateProgramScreen() {
                                     color={draftDirty ? colors.warning : colors.textTertiary}
                                 >
                                     {draftDirty
-                                        ? "Unsaved changes"
+                                        ? t("forms.builder.unsaved")
                                         : draftSavedAt
-                                            ? `Autosaved on this device · ${draftSavedLabel(draftSavedAt) ?? ""}`
-                                            : "Not saved yet"}
+                                            ? t("forms.builder.autosaved", { when: draftSavedLabel(draftSavedAt) ?? "" })
+                                            : t("forms.builder.notSavedYet")}
                                 </Typography>
                                 {builderSummary.incompleteCount > 0 || builderSummary.undatedCount > 0 ? (
                                     /*
@@ -1098,10 +1115,10 @@ export function CreateProgramScreen() {
                                     <Typography variant="label" color={colors.warning}>
                                         {[
                                             builderSummary.incompleteCount > 0
-                                                ? `${builderSummary.incompleteCount} session${builderSummary.incompleteCount === 1 ? " still needs" : "s still need"} exercises`
+                                                ? t("forms.builder.needExercises", { count: builderSummary.incompleteCount })
                                                 : null,
                                             builderSummary.undatedCount > 0
-                                                ? `${builderSummary.undatedCount} still need a date`
+                                                ? t("forms.builder.needDates", { count: builderSummary.undatedCount })
                                                 : null,
                                         ].filter(Boolean).join(" · ")}
                                     </Typography>
@@ -1116,7 +1133,7 @@ export function CreateProgramScreen() {
                                     }}
                                 >
                                     <View style={styles.weekHeader}>
-                                        <TextInput accessibilityLabel="Week name" style={styles.weekTitleInput} value={week.title} onChangeText={(v) => updateWeekTitle(week.id, v)} />
+                                        <TextInput accessibilityLabel={t("forms.builder.weekName")} style={styles.weekTitleInput} value={week.title} onChangeText={(v) => updateWeekTitle(week.id, v)} />
                                         {/*
                                           "Copy week to…" names its destination. The old icon-only
                                           Duplicate never said where the copy would land, and it
@@ -1127,7 +1144,7 @@ export function CreateProgramScreen() {
                                             onPress={() => setCopySource(week.id)}
                                             disabled={weeks.length < 2}
                                             accessibilityRole="button"
-                                            accessibilityLabel={`Copy ${week.title} to another week`}
+                                            accessibilityLabel={t("forms.builder.copyWeekA11y", { name: week.title })}
                                         >
                                             <Ionicons
                                                 name="copy-outline"
@@ -1139,12 +1156,12 @@ export function CreateProgramScreen() {
                                     {weekRangeLabel(startDate, week.weekNumber, scaffoldDurationWeeks) ? (
                                         <Typography variant="label" color={colors.textTertiary}>
                                             {weekRangeLabel(startDate, week.weekNumber, scaffoldDurationWeeks)}
-                                            {` · ${week.sessions.length} session${week.sessions.length === 1 ? "" : "s"}`}
+                                            {` · ${tCount("forms.unit.sessions", week.sessions.length)}`}
                                         </Typography>
                                     ) : null}
                                     {!isValidDateKey(startDate) ? (
                                         <Typography variant="label" color={colors.warning}>
-                                            Set a valid program start date first.
+                                            {t("forms.program.startFirst")}
                                         </Typography>
                                     ) : null}
                                     <View
@@ -1170,7 +1187,7 @@ export function CreateProgramScreen() {
                                                     }}
                                                 >
                                                     <View style={styles.sessionHeaderRow}>
-                                                        <TextInput accessibilityLabel="Session name"
+                                                        <TextInput accessibilityLabel={t("forms.builder.sessionName")}
                                                             style={styles.sessionInput}
                                                             value={session.title}
                                                             onChangeText={(value) => {
@@ -1183,7 +1200,7 @@ export function CreateProgramScreen() {
                                                             onPress={() => removeSessionFromWeek(week.id, session.id)}
                                                             disabled={week.sessions.length <= 1}
                                                             accessibilityRole="button"
-                                                            accessibilityLabel={`Remove ${session.title}`}
+                                                            accessibilityLabel={t("a11y.deleteItem", { name: session.title })}
                                                         >
                                                             <Ionicons
                                                                 name="close-circle"
@@ -1207,9 +1224,9 @@ export function CreateProgramScreen() {
                                                              */
                                                             minDateKey={range?.firstDateKey}
                                                             maxDateKey={range?.lastDateKey}
-                                                            placeholder={dateDisabled ? "Set the start date first" : "Choose a day"}
+                                                            placeholder={dateDisabled ? t("forms.builder.dayNeedsStart") : t("forms.builder.chooseDay")}
                                                             /* Answered on tap rather than swallowed. */
-                                                            disabledReason="Set the program start date first — session days are counted from it."
+                                                            disabledReason={t("forms.builder.dayNeedsStartWhy")}
                                                         />
                                                         <View style={styles.durationField}>
                                                             <TextInput
@@ -1228,9 +1245,9 @@ export function CreateProgramScreen() {
                                                                 keyboardType="decimal-pad"
                                                                 placeholder="60"
                                                                 placeholderTextColor={colors.textDim}
-                                                                accessibilityLabel={`Estimated duration for ${session.title} in minutes`}
+                                                                accessibilityLabel={t("forms.builder.minutesA11y", { name: session.title })}
                                                             />
-                                                            <Typography variant="label" color={colors.textSecondary}>min</Typography>
+                                                            <Typography variant="label" color={colors.textSecondary}>{t("forms.builder.min")}</Typography>
                                                         </View>
                                                     </View>
                                                     {sessionDateErrors[session.id] ? (
@@ -1247,7 +1264,10 @@ export function CreateProgramScreen() {
                                                         style={styles.sessionExerciseAction}
                                                         onPress={() => setEditing({ weekId: week.id, sessionId: session.id })}
                                                         accessibilityRole="button"
-                                                        accessibilityLabel={`Edit ${row.title}. ${row.missing ?? `${row.exerciseCount} exercises`}`}
+                                                        accessibilityLabel={t("forms.builder.editA11y", {
+                                                            name: row.title,
+                                                            detail: row.missing ?? tCount("forms.unit.exercises", row.exerciseCount),
+                                                        })}
                                                     >
                                                         <Ionicons name="barbell-outline" size={18} color={colors.primary} />
                                                         <View style={{ flex: 1 }}>
@@ -1256,10 +1276,10 @@ export function CreateProgramScreen() {
                                                                 color={row.missing ? colors.warning : colors.textTertiary}
                                                             >
                                                                 {row.missing
-                                                                    ?? `${row.exerciseCount} ${row.exerciseCount === 1 ? "exercise" : "exercises"}`}
+                                                                    ?? tCount("forms.unit.exercises", row.exerciseCount)}
                                                             </Typography>
                                                         </View>
-                                                        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                                                        <Ionicons name={forwardChevron} size={18} color={colors.textSecondary} />
                                                     </Pressable>
                                                 </View>
                                             );
@@ -1271,7 +1291,7 @@ export function CreateProgramScreen() {
                                         */}
                                         {canAddSession(week as unknown as BuilderWeek) ? (
                                             <PrimaryButton
-                                                title="Add session"
+                                                title={t("forms.builder.addSession")}
                                                 onPress={() => addSessionToWeek(week.id)}
                                                 variant="ghost"
                                                 icon="add"
@@ -1279,7 +1299,7 @@ export function CreateProgramScreen() {
                                         ) : (
                                             <View style={styles.addSessionBtn}>
                                                 <Typography variant="label" color={colors.textTertiary}>
-                                                    {MAX_SESSIONS_PER_WEEK} sessions is the most a week can hold.
+                                                    {t("forms.program.weekMax", { max: MAX_SESSIONS_PER_WEEK })}
                                                 </Typography>
                                             </View>
                                         )}
@@ -1292,7 +1312,7 @@ export function CreateProgramScreen() {
                     {validationIssues.length > 0 && (
                         <View style={styles.issueBox}>
                             <Typography variant="label" color={colors.warning}>
-                                {validationIssues.length} thing{validationIssues.length === 1 ? "" : "s"} to fix
+                                {t("forms.builder.toFix", { count: validationIssues.length })}
                             </Typography>
                             {/*
                               THE WHOLE LIST, not the first six. This is the
@@ -1302,7 +1322,7 @@ export function CreateProgramScreen() {
                               easily raise more than six.
                             */}
                             <Typography variant="label" color={colors.textTertiary}>
-                                Tap any line to jump to it.
+                                {t("forms.builder.tapToFix")}
                             </Typography>
                             {validationIssues.map((issue, index) => (
                                 <Pressable
@@ -1311,7 +1331,7 @@ export function CreateProgramScreen() {
                                     disabled={!issue.target}
                                     style={styles.issueRow}
                                     accessibilityRole={issue.target ? "button" : undefined}
-                                    accessibilityLabel={`${issue.where}. ${issue.message}${issue.target ? ". Tap to fix." : ""}`}
+                                    accessibilityLabel={`${issue.where}. ${issue.message}`}
                                 >
                                     <View style={{ flex: 1 }}>
                                         {/* Eyebrow says where, headline says what. */}
@@ -1323,7 +1343,7 @@ export function CreateProgramScreen() {
                                         </Typography>
                                     </View>
                                     {issue.target ? (
-                                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                                        <Ionicons name={forwardChevron} size={16} color={colors.textSecondary} />
                                     ) : null}
                                 </Pressable>
                             ))}
@@ -1333,7 +1353,7 @@ export function CreateProgramScreen() {
                     {/* FOOTER */}
                     <View style={styles.footer}>
                         <PrimaryButton
-                            title={isTemplate ? "Review template" : "Review program"}
+                            title={isTemplate ? t("forms.builder.reviewTemplate") : t("forms.builder.review")}
                             onPress={handleReviewProgram}
                             loading={isSubmitting}
                             icon="checkmark-circle-outline"
@@ -1356,27 +1376,27 @@ export function CreateProgramScreen() {
             {resumable ? (
                 <View style={styles.sheetBackdrop}>
                     <View style={styles.sheet}>
-                        <Typography variant="h2">Unpublished draft</Typography>
+                        <Typography variant="h2">{t("forms.builder.draftTitle")}</Typography>
                         <Typography variant="label" color={colors.textSecondary}>
-                            {draftSummaryLabel(resumable) ?? "A draft is stored on this device."}
+                            {draftSummaryLabel(resumable) ?? t("forms.builder.draftFallback")}
                         </Typography>
                         {/* The one fact that decides the choice. */}
                         <Typography variant="label" color={colors.textTertiary}>
-                            This is on this device only. It hasn't been published to {traineeName || "your client"}.
+                            {t("forms.builder.draftNote", { name: traineeName || t("forms.common.yourClient") })}
                         </Typography>
                         <Pressable
                             style={styles.sheetConfirm}
                             onPress={() => applyDraft(resumable)}
                             accessibilityRole="button"
                         >
-                            <Typography variant="label" color={colors.primaryText}>Resume draft</Typography>
+                            <Typography variant="label" color={colors.primaryText}>{t("forms.builder.resume")}</Typography>
                         </Pressable>
                         <Pressable
                             style={styles.sheetCancel}
                             onPress={() => discardDraft(resumable)}
                             accessibilityRole="button"
                         >
-                            <Typography variant="label" color={colors.danger}>Start fresh · discards the draft</Typography>
+                            <Typography variant="label" color={colors.danger}>{t("forms.builder.startFresh")}</Typography>
                         </Pressable>
                     </View>
                 </View>
@@ -1390,19 +1410,20 @@ export function CreateProgramScreen() {
             {reviewing ? (
                 <View style={styles.sheetBackdrop}>
                     <View style={[styles.sheet, { maxHeight: "88%" }]}>
-                        <Typography variant="h2">{isTemplate ? "Review template" : "Review program"}</Typography>
+                        <Typography variant="h2">{isTemplate ? t("forms.builder.reviewTemplate") : t("forms.builder.review")}</Typography>
                         <Typography variant="label" color={colors.textSecondary}>
-                            {title.trim() || "Untitled"}
-                            {isTemplate ? " · saved to your library" : ` · for ${traineeName || "this client"}`}
+                            {openingWithName(`${title.trim() || t("forms.builder.untitled")} · ${isTemplate
+                                ? t("forms.builder.toLibrary")
+                                : t("forms.builder.toClient", { name: traineeName || t("forms.common.thisClient") })}`)}
                         </Typography>
 
                         <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
                             <View style={styles.reviewGrid}>
                                 {[
-                                    ["Weeks", String(reviewSummary.weekCount)],
-                                    ["Sessions", String(reviewSummary.sessionCount)],
-                                    ["Exercises", String(reviewSummary.exerciseCount)],
-                                    [isTemplate ? "Spans" : "Runs", reviewSummary.dayCount > 0 ? `${reviewSummary.dayCount} days` : "—"],
+                                    [t("forms.builder.weeks"), String(reviewSummary.weekCount)],
+                                    [t("forms.builder.sessions"), String(reviewSummary.sessionCount)],
+                                    [t("forms.common.exercises"), String(reviewSummary.exerciseCount)],
+                                    [t("forms.builder.length"), reviewSummary.dayCount > 0 ? t("forms.unit.days", { count: reviewSummary.dayCount }) : "—"],
                                 ].map(([label, value]) => (
                                     <View key={label} style={styles.reviewCell}>
                                         <Typography variant="label" color={colors.textTertiary}>{label}</Typography>
@@ -1426,32 +1447,31 @@ export function CreateProgramScreen() {
                             {reviewSummary.firstSession ? (
                                 <View style={styles.reviewFirst}>
                                     <Typography variant="label" color={colors.textSecondary}>
-                                        {isTemplate ? "First session" : "First training day"}
+                                        {t("forms.builder.firstDay")}
                                     </Typography>
                                     <Typography variant="bodyStrong">
                                         {reviewSummary.firstSession.dateLabel} · {reviewSummary.firstSession.title}
                                     </Typography>
                                     <Typography variant="label" color={colors.textTertiary}>
-                                        {reviewSummary.firstSession.exerciseCount} exercise
-                                        {reviewSummary.firstSession.exerciseCount === 1 ? "" : "s"}
+                                        {tCount("forms.unit.exercises", reviewSummary.firstSession.exerciseCount)}
                                         {reviewSummary.firstSession.estimatedMinutes !== null
-                                            ? ` · est. ${reviewSummary.firstSession.estimatedMinutes} min`
+                                            ? ` · ${t("forms.unit.minutes", { value: reviewSummary.firstSession.estimatedMinutes })}`
                                             : ""}
                                     </Typography>
                                 </View>
                             ) : null}
 
-                            <Typography variant="label" color={colors.textSecondary}>Weekly schedule</Typography>
+                            <Typography variant="label" color={colors.textSecondary}>{t("forms.builder.weekly")}</Typography>
                             {scheduleRows.map((row) => (
                                 <View key={row.weekNumber} style={styles.reviewWeekRow}>
                                     <Typography variant="label" style={{ flex: 1 }}>{row.title}</Typography>
                                     <Typography variant="label" color={colors.textSecondary}>
-                                        {row.dayLabels.length > 0 ? row.dayLabels.join(" · ") : "No dated sessions"}
+                                        {row.dayLabels.length > 0 ? row.dayLabels.join(" · ") : t("forms.builder.noDated")}
                                     </Typography>
                                 </View>
                             ))}
 
-                            <Typography variant="label" color={colors.textSecondary}>Session details</Typography>
+                            <Typography variant="label" color={colors.textSecondary}>{t("forms.builder.sessionDetails")}</Typography>
                             {reviewSessions.map((session) => {
                                 const open = reviewSessionOpenId === session.id;
                                 return (
@@ -1461,14 +1481,14 @@ export function CreateProgramScreen() {
                                             onPress={() => setReviewSessionOpenId(open ? null : session.id)}
                                             accessibilityRole="button"
                                             accessibilityState={{ expanded: open }}
-                                            accessibilityLabel={`${session.heading}. ${session.title}. ${open ? "Collapse" : "Inspect"}`}
+                                            accessibilityLabel={`${session.heading}. ${session.title}`}
                                         >
                                             <View style={{ flex: 1 }}>
                                                 <Typography variant="label" color={colors.textTertiary}>{session.heading}</Typography>
                                                 <Typography variant="bodyStrong">{session.title}</Typography>
                                                 <Typography variant="label" color={colors.textSecondary}>
-                                                    {session.exerciseCount} exercise{session.exerciseCount === 1 ? "" : "s"}
-                                                    {session.estimatedMinutes !== null ? ` · ${session.estimatedMinutes} min` : ""}
+                                                    {tCount("forms.unit.exercises", session.exerciseCount)}
+                                                    {session.estimatedMinutes !== null ? ` · ${t("forms.unit.minutes", { value: session.estimatedMinutes })}` : ""}
                                                 </Typography>
                                             </View>
                                             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.textSecondary} />
@@ -1476,7 +1496,7 @@ export function CreateProgramScreen() {
                                         {open ? session.exercises.map((exercise) => (
                                             <View key={exercise.id} style={styles.reviewExerciseRow}>
                                                 <Typography variant="label" style={{ flex: 1 }}>{exercise.name}</Typography>
-                                                <Typography variant="label" color={colors.textSecondary} style={{ flex: 2, textAlign: "right" }}>
+                                                <Typography variant="label" color={colors.textSecondary} style={{ flex: 2, textAlign: I18nManager.isRTL ? "left" : "right" }}>
                                                     {exercise.prescription}
                                                 </Typography>
                                             </View>
@@ -1489,7 +1509,7 @@ export function CreateProgramScreen() {
                                 <View style={styles.confirmBox}>
                                     <ActivityIndicator size="small" color={colors.primary} />
                                     <Typography variant="label" color={colors.textSecondary}>
-                                        Checking existing programs for overlapping dates…
+                                        {t("forms.builder.checkingOverlap")}
                                     </Typography>
                                 </View>
                             ) : null}
@@ -1502,8 +1522,8 @@ export function CreateProgramScreen() {
                                 <View style={styles.confirmBox}>
                                     <Typography variant="label" color={colors.textSecondary}>
                                         {overlapReadStatus === "truncated"
-                                            ? "This client has too many program versions in the overlapping date window to verify them all."
-                                            : "Couldn't check this client's existing programs, so any overlap is unknown."}
+                                            ? t("forms.builder.overlapTooMany")
+                                            : t("forms.builder.overlapUnknown")}
                                     </Typography>
                                 </View>
                             ) : null}
@@ -1511,7 +1531,7 @@ export function CreateProgramScreen() {
                             {overlaps.map((overlap) => (
                                 <View key={overlap.programId} style={styles.confirmBox}>
                                     <Typography variant="label" color={colors.warning}>
-                                        Overlaps an existing program
+                                        {t("forms.builder.overlapTitle")}
                                     </Typography>
                                     {/*
                                       Describes exactly what selectActiveProgram
@@ -1519,11 +1539,10 @@ export function CreateProgramScreen() {
                                       plan resolution.
                                     */}
                                     <Typography variant="label" color={colors.textSecondary}>
-                                        This overlaps {overlap.title} from {overlap.fromLabel} to {overlap.toLabel}.
-                                        On those days the newly assigned program is shown. The previous version stays in history.
+                                        {t("forms.builder.overlapDetail", { title: overlap.title, from: overlap.fromLabel, to: overlap.toLabel })}
                                     </Typography>
                                     <Typography variant="label" color={colors.textTertiary}>
-                                        {overlap.supersededSessions} of {overlap.totalSessions} sessions superseded
+                                        {t("forms.builder.overlapCount", { count: overlap.supersededSessions, total: overlap.totalSessions })}
                                     </Typography>
                                 </View>
                             ))}
@@ -1535,8 +1554,8 @@ export function CreateProgramScreen() {
                                     accessibilityRole="checkbox"
                                     accessibilityState={{ checked: overlapAcknowledged }}
                                     accessibilityLabel={overlapIsUnknown
-                                        ? "I understand overlap could not be fully verified"
-                                        : "I understand the overlapping days will show this program"}
+                                        ? t("forms.builder.ackUnknown")
+                                        : t("forms.builder.ackOverlap")}
                                 >
                                     <Ionicons
                                         name={overlapAcknowledged ? "checkbox" : "square-outline"}
@@ -1545,8 +1564,8 @@ export function CreateProgramScreen() {
                                     />
                                     <Typography variant="label" color={colors.textSecondary} style={{ flex: 1 }}>
                                         {overlapIsUnknown
-                                            ? "I understand overlap could not be fully verified and the newer program wins on shared days."
-                                            : "I understand the overlapping days will show this program."}
+                                            ? t("forms.builder.ackUnknown")
+                                            : t("forms.builder.ackOverlap")}
                                     </Typography>
                                 </Pressable>
                             ) : null}
@@ -1555,8 +1574,8 @@ export function CreateProgramScreen() {
                         {/* Directly above the button, not in a dismissable dialog. */}
                         <Typography variant="label" color={colors.textTertiary}>
                             {isTemplate
-                                ? "Saved to your library. Templates can be edited any time — nothing reaches a client until you start a program from this."
-                                : "Assigning publishes this program version. It can't be edited afterwards — to change it you assign a new one."}
+                                ? t("forms.builder.finalTemplate")
+                                : t("forms.builder.finalClient")}
                         </Typography>
 
                         <Pressable
@@ -1564,17 +1583,17 @@ export function CreateProgramScreen() {
                             onPress={handleAssignProgram}
                             disabled={overlapBlocks || isSubmitting}
                             accessibilityRole="button"
-                            accessibilityLabel={isTemplate ? "Save template" : "Assign program"}
+                            accessibilityLabel={isTemplate ? t("forms.builder.saveTemplate") : t("forms.builder.send")}
                         >
                             {isSubmitting
                                 ? <ActivityIndicator color={colors.primaryText} />
                                 : (
                                     <Typography variant="label" color={colors.primaryText}>
                                         {isTemplate
-                                            ? (existingTemplate?.id ? "Update template" : "Save template")
+                                            ? (existingTemplate?.id ? t("forms.builder.updateTemplate") : t("forms.builder.saveTemplate"))
                                             : overlapReadStatus === "loading"
-                                                ? "Checking existing programs…"
-                                                : overlapBlocks ? "Tick the box to continue" : "Assign program"}
+                                                ? t("forms.builder.checking")
+                                                : overlapBlocks ? t("forms.builder.tick") : t("forms.builder.send")}
                                     </Typography>
                                 )}
                         </Pressable>
@@ -1583,7 +1602,7 @@ export function CreateProgramScreen() {
                             onPress={() => setReviewing(false)}
                             disabled={isSubmitting}
                         >
-                            <Typography variant="label" color={colors.textSecondary}>Continue editing</Typography>
+                            <Typography variant="label" color={colors.textSecondary}>{t("forms.builder.keepEditing")}</Typography>
                         </Pressable>
                     </View>
                 </View>
@@ -1605,9 +1624,9 @@ export function CreateProgramScreen() {
                         <Typography variant="h1">
                             {assignmentOutcome.kind === "success"
                                 ? (isTemplate
-                                    ? (existingTemplate?.id ? "Template updated" : "Template saved")
-                                    : "Program assigned")
-                                : (isTemplate ? "Couldn't save the template" : "Couldn't confirm publication")}
+                                    ? t("forms.builder.savedTemplate")
+                                    : t("forms.builder.sent"))
+                                : (isTemplate ? t("forms.builder.templateNotSaved") : t("forms.builder.unconfirmed"))}
                         </Typography>
                         <Typography variant="body" color={colors.textSecondary} style={styles.outcomeDetail}>
                             {assignmentOutcome.detail}
@@ -1618,10 +1637,10 @@ export function CreateProgramScreen() {
                                 style={styles.outcomePrimary}
                                 onPress={() => navigation.goBack()}
                                 accessibilityRole="button"
-                                accessibilityLabel={isTemplate ? "Back to library" : "View client programs"}
+                                accessibilityLabel={isTemplate ? t("forms.builder.toLibraryScreen") : t("forms.builder.toPrograms")}
                             >
                                 <Typography variant="label" color={colors.primaryText}>
-                                    {isTemplate ? "Back to library" : "View client programs"}
+                                    {isTemplate ? t("forms.builder.toLibraryScreen") : t("forms.builder.toPrograms")}
                                 </Typography>
                             </Pressable>
                         ) : (
@@ -1631,7 +1650,7 @@ export function CreateProgramScreen() {
                                     onPress={() => setAssignmentOutcome(null)}
                                     accessibilityRole="button"
                                 >
-                                    <Typography variant="label" color={colors.primaryText}>Return to review</Typography>
+                                    <Typography variant="label" color={colors.primaryText}>{t("forms.builder.backToReview")}</Typography>
                                 </Pressable>
                                 <Pressable
                                     style={styles.sheetCancel}
@@ -1641,7 +1660,7 @@ export function CreateProgramScreen() {
                                     }}
                                     accessibilityRole="button"
                                 >
-                                    <Typography variant="label" color={colors.textSecondary}>Continue editing</Typography>
+                                    <Typography variant="label" color={colors.textSecondary}>{t("forms.builder.keepEditing")}</Typography>
                                 </Pressable>
                             </>
                         )}
@@ -1657,7 +1676,7 @@ export function CreateProgramScreen() {
                 <View style={styles.sheetBackdrop}>
                     <View style={styles.sheet}>
                         <Typography variant="h2">
-                            Copy {weeks.find((w) => w.id === copySource)?.title ?? "week"} to…
+                            {t("forms.builder.copyTitle", { name: weeks.find((w) => w.id === copySource)?.title ?? "" })}
                         </Typography>
 
                         {(() => {
@@ -1668,7 +1687,7 @@ export function CreateProgramScreen() {
                                 // Says why instead of offering a dead control.
                                 return (
                                     <Typography variant="label" color={colors.textSecondary}>
-                                        There is no other week to copy into. Add a week first.
+                                        {t("forms.builder.copyNone")}
                                     </Typography>
                                 );
                             }
@@ -1678,14 +1697,14 @@ export function CreateProgramScreen() {
                                     style={styles.copyTarget}
                                     onPress={() => (target.willReplace ? setPendingCopy(target) : performCopy(target.weekId))}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Copy into week ${target.weekNumber}. ${target.willReplace ? `Replaces ${target.sessionCount} sessions` : "Empty"}`}
+                                    accessibilityLabel={`${t("forms.program.week", { number: target.weekNumber })}. ${target.willReplace ? t("forms.builder.willReplace") : t("forms.builder.empty")}`}
                                 >
                                     <View style={{ flex: 1 }}>
-                                        <Typography variant="bodyStrong">Week {target.weekNumber}</Typography>
+                                        <Typography variant="bodyStrong">{t("forms.program.week", { number: target.weekNumber })}</Typography>
                                         <Typography variant="label" color={colors.textSecondary}>
                                             {target.sessionCount === 0
-                                                ? "Empty"
-                                                : `${target.sessionCount} session${target.sessionCount === 1 ? "" : "s"}`}
+                                                ? t("forms.builder.empty")
+                                                : tCount("forms.unit.sessions", target.sessionCount)}
                                             {target.rangeLabel ? ` · ${target.rangeLabel}` : ""}
                                         </Typography>
                                     </View>
@@ -1693,7 +1712,7 @@ export function CreateProgramScreen() {
                                         variant="label"
                                         color={target.willReplace ? colors.warning : colors.success}
                                     >
-                                        {target.willReplace ? "Will replace" : "Ready"}
+                                        {target.willReplace ? t("forms.builder.willReplace") : t("forms.builder.ready")}
                                     </Typography>
                                 </Pressable>
                             ));
@@ -1702,15 +1721,17 @@ export function CreateProgramScreen() {
                         {pendingCopy ? (
                             <View style={styles.confirmBox}>
                                 <Typography variant="label" color={colors.warning}>
-                                    Week {pendingCopy.weekNumber} already has {pendingCopy.sessionCount} session
-                                    {pendingCopy.sessionCount === 1 ? "" : "s"}. Copying replaces them.
+                                    {t("forms.builder.copyReplace", {
+                                        week: t("forms.program.week", { number: pendingCopy.weekNumber }),
+                                        sessions: tCount("forms.unit.sessions", pendingCopy.sessionCount),
+                                    })}
                                 </Typography>
                                 <View style={styles.confirmRow}>
                                     <Pressable accessibilityRole="button" style={styles.sheetCancel} onPress={() => setPendingCopy(null)}>
-                                        <Typography variant="label" color={colors.textSecondary}>Cancel</Typography>
+                                        <Typography variant="label" color={colors.textSecondary}>{t("forms.common.cancel")}</Typography>
                                     </Pressable>
                                     <Pressable accessibilityRole="button" style={styles.sheetConfirm} onPress={() => performCopy(pendingCopy.weekId)}>
-                                        <Typography variant="label" color={colors.primaryText}>Replace</Typography>
+                                        <Typography variant="label" color={colors.primaryText}>{t("forms.common.replace")}</Typography>
                                     </Pressable>
                                 </View>
                             </View>
@@ -1720,7 +1741,7 @@ export function CreateProgramScreen() {
                             style={styles.sheetCancel}
                             onPress={() => { setCopySource(null); setPendingCopy(null); }}
                         >
-                            <Typography variant="label" color={colors.textSecondary}>Close</Typography>
+                            <Typography variant="label" color={colors.textSecondary}>{t("forms.common.close")}</Typography>
                         </Pressable>
                     </View>
                 </View>

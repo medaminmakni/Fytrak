@@ -1,3 +1,4 @@
+import { say } from "../../i18n/say";
 import { MAX_SESSIONS_PER_WEEK, programDayCount } from "./programSchedule";
 import { formatClientProgramDate, programDateRangeLabel, programWeekDateRange } from "./programDateInput";
 import { sessionDateKey } from "./programSchedule";
@@ -167,20 +168,20 @@ export const addSessionToWeek = (
   durationWeeks: number,
 ): AddSessionResult => {
   const week = (weeks ?? []).find((candidate) => candidate.id === weekId);
-  if (!week) return { ok: false, message: "That week no longer exists." };
+  if (!week) return { ok: false, message: say("forms.program.weekGone") };
   if (!canAddSession(week)) {
-    return { ok: false, message: `A week can hold at most ${MAX_SESSIONS_PER_WEEK} sessions.` };
+    return { ok: false, message: say("forms.program.weekMax", { max: MAX_SESSIONS_PER_WEEK }) };
   }
   const offset = nextSessionOffset(week, weeks, durationWeeks);
   if (offset === null) {
-    return { ok: false, message: "Every day this week already has a session." };
+    return { ok: false, message: say("forms.program.weekFull") };
   }
 
   const nextNumber = nextSessionNumber(week);
   const session: BuilderSession = {
     id: makeBuilderId("session"),
     sessionNumber: nextNumber,
-    title: `Session ${nextNumber}`,
+    title: say("forms.program.session", { number: nextNumber }),
     estimatedMinutes: 60,
     exercises: [],
     isCompleted: false,
@@ -254,9 +255,9 @@ export const copyWeekInto = (
 ): CopyWeekResult => {
   const source = (weeks ?? []).find((week) => week.id === sourceWeekId);
   const target = (weeks ?? []).find((week) => week.id === targetWeekId);
-  if (!source) return { ok: false, message: "The week you copied from no longer exists." };
-  if (!target) return { ok: false, message: "Pick a week to copy into." };
-  if (source.id === target.id) return { ok: false, message: "Pick a different week." };
+  if (!source) return { ok: false, message: say("forms.program.copyGone") };
+  if (!target) return { ok: false, message: say("forms.program.copyPick") };
+  if (source.id === target.id) return { ok: false, message: say("forms.program.copyOther") };
 
   const shift = (target.weekNumber - source.weekNumber) * 7;
   const copied = source.sessions.map((session, index) => ({
@@ -348,7 +349,7 @@ export const sessionRow = (
   const exerciseCount = session.exercises?.length ?? 0;
   return {
     id: session.id,
-    title: session.title?.trim() || `Session ${session.sessionNumber}`,
+    title: session.title?.trim() || say("forms.program.session", { number: session.sessionNumber }),
     dateLabel,
     exerciseCount,
     estimatedMinutes: session.estimatedMinutes,
@@ -357,9 +358,9 @@ export const sessionRow = (
      * coach what to do; a red dot tells them only that something is wrong.
      */
     missing: requireDate && !dateLabel
-      ? "Pick a date"
+      ? say("forms.program.pickDate")
       : exerciseCount === 0
-        ? "No exercises yet"
+        ? say("forms.program.noExercises")
         : null,
   };
 };

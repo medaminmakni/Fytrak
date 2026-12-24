@@ -149,7 +149,7 @@ const ar: Strings = {
     finished: "أسبوع منتهٍ",
     loadErrorTitle: "تعذّر تحميل هذا الأسبوع",
     loadErrorMessage: "لم يضع شيء. تحقّق من اتصالك وحاول مجددًا.",
-    noTimezone: "تاريخ هذا العميل غير معروف بعد. اطلب منه فتح Fytrak مرة واحدة.",
+    noTimezone: "تاريخ هذا المتدرّب غير معروف بعد. اطلب منه فتح Fytrak مرة واحدة.",
     pain: "تم الإبلاغ عن ألم",
     painNoNote: "دون تفاصيل",
     training: "التمرين",

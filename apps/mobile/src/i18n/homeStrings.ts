@@ -153,7 +153,7 @@ const fr: Strings = {
     Chat: "Coach",
     CoachHome: "Aujourd'hui",
     CoachClients: "Clients",
-    CoachLibrary: "Bibliothèque",
+    CoachLibrary: "Biblio",
     CoachInbox: "Messages",
     CoachProfile: "Moi",
     tabA11y: "Onglet {{label}}",

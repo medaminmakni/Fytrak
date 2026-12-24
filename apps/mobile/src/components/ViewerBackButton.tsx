@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { I18nManager, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,14 +26,14 @@ type ViewerBackButtonProps = {
  *   matches the direction you actually travelled — and puts the control where
  *   the OS back gesture already lives.
  */
-export function ViewerBackButton({ onPress, accessibilityLabel = "Back" }: ViewerBackButtonProps) {
+export function ViewerBackButton({ onPress, accessibilityLabel }: ViewerBackButtonProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? i18n.t("a11y.back")}
       hitSlop={8}
       style={({ pressed }) => [
         styles.button,

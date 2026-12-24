@@ -1,3 +1,4 @@
+import { say } from "../../i18n/say";
 import { daysBetweenDateKeys, isValidDateKey } from "../../utils/dateKeys";
 import {
   classifyProgramsForDate,
@@ -135,7 +136,7 @@ export const scheduledSessionsOf = (program: EntryProgram): ScheduledEntrySessio
       if (!dateKey) return null;
       return {
         id: session.id,
-        title: session.title?.trim() || "Untitled session",
+        title: session.title?.trim() || say("forms.program.untitledSession"),
         dateKey,
         exerciseCount: Array.isArray(session.exercises) ? session.exercises.length : 0,
         estimatedMinutes:

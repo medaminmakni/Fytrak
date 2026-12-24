@@ -1,3 +1,4 @@
+import { say } from "../../i18n/say";
 import { addDaysToDateKey, getForeignClientTodayDateKey, isValidDateKey } from "../../utils/dateKeys";
 
 /**
@@ -61,7 +62,7 @@ export const validateEffectiveDate = (
   traineeTimezone: string | null,
 ): { ok: true } | { ok: false; message: string } => {
   if (!isValidDateKey(effectiveFromDateKey)) {
-    return { ok: false, message: "Choose a real date for this replacement." };
+    return { ok: false, message: say("forms.rule.date") };
   }
 
   /*
@@ -74,7 +75,7 @@ export const validateEffectiveDate = (
   if (!clientToday) {
     return {
       ok: false,
-      message: "This client's timezone is unknown, so we cannot tell which day is theirs.",
+      message: say("forms.rule.timezone"),
     };
   }
 
@@ -83,8 +84,8 @@ export const validateEffectiveDate = (
     return {
       ok: false,
       message: effectiveFromDateKey === clientToday
-        ? "Today is already your client's day. The earliest replacement is tomorrow."
-        : "That day has finished. A replacement can only be scheduled for a future day.",
+        ? say("forms.rule.today")
+        : say("forms.rule.past"),
     };
   }
 
@@ -113,25 +114,25 @@ export const validateAdjustment = (
   context: AdjustmentContext,
   prescriptionScheduledDateKey: string | null,
 ): { ok: true } | { ok: false; message: string } => {
-  if (!context.traineeId) return { ok: false, message: "A client is required." };
+  if (!context.traineeId) return { ok: false, message: say("forms.rule.client") };
 
   // `program` cannot reach here through the types, but a route parameter is
   // untyped at runtime and this is the last gate before a write.
   if (context.kind !== "workout" && context.kind !== "nutrition") {
     return {
       ok: false,
-      message: "Program changes require assigning a new program. Existing program days are not rewritten.",
+      message: say("forms.rule.program"),
     };
   }
 
   if (!context.reason.trim()) {
-    return { ok: false, message: "Say why this is changing — it is stored with the change." };
+    return { ok: false, message: say("forms.rule.reason") };
   }
   if (context.reason.trim().length > MAX_REASON_LENGTH) {
-    return { ok: false, message: "That reason is too long." };
+    return { ok: false, message: say("forms.rule.reasonLong") };
   }
   if (context.summary.trim().length > MAX_SUMMARY_LENGTH) {
-    return { ok: false, message: "That summary is too long." };
+    return { ok: false, message: say("forms.rule.summaryLong") };
   }
 
   const dateCheck = validateEffectiveDate(context.effectiveFromDateKey, context.traineeTimezone);
@@ -145,7 +146,7 @@ export const validateAdjustment = (
   if (prescriptionScheduledDateKey !== context.effectiveFromDateKey) {
     return {
       ok: false,
-      message: "The replacement's date must match the day being adjusted.",
+      message: say("forms.rule.sameDay"),
     };
   }
 

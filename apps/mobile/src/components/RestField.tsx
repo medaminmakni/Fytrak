@@ -73,7 +73,7 @@ export function RestField({ label, value, onChange, containerStyle }: RestFieldP
         >
           <Ionicons name="remove" size={iconSize.sm} color={value ? colors.primary : colors.textTertiary} />
         </Pressable>
-        <Text style={styles.stepLabel}>{REST_STEP_SEC}s steps</Text>
+        <Text style={styles.stepLabel}>± {formatRest(REST_STEP_SEC)}</Text>
         <Pressable
           onPress={() => onChange(stepRest(value, REST_STEP_SEC))}
           style={styles.stepper}

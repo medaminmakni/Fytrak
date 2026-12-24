@@ -1,3 +1,4 @@
+import { forwardChevron } from "../../utils/rtl";
 import i18n from "../../i18n";
 import { ToastService } from "../../components/Toast";
 import { useEffect, useState } from "react";
@@ -12,11 +13,10 @@ import {
     TextInput,
     View
 } from "react-native";
-import { useTranslation } from "react-i18next";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import { ScreenShell } from "../../components/ScreenShell";
 import { colors } from "../../theme/colors";
 import { getClientTodayDateKey } from "../../utils/dateKeys";
-import { formatClientProgramDate } from "../../features/programs/programDateInput";
 import { prescriptionSets } from "../../features/workouts/prescriptionSets";
 import { exerciseSummary } from "../../features/programs/sessionEditor";
 import { formatRest, parseRestSeconds } from "../../features/shared/restValue";
@@ -37,7 +37,7 @@ const initialsFor = (name: string): string => {
 export function TemplateDetailScreen() {
     const route = useRoute<any>();
     const navigation = useNavigation<any>();
-    const { t } = useTranslation();
+    const { t, formatDate, tCount } = useLocaleFormat();
     const { templateId = "", type = "workout" } = route.params ?? {};
 
     const [template, setTemplate] = useState<CoachTemplate | null>(null);
@@ -59,7 +59,7 @@ export function TemplateDetailScreen() {
                 }
             } catch (error) {
                 console.error(error);
-                ToastService.error("Error", "Could not load template details.");
+                ToastService.error(t("forms.template.loadFailed"), t("forms.common.tryAgain"));
             } finally {
                 setIsLoading(false);
             }
@@ -97,15 +97,19 @@ export function TemplateDetailScreen() {
             const weeks = Array.isArray(template.data?.weeks) ? template.data.weeks : [];
 
             if (weeks.length === 0) {
-                ToastService.error("Nothing to assign", "This template has no weeks yet.");
+                ToastService.error(t("forms.template.nothing"), t("forms.template.noWeeks"));
                 return;
             }
 
             setPickerVisible(false);
             ToastService.confirm({
-                title: `Start for ${trainee.name || "this client"}?`,
-                message: `${template.title} runs ${weeks.length} ${weeks.length === 1 ? "week" : "weeks"} from ${formatClientProgramDate(startDateKey) ?? startDateKey}.`,
-                confirmLabel: "Assign",
+                title: t("forms.template.startFor", { name: trainee.name || t("forms.common.thisClient") }),
+                message: t("forms.template.startMessage", {
+                    title: template.title,
+                    weeks: tCount("forms.unit.weeks", weeks.length),
+                    date: formatDate(startDateKey) ?? startDateKey,
+                }),
+                confirmLabel: t("forms.template.start"),
                 onConfirm: async () => {
                     try {
                         setIsAssigning(true);
@@ -118,12 +122,15 @@ export function TemplateDetailScreen() {
                             startDateKey,
                         });
                         ToastService.success(
-                            "Program assigned",
-                            `${trainee.name} starts ${formatClientProgramDate(startDateKey) ?? startDateKey}.`,
+                            t("forms.template.assigned"),
+                            t("forms.template.assignedHelp", {
+                                name: trainee.name || t("forms.common.thisClient"),
+                                date: formatDate(startDateKey) ?? startDateKey,
+                            }),
                         );
                     } catch (error) {
                         console.error(error);
-                        ToastService.error("Error", "Failed to assign the program.");
+                        ToastService.error(t("forms.template.notAssigned"), t("forms.common.tryAgain"));
                     } finally {
                         setIsAssigning(false);
                     }
@@ -150,9 +157,9 @@ export function TemplateDetailScreen() {
 
     const handleDelete = () => {
         ToastService.confirm({
-            title: "Delete this template?",
-            message: "It will be removed from your library. This cannot be undone.",
-            confirmLabel: "Delete",
+            title: t("forms.template.deleteTitle"),
+            message: t("forms.template.deleteMessage"),
+            confirmLabel: t("forms.common.delete"),
             destructive: true,
             onConfirm: async () => {
                 const user = auth.currentUser;
@@ -163,7 +170,7 @@ export function TemplateDetailScreen() {
                     navigation.goBack();
                 } catch (error) {
                     console.error("[TemplateDetail] Delete failed:", error);
-                    ToastService.error("Error", "Failed to delete template.");
+                    ToastService.error(t("forms.template.notDeleted"), t("forms.common.tryAgain"));
                 }
             },
         });
@@ -171,13 +178,13 @@ export function TemplateDetailScreen() {
 
     const [searchQuery, setSearchQuery] = useState("");
 
-    const filteredTrainees = trainees.filter(t =>
-        (t.name || "").toLowerCase().includes(searchQuery.toLowerCase())
+    const filteredTrainees = trainees.filter(person =>
+        (person.name || "").toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     if (isLoading) {
         return (
-            <ScreenShell title="Loading" contentStyle={styles.center}>
+            <ScreenShell title={t("forms.template.loading")} contentStyle={styles.center}>
                 <ActivityIndicator color={colors.primary} />
             </ScreenShell>
         );
@@ -185,16 +192,14 @@ export function TemplateDetailScreen() {
 
     if (!template) {
         return (
-            <ScreenShell title="Not found">
-                <Text style={{ color: "#fff" }}>Template not found.</Text>
-            </ScreenShell>
+            <ScreenShell title={t("forms.template.notFound")}>{null}</ScreenShell>
         );
     }
 
     return (
         <ScreenShell
             title={template.title}
-            subtitle={`${type === "workout" ? "Workout" : type === "program" ? "Program" : "Meal"} Template`}
+            subtitle={t(`forms.template.kind.${type === "workout" || type === "program" ? type : "meal"}`)}
             contentStyle={styles.shellContent}
             rightActionIcon="trash-outline"
             rightActionLabel={t("a11y.deleteItem", { name: template.title })}
@@ -203,7 +208,7 @@ export function TemplateDetailScreen() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 {type === "workout" ? (
                     <View style={styles.section}>
-                        <Text style={styles.label}>Exercises</Text>
+                        <Text style={styles.label}>{t("forms.common.exercises")}</Text>
                         {template.data.exercises?.map((ex: any, idx: number) => (
                             <View key={idx} style={styles.exerciseRow}>
                                 <View style={styles.indexCircle}>
@@ -228,8 +233,8 @@ export function TemplateDetailScreen() {
                                     <Text style={styles.exMeta}>
                                         {[
                                             exerciseSummary({ suggestedSets: prescriptionSets(ex) } as never).text,
-                                            formatRest(parseRestSeconds(ex.restTime)) ? `${formatRest(parseRestSeconds(ex.restTime))} rest` : null,
-                                        ].filter(Boolean).join(" • ")}
+                                            formatRest(parseRestSeconds(ex.restTime)) ? t("forms.unit.rest", { value: formatRest(parseRestSeconds(ex.restTime)) }) : null,
+                                        ].filter(Boolean).join(" · ")}
                                     </Text>
                                 </View>
                             </View>
@@ -237,7 +242,7 @@ export function TemplateDetailScreen() {
                     </View>
                 ) : type === "program" ? (
                     <View style={styles.section}>
-                        <Text style={styles.label}>Structure</Text>
+                        <Text style={styles.label}>{t("forms.template.structure")}</Text>
                         {/*
                           Counted from the stored weeks, not from
                           `durationWeeks`. The two disagree when a coach shortens
@@ -252,11 +257,11 @@ export function TemplateDetailScreen() {
                                         <Text style={styles.indexText}>{week?.weekNumber ?? idx + 1}</Text>
                                     </View>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={styles.exName}>{week?.title?.trim() || `Week ${week?.weekNumber ?? idx + 1}`}</Text>
+                                        <Text style={styles.exName}>{week?.title?.trim() || t("forms.program.week", { number: week?.weekNumber ?? idx + 1 })}</Text>
                                         <Text style={styles.exMeta}>
-                                            {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+                                            {tCount("forms.unit.sessions", sessions.length)}
                                             {sessions.length > 0
-                                                ? ` • ${((n: number) => `${n} exercise${n === 1 ? "" : "s"}`)(sessions.reduce((n: number, session: any) => n + (session?.exercises?.length ?? 0), 0))}`
+                                                ? ` · ${tCount("forms.unit.exercises", sessions.reduce((n: number, session: any) => n + (session?.exercises?.length ?? 0), 0))}`
                                                 : ""}
                                         </Text>
                                     </View>
@@ -264,22 +269,22 @@ export function TemplateDetailScreen() {
                             );
                         })}
                         {(!Array.isArray(template.data?.weeks) || template.data.weeks.length === 0) && (
-                            <Text style={styles.exMeta}>This template has no weeks yet.</Text>
+                            <Text style={styles.exMeta}>{t("forms.template.noWeeks")}</Text>
                         )}
                     </View>
                 ) : (
                     <View style={styles.section}>
-                        <Text style={styles.label}>Meal Details</Text>
+                        <Text style={styles.label}>{t("forms.template.mealDetails")}</Text>
                         <View style={styles.mealCard}>
-                            <Text style={styles.mealDesc}>{template.data.description || "No description provided."}</Text>
+                            <Text style={styles.mealDesc}>{template.data.description || t("forms.template.noDescription")}</Text>
                             <View style={styles.macroRow}>
                                 <View style={styles.macroItem}>
                                     <Text style={styles.macroVal}>{template.data.macros?.calories || 0}</Text>
-                                    <Text style={styles.macroLabel}>CALORIES</Text>
+                                    <Text style={styles.macroLabel}>{t("mealForm.calories")}</Text>
                                 </View>
                                 <View style={styles.macroItem}>
-                                    <Text style={styles.macroVal}>{template.data.macros?.protein || 0}g</Text>
-                                    <Text style={styles.macroLabel}>PROTEIN</Text>
+                                    <Text style={styles.macroVal}>{t("forms.template.grams", { value: template.data.macros?.protein || 0 })}</Text>
+                                    <Text style={styles.macroLabel}>{t("mealForm.protein")}</Text>
                                 </View>
                             </View>
                         </View>
@@ -293,14 +298,14 @@ export function TemplateDetailScreen() {
                             ? navigation.navigate("CreateProgram", { templateMode: true, template })
                             : navigation.navigate("CreateTemplate", { type: type as "workout" | "meal", template }))}
                     >
-                        <Text style={[styles.primaryBtnText, { color: "#fff" }]}>EDIT TEMPLATE</Text>
+                        <Text style={[styles.primaryBtnText, { color: "#fff" }]}>{t("forms.template.edit")}</Text>
                         <Ionicons name="create-outline" size={20} color="#fff" />
                     </Pressable>
 
                     <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={() => setPickerVisible(true)}>
                         {/* "Start" not "assign": the coach still has a start
                             date to choose and a review gate to pass. */}
-                        <Text style={styles.primaryBtnText}>ASSIGN TO CLIENT</Text>
+                        <Text style={styles.primaryBtnText}>{t("forms.template.give")}</Text>
                         <Ionicons name="people" size={20} color={colors.primaryText} />
                     </Pressable>
                 </View>
@@ -310,7 +315,7 @@ export function TemplateDetailScreen() {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Choose Client</Text>
+                            <Text style={styles.modalTitle}>{t("forms.template.chooseClient")}</Text>
                             <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.close")} onPress={() => setPickerVisible(false)} style={styles.closeBtn}>
                                 <Ionicons name="close" size={24} color="#fff" />
                             </Pressable>
@@ -318,9 +323,9 @@ export function TemplateDetailScreen() {
 
                         <View style={styles.modalSearch}>
                             <Ionicons name="search" size={18} color={colors.iconFaint} />
-                            <TextInput accessibilityLabel="Search clients..."
+                            <TextInput accessibilityLabel={t("forms.template.searchClients")}
                                 style={styles.modalSearchInput}
-                                placeholder="Search clients..."
+                                placeholder={t("forms.template.searchClients")}
                                 placeholderTextColor={colors.textMuted}
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
@@ -330,14 +335,14 @@ export function TemplateDetailScreen() {
                         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                             {filteredTrainees.length === 0 ? (
                                 <Text style={styles.emptyText}>
-                                    {searchQuery ? "No clients found." : "You don't have any active clients yet."}
+                                    {searchQuery ? t("forms.template.noClientMatch") : t("forms.template.noClients")}
                                 </Text>
                             ) : (
-                                filteredTrainees.map(t => (
+                                filteredTrainees.map(person => (
                                     <Pressable accessibilityRole="button"
-                                        key={t.id}
+                                        key={person.id}
                                         style={styles.traineeItem}
-                                        onPress={() => handleAssign(t)}
+                                        onPress={() => handleAssign(person)}
                                         disabled={isAssigning}
                                     >
                                         {/*
@@ -349,18 +354,18 @@ export function TemplateDetailScreen() {
                                           screen showed their face.
                                         */}
                                         <View style={styles.avatarMini}>
-                                            {t.profileImageUrl ? (
+                                            {person.profileImageUrl ? (
                                                 <Image
-                                                    source={{ uri: t.profileImageUrl }}
+                                                    source={{ uri: person.profileImageUrl }}
                                                     style={styles.avatarImage}
-                                                    accessibilityLabel={`${t.name || "Client"}'s profile photo`}
+                                                    accessibilityLabel={t("forms.template.photoOf", { name: person.name || t("forms.common.thisClient") })}
                                                 />
                                             ) : (
-                                                <Text style={styles.avatarTxt}>{initialsFor(t.name || "")}</Text>
+                                                <Text style={styles.avatarTxt}>{initialsFor(person.name || "")}</Text>
                                             )}
                                         </View>
-                                        <Text style={styles.traineeName}>{t.name || "Anonymous"}</Text>
-                                        <Ionicons name="chevron-forward" size={18} color={colors.iconFaint} />
+                                        <Text style={styles.traineeName}>{person.name || t("forms.common.noName")}</Text>
+                                        <Ionicons name={forwardChevron} size={18} color={colors.iconFaint} />
                                     </Pressable>
                                 ))
                             )}
@@ -386,8 +391,6 @@ const styles = StyleSheet.create({
         color: colors.primary,
         fontSize: 12,
         fontWeight: "900",
-        letterSpacing: 1,
-        textTransform: "uppercase",
     },
     exerciseRow: {
         flexDirection: "row",
@@ -424,7 +427,7 @@ const styles = StyleSheet.create({
     macroRow: { flexDirection: "row", gap: 20 },
     macroItem: { flex: 1, gap: 4 },
     macroVal: { color: colors.primary, fontSize: 18, fontWeight: "900" },
-    macroLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "800", letterSpacing: 0.5 },
+    macroLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
     footer: { marginTop: 10 },
     primaryBtn: {
         backgroundColor: colors.primary,
@@ -435,7 +438,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         gap: 12,
     },
-    primaryBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 15, letterSpacing: 1 },
+    primaryBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 15 },
     modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.85)", justifyContent: "flex-end" },
     modalContent: {
         backgroundColor: "#000",

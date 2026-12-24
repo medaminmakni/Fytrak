@@ -1,3 +1,4 @@
+import { libraryLabel } from "../i18n/say";
 import i18n from "../i18n";
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -102,8 +103,8 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
               <View style={styles.exerciseHeader}>
                 <Typography variant="h1" style={styles.title}>{t(exercise.name)}</Typography>
                 <View style={styles.tagRow}>
-                  <View style={styles.pill}><Text style={styles.pillText}>{exercise.muscleGroup.toUpperCase()}</Text></View>
-                  <View style={[styles.pill, styles.secondaryPill]}><Text style={styles.secondaryPillText}>{exercise.equipment.toUpperCase()}</Text></View>
+                  <View style={styles.pill}><Text style={styles.pillText}>{libraryLabel(exercise.muscleGroup)}</Text></View>
+                  <View style={[styles.pill, styles.secondaryPill]}><Text style={styles.secondaryPillText}>{libraryLabel(exercise.equipment)}</Text></View>
                 </View>
                 {videoError ? <Text style={styles.errorText}>{videoError}</Text> : null}
               </View>
@@ -127,8 +128,12 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
                 <View style={styles.muscleMapPlaceholder}>
                    <Ionicons name="body" size={32} color={colors.primary} />
                    <View style={styles.muscleInfo}>
-                      <Typography variant="h2" style={{ fontSize: 16 }}>Primary: {exercise.muscleGroup}</Typography>
-                      <Typography variant="label" color={colors.textMuted}>Mechanics: {exercise.mechanicsType || 'N/A'}</Typography>
+                      <Typography variant="h2" style={{ fontSize: 16 }}>{tr("forms.library.primary", { value: libraryLabel(exercise.muscleGroup) })}</Typography>
+                      {exercise.mechanicsType ? (
+                        <Typography variant="label" color={colors.textMuted}>
+                          {tr("forms.library.mechanics", { value: libraryLabel(exercise.mechanicsType) })}
+                        </Typography>
+                      ) : null}
                    </View>
                 </View>
               </View>
@@ -273,7 +278,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 20,
-    letterSpacing: 0.5,
   },
   stepRow: {
     flexDirection: 'row',
@@ -351,6 +355,6 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     fontSize: 13,
     fontWeight: '900',
-    textTransform: 'uppercase',
+
   }
 });

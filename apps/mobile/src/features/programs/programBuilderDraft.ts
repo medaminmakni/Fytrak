@@ -1,3 +1,4 @@
+import { openingWithName, say, sayCount } from "../../i18n/say";
 import type { ProgramWeek } from "../../services/programService";
 import {
   MAX_PROGRAM_WEEKS,
@@ -129,13 +130,13 @@ export const draftSavedLabel = (updatedAtMillis: number, now = Date.now()): stri
   const sameDay = saved.getFullYear() === today.getFullYear()
     && saved.getMonth() === today.getMonth()
     && saved.getDate() === today.getDate();
-  if (sameDay) return `${time} today`;
+  if (sameDay) return say("forms.program.savedToday", { time });
 
   const yesterday = new Date(now - 86400000);
   const wasYesterday = saved.getFullYear() === yesterday.getFullYear()
     && saved.getMonth() === yesterday.getMonth()
     && saved.getDate() === yesterday.getDate();
-  if (wasYesterday) return `${time} yesterday`;
+  if (wasYesterday) return say("forms.program.savedYesterday", { time });
 
   return `${saved.getFullYear()}-${two(saved.getMonth() + 1)}-${two(saved.getDate())} ${time}`;
 };
@@ -145,9 +146,9 @@ export const draftSummaryLabel = (draft: ProgramBuilderDraftV1 | null, now = Dat
   if (!draft) return null;
   const sessions = (draft.weeks ?? []).reduce((sum, week) => sum + (week.sessions?.length ?? 0), 0);
   const saved = draftSavedLabel(draft.updatedAtMillis, now);
-  const name = draft.title?.trim() || "Untitled program";
-  const size = `${draft.weeks?.length ?? 0} week${(draft.weeks?.length ?? 0) === 1 ? "" : "s"} · ${sessions} session${sessions === 1 ? "" : "s"}`;
-  return saved ? `${name} · ${size} · edited ${saved}` : `${name} · ${size}`;
+  const name = draft.title?.trim() || say("forms.program.untitled");
+  const size = `${sayCount("forms.unit.weeks", draft.weeks?.length ?? 0)} · ${sayCount("forms.unit.sessions", sessions)}`;
+  return saved ? openingWithName(`${name} · ${size} · ${say("forms.program.edited", { when: saved })}`) : openingWithName(`${name} · ${size}`);
 };
 
 /**
@@ -157,9 +158,9 @@ export const draftSummaryLabel = (draft: ProgramBuilderDraftV1 | null, now = Dat
  * sure?" gives a coach nothing to weigh; "4 weeks and 12 sessions" does.
  */
 export const discardDraftWarning = (weekCount: number, sessionCount: number): string => {
-  const weeks = `${weekCount} week${weekCount === 1 ? "" : "s"}`;
-  const sessions = `${sessionCount} session${sessionCount === 1 ? "" : "s"}`;
-  return `${weeks} and ${sessions} will be deleted from this device. This can't be undone.`;
+  const weeks = sayCount("forms.unit.weeks", weekCount);
+  const sessions = sayCount("forms.unit.sessions", sessionCount);
+  return say("forms.program.discardWarning", { weeks, sessions });
 };
 
 /**
@@ -170,4 +171,4 @@ export const discardDraftWarning = (weekCount: number, sessionCount: number): st
  * and only one of them is what they are worried about.
  */
 export const leaveBuilderMessage = (traineeName: string): string =>
-  `Your draft stays on this device. It hasn't been published to ${traineeName || "your client"}.`;
+  say("forms.program.leave", { name: traineeName || say("forms.common.yourClient") });

@@ -1,3 +1,5 @@
+import { say, saveErrorText } from "../i18n/say";
+import { formatClientProgramDate } from "../features/programs/programDateInput";
 import type { ProgramSuggestedSetShape } from "../types/domain";
 import { legacySummaryFor } from "../features/workouts/prescriptionSets";
 import { ToastService } from "../components/Toast";
@@ -125,7 +127,7 @@ export function useWorkoutPrescriptionBuilder(
     };
 
     const addCustomExercise = (name: string) => {
-        const customName = name.trim() || "Custom Exercise";
+        const customName = name.trim() || say("forms.program.unnamedExercise");
         const next = {
             name: customName,
             type: "WEIGHT_REPS" as WorkoutSetType,
@@ -160,11 +162,11 @@ export function useWorkoutPrescriptionBuilder(
 
     const handleSave = async () => {
         if (!title.trim()) {
-            ToastService.error("Missing Title", "Please give this workout a name (e.g., Upper Body A)");
+            ToastService.error(say("forms.common.missingTitle"), say("forms.prescribe.missingWorkoutTitle"));
             return;
         }
         if (exercises.some(e => !e.name.trim())) {
-            ToastService.error("Missing Exercise", "Please fill in all exercise names.");
+            ToastService.error(say("forms.prescribe.missingExercise"), say("forms.prescribe.missingExerciseHelp"));
             return;
         }
 
@@ -173,7 +175,7 @@ export function useWorkoutPrescriptionBuilder(
         // BEFORE any write so a bad value never reaches Firestore.
         const schedule = parseScheduleDateInput(scheduledDate);
         if (!schedule.ok) {
-            ToastService.error("Check the date", schedule.message);
+            ToastService.error(say("forms.common.checkDate"), schedule.message);
             return;
         }
 
@@ -183,14 +185,14 @@ export function useWorkoutPrescriptionBuilder(
          * nothing, so it is refused here rather than written incomplete.
          */
         if (revision && (!revision.effectiveFromDateKey || !revision.reason.trim())) {
-            ToastService.error("Missing adjustment details", "Start again from Adjust plan.");
+            ToastService.error(say("forms.prescribe.brokenAdjust"), say("forms.prescribe.brokenAdjustHelp"));
             return;
         }
 
         try {
             setIsSubmitting(true);
             const user = auth.currentUser;
-            if (!user) throw new Error("No coach session");
+            if (!user) throw new Error(say("forms.common.signedOut"));
 
             const workoutDoc = {
                 coachId: user.uid,
@@ -234,21 +236,21 @@ export function useWorkoutPrescriptionBuilder(
 
             if (revision) {
                 ToastService.success(
-                    "Adjustment saved",
-                    `Scheduled for ${revision.effectiveFromDateKey}. That day only — every other day is unchanged.`,
+                    say("forms.prescribe.changeSaved"),
+                    say("forms.prescribe.oneDay", { date: formatClientProgramDate(revision.effectiveFromDateKey) }),
                 );
             } else {
-                ToastService.success("Workout assigned", schedule.scheduledDateKey
-                    ? `Scheduled for ${schedule.scheduledDateKey}. It will appear on your client's plan for that day.`
-                    : "Unscheduled — your client will see this as their next coach workout.");
+                ToastService.success(say("forms.prescribe.workoutSent"), schedule.scheduledDateKey
+                    ? say("forms.prescribe.sentDated", { date: formatClientProgramDate(schedule.scheduledDateKey) })
+                    : say("forms.prescribe.sentWorkoutUndated"));
             }
             if (revision) navigation.pop(2);
             else navigation.goBack();
         } catch (error) {
             console.error(error);
             ToastService.error(
-                "Error",
-                error instanceof Error ? error.message : "Failed to assign workout.",
+                say("forms.common.notSaved"),
+                saveErrorText(error),
             );
         } finally {
             setIsSubmitting(false);

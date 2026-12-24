@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   setRowCompleted: { backgroundColor: colors.surface },
   /* The one set being worked. The only tinted row in the table. */
   setRowActive: { backgroundColor: colors.primaryMuted },
-  setNumber: { ...typography.bodyStrong, color: colors.textSecondary, flex: 0.5, textAlign: "center" },
+  setNumber: { ...typography.bodyStrong, color: colors.textSecondary, flex: 0.65, textAlign: "center" },
   setNumberActive: { color: colors.primary },
   /*
    * The CELL now owns the row's flex share, so the input must give it up.

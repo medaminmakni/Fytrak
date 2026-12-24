@@ -20,6 +20,26 @@ require.extensions[".ts"] = function compileTypeScript(module, filename) {
 
 const src = path.join(__dirname, "..", "src");
 
+// Plain functions look their sentences up in i18next. English is loaded here so
+// the wording below stays checked; the app itself starts it in src/i18n/index.ts.
+const i18n = require("i18next").default ?? require("i18next");
+const { resources } = require(path.join(src, "i18n", "resources.ts"));
+i18n.init({ resources, lng: "en", fallbackLng: "en", initImmediate: false, interpolation: { escapeValue: false } });
+
+// Every language must keep the same placeholders, or a name or date vanishes.
+const placeholdersOf = (text) => [...new Set(text.match(/{{\w+}}/g) ?? [])].sort().join();
+const comparePlaceholders = (english, other, at) => {
+  for (const key of Object.keys(english)) {
+    const where = `${at}.${key}`;
+    if (typeof english[key] === "object") comparePlaceholders(english[key], other[key], where);
+    // Arabic writes "one" out as a word, so `.one` may drop the number.
+    else if (key !== "one") assert.equal(placeholdersOf(other[key]), placeholdersOf(english[key]), where);
+  }
+};
+for (const language of ["fr", "ar"]) {
+  comparePlaceholders(resources.en.translation, resources[language].translation, language);
+}
+
 const { buildTodayMission } = require(path.join(src, "features", "retention", "todayMission.ts"));
 const {
   describeClientActivity,
@@ -1965,7 +1985,7 @@ assert.equal(buildSessionReview([{ name: "X", sets: [] }], []).rows[0].completed
 
 // ---- Level is a label, never a generator ---------------------------------
 assert.deepEqual(PROGRAM_LEVELS.map((l) => l.value), ["BEGINNER", "INTERMEDIATE", "ADVANCED"]);
-assert.deepEqual(PROGRAM_LEVELS.map((l) => l.label), ["Beginner", "Intermediate", "Advanced"]);
+assert.deepEqual(PROGRAM_LEVELS.map((l) => programLevelLabel(l.value)), ["Beginner", "Intermediate", "Advanced"]);
 // `EXPERT` sat in the type while the picker offered three options — a value no
 // coach could choose and no screen could render. It is gone, not exposed.
 assert.equal(PROGRAM_LEVELS.some((l) => l.value === "EXPERT"), false);
@@ -3053,7 +3073,7 @@ const driftIssues = validateProgram({
   startDateKey: "2026-08-17",
   weeks: [bWeek(1, [bSession("a", 0)])],
 });
-assert.equal(driftIssues.some((issue) => /scaffold has 1 week/.test(issue.message)), true);
+assert.equal(driftIssues.some((issue) => /schedule has 1 week/.test(issue.message)), true);
 assert.equal(driftIssues.some((issue) => /duration is 2/.test(issue.message)), true);
 
 // ---------------------------------------------------------------------------
@@ -3203,12 +3223,12 @@ assert.deepEqual(validateProgram(tgtProgram({
   ],
 })), tgtMany, "validation must be deterministic across runs");
 assert.equal(tgtMany[0].target.field, "title", "program title first");
-const tgtDriftIndex = tgtMany.findIndex((i) => /Regenerate the scaffold/.test(i.message));
+const tgtDriftIndex = tgtMany.findIndex((i) => /Create the schedule again/.test(i.message));
 const tgtLastSessionIssue = tgtMany.map((i) => i.target.kind).lastIndexOf("session");
 assert.equal(tgtDriftIndex > tgtLastSessionIssue, true, "scaffold drift must sort after session issues");
 assert.deepEqual(tgtMany[tgtDriftIndex].target, { kind: "program", field: "scaffold" });
 // The duration/week-count mismatch is still detected.
-assert.equal(/The scaffold has 2 weeks, but the duration is 3/.test(tgtMany[tgtDriftIndex].message), true);
+assert.equal(/The schedule has 2 weeks, but the duration is 3/.test(tgtMany[tgtDriftIndex].message), true);
 
 // --- Metadata is purely additive: the prose is byte-identical ---
 const tgtWithTargets = validateProgram(tgtProgram({ title: "" }));
@@ -4075,8 +4095,8 @@ assert.equal(dateToKey(initialPickerDate("", null, new Date(2026, 4, 9))), "2026
 // puts a session on a day the coach never chose.
 assert.deepEqual(checkDateBounds("2026-08-18", "2026-08-17", "2026-08-23"), { ok: true });
 assert.equal(checkDateBounds("2026-08-16", "2026-08-17", "2026-08-23").ok, false);
-assert.match(checkDateBounds("2026-08-16", "2026-08-17", null).message, /from 2026-08-17 onwards/);
-assert.match(checkDateBounds("2026-08-24", null, "2026-08-23").message, /up to 2026-08-23/);
+assert.match(checkDateBounds("2026-08-16", "2026-08-17", null).message, /from Mon, 17 Aug onwards/);
+assert.match(checkDateBounds("2026-08-24", null, "2026-08-23").message, /up to Sun, 23 Aug/);
 // Boundaries are inside the window.
 assert.deepEqual(checkDateBounds("2026-08-17", "2026-08-17", "2026-08-23"), { ok: true });
 assert.deepEqual(checkDateBounds("2026-08-23", "2026-08-17", "2026-08-23"), { ok: true });

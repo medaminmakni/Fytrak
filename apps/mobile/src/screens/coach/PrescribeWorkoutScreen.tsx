@@ -1,3 +1,5 @@
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
+import { forwardChevron } from "../../utils/rtl";
 import { ToastService } from "../../components/Toast";
 import {
     StyleSheet,
@@ -33,6 +35,7 @@ import { Typography } from "../../components/Typography";
 import { DateField } from "../../components/DateField";
 
 export function PrescribeWorkoutScreen() {
+    const { t, formatDate } = useLocaleFormat();
     const route = useRoute<any>();
     const navigation = useNavigation<any>();
     const { traineeId = "", traineeName = "", initialDateKey = "" } = route.params ?? {};
@@ -86,8 +89,8 @@ export function PrescribeWorkoutScreen() {
     return (
         <ScreenShell
             keyboardAvoiding={false}
-            title="Prescribe a workout"
-            subtitle={`NEW ROUTINE FOR ${traineeName?.toUpperCase()}`}
+            title={t("forms.prescribe.workoutTitle")}
+            subtitle={t("forms.prescribe.for", { name: traineeName || t("forms.common.thisClient") })}
             contentStyle={styles.shellContent}
         >
             <KeyboardAvoidingView 
@@ -100,15 +103,15 @@ export function PrescribeWorkoutScreen() {
                     {/* LIBRARY SHORTCUT */}
                     <Pressable accessibilityRole="button"
                         style={styles.card}
-                        onPress={() => templates.length > 0 ? setLibModalVisible(true) : ToastService.error("Library Empty", "Save a template first.")}
+                        onPress={() => templates.length > 0 ? setLibModalVisible(true) : ToastService.error(t("forms.prescribe.libraryEmpty"), t("forms.prescribe.libraryEmptyWorkout"))}
                     >
                         <View style={styles.cardHeader}>
                             <Ionicons name="library" size={18} color={colors.primary} />
-                            <Typography variant="h2">Load from Library</Typography>
+                            <Typography variant="h2">{t("forms.prescribe.library")}</Typography>
                         </View>
                         <View style={styles.libContent}>
-                            <Typography variant="bodySmall" color={colors.textMuted}>{templates.length} saved routines available in your coach cloud.</Typography>
-                            <Ionicons name="chevron-forward" size={16} color={colors.iconFaint} />
+                            <Typography variant="bodySmall" color={colors.textMuted}>{t("forms.prescribe.libraryCount", { count: templates.length })}</Typography>
+                            <Ionicons name={forwardChevron} size={16} color={colors.iconFaint} />
                         </View>
                     </Pressable>
 
@@ -116,12 +119,12 @@ export function PrescribeWorkoutScreen() {
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
                             <Ionicons name="create" size={18} color={colors.primary} />
-                            <Typography variant="h2">Workout Details</Typography>
+                            <Typography variant="h2">{t("forms.prescribe.details")}</Typography>
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>ROUTINE TITLE</Typography>
-                            <TextInput accessibilityLabel="Routine title"
-                                placeholder="e.g. Upper Body Power"
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>{t("forms.prescribe.name")}</Typography>
+                            <TextInput accessibilityLabel={t("forms.prescribe.name")}
+                                placeholder={t("forms.prescribe.workoutExample")}
                                 placeholderTextColor={colors.textDim}
                                 style={styles.textInput}
                                 value={title}
@@ -130,7 +133,7 @@ export function PrescribeWorkoutScreen() {
                         </View>
                         <View style={styles.inputGroup}>
                             <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>
-                                {isAdjustment ? "REPLACING THE PLAN FOR" : "SCHEDULE FOR (OPTIONAL)"}
+                                {isAdjustment ? t("forms.prescribe.replacing") : t("forms.prescribe.date")}
                             </Typography>
                             {/*
                               Locked on an adjustment. The revision record and
@@ -143,18 +146,18 @@ export function PrescribeWorkoutScreen() {
                                 onChange={setScheduledDate}
                                 disabled={isAdjustment}
                                 clearable={!isAdjustment}
-                                placeholder="No date · standing plan"
+                                placeholder={t("forms.prescribe.noDate")}
                             />
                             <Typography variant="label" color={colors.textDim} style={{ fontSize: 12 }}>
                                 {isAdjustment
-                                    ? `Scheduled for ${scheduledDate} — this one day only. Later days are unchanged.`
+                                    ? t("forms.prescribe.oneDay", { date: formatDate(scheduledDate) })
                                     : scheduledDate.trim()
-                                        ? `Scheduled for ${scheduledDate.trim()} — this takes priority over the program that day.`
-                                        : "Unscheduled — shown in your client's plan list, not tied to a day."}
+                                        ? t("forms.prescribe.workoutDated", { date: formatDate(scheduledDate.trim()) })
+                                        : t("forms.prescribe.workoutUndated")}
                             </Typography>
                             {isAdjustment && revision?.reason ? (
                                 <Typography variant="label" color={colors.textDim} style={{ fontSize: 12 }}>
-                                    Reason on the record: {revision.reason}
+                                    {t("forms.prescribe.reason", { reason: revision.reason })}
                                 </Typography>
                             ) : null}
                         </View>
@@ -164,7 +167,7 @@ export function PrescribeWorkoutScreen() {
                     <View style={styles.builderCard}>
                         <View style={styles.cardHeader}>
                             <Ionicons name="list" size={18} color={colors.primary} />
-                            <Typography variant="h2">Exercises</Typography>
+                            <Typography variant="h2">{t("forms.common.exercises")}</Typography>
                         </View>
 
                         {exercises.map((ex, idx) => (
@@ -237,7 +240,7 @@ export function PrescribeWorkoutScreen() {
 
                         <Pressable accessibilityRole="button" style={styles.addBtn} onPress={addExercise}>
                             <Ionicons name="add" size={20} color={colors.primary} />
-                            <Typography variant="label" color={colors.primary}>Add exercise</Typography>
+                            <Typography variant="label" color={colors.primary}>{t("forms.common.addExercise")}</Typography>
                         </Pressable>
                     </View>
 
@@ -253,8 +256,8 @@ export function PrescribeWorkoutScreen() {
                             <View style={styles.templateRow}>
                                 <Ionicons name={saveAsTemplate ? "checkbox" : "square-outline"} size={22} color={saveAsTemplate ? colors.primary : colors.iconFaint} />
                                 <View style={{ flex: 1 }}>
-                                    <Typography variant="h2" style={{ fontSize: 15 }}>Save to Library</Typography>
-                                    <Typography variant="label" color={colors.textMuted}>Sync this routine to your coach templates.</Typography>
+                                    <Typography variant="h2" style={{ fontSize: 15 }}>{t("forms.prescribe.saveCopy")}</Typography>
+                                    <Typography variant="label" color={colors.textMuted}>{t("forms.prescribe.saveCopyHelp")}</Typography>
                                 </View>
                             </View>
                         </Pressable>
@@ -270,7 +273,7 @@ export function PrescribeWorkoutScreen() {
                             {isSubmitting ? <ActivityIndicator color="#000" /> : (
                                 <>
                                     <Typography style={{ color: "#000", fontWeight: '900', fontSize: 14 }}>
-                                        {isAdjustment ? "SAVE ADJUSTMENT" : "ASSIGN TO TRAINEE"}
+                                        {isAdjustment ? t("forms.prescribe.saveChange") : t("forms.prescribe.sendWorkout")}
                                     </Typography>
                                     <Ionicons name="send" size={16} color="#000" />
                                 </>
@@ -320,7 +323,7 @@ export function PrescribeWorkoutScreen() {
                 exercise={selectedExerciseInfo}
                 isVisible={!!selectedExerciseInfo}
                 onClose={() => setSelectedExerciseInfo(null)}
-                primaryActionLabel="Add to workout"
+                primaryActionLabel={t("forms.prescribe.addToWorkout")}
                 onPrimaryAction={(exercise) => {
                     applyExerciseSelection(exercise);
                     setSelectedExerciseInfo(null);

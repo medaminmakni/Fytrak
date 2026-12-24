@@ -1,3 +1,4 @@
+import { figures, say, sayCount } from "../../i18n/say";
 import { validateSuggestedSet } from "./programSchedule";
 
 /**
@@ -149,23 +150,23 @@ export type ExerciseSummary = {
 export const exerciseSummary = (exercise: EditorExercise): ExerciseSummary => {
   const sets = exercise?.suggestedSets ?? [];
   const hasIssue = sets.length === 0 || sets.some((set) => validateSuggestedSet(set) !== null);
-  if (sets.length === 0) return { text: "No sets yet", hasIssue: true };
+  if (sets.length === 0) return { text: say("forms.program.noSetsYet"), hasIssue: true };
 
   const type = sets[0]?.type ?? "WEIGHT_REPS";
-  const parts: string[] = [`${sets.length} set${sets.length === 1 ? "" : "s"}`];
+  const parts: string[] = [sayCount("forms.unit.sets", sets.length)];
 
   if (type === "TIME") {
     const durations = joinValues(sets.map((set) => set.targetDurationSec));
-    if (durations) parts.push(`${durations}s`);
+    if (durations) parts.push(say("forms.unit.seconds", { value: figures(durations) }));
   } else {
     const reps = joinValues(sets.map((set) => set.targetReps));
     const weights = type === "WEIGHT_REPS" ? joinValues(sets.map((set) => set.targetWeight)) : null;
-    if (reps && weights) parts.push(`${reps} × ${weights} kg`);
-    else if (reps) parts.push(`${reps} reps`);
+    if (reps && weights) parts.push(say("forms.unit.kg", { value: figures(`${reps} × ${weights}`) }));
+    else if (reps) parts.push(say("forms.unit.reps", { value: figures(reps) }));
   }
 
   if (typeof exercise.restTimeSec === "number" && exercise.restTimeSec > 0) {
-    parts.push(`rest ${exercise.restTimeSec}s`);
+    parts.push(say("forms.unit.rest", { value: say("forms.unit.seconds", { value: exercise.restTimeSec }) }));
   }
   return { text: parts.join(" · "), hasIssue };
 };
