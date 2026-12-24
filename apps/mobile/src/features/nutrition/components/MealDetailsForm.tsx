@@ -115,7 +115,7 @@ export function MealDetailsForm({
       {/* SEARCH SECTION */}
       <View style={styles.searchBarWrapper}>
         <Ionicons name="search" size={18} color={colors.iconFaint} style={styles.searchIcon} />
-        <TextInput
+        <TextInput accessibilityLabel={t("mealForm.searchPlaceholder")}
           style={styles.input}
           placeholder={t("mealForm.searchPlaceholder")}
           placeholderTextColor={colors.textDim}
@@ -128,7 +128,7 @@ export function MealDetailsForm({
       {results.length > 0 && query.length >= 2 && (
         <View style={styles.searchResultsBox}>
           {results.map((food) => (
-            <Pressable key={food.id} style={styles.searchResultItem} onPress={() => selectFood(food)}>
+            <Pressable accessibilityRole="button" key={food.id} style={styles.searchResultItem} onPress={() => selectFood(food)}>
               <View style={styles.resultIconBg}>
                 <Ionicons name="fast-food" size={16} color={food.isVerified ? colors.primary : colors.iconFaint} />
               </View>
@@ -158,7 +158,7 @@ export function MealDetailsForm({
       {/* FORM SECTION */}
       <View style={styles.formSection}>
         <View style={styles.mealInputRow}>
-          <TextInput
+          <TextInput accessibilityLabel={namePlaceholder ?? t("mealForm.namePlaceholder")}
             style={styles.mainMealInput}
             placeholder={namePlaceholder ?? t("mealForm.namePlaceholder")}
             placeholderTextColor="#333"
@@ -166,7 +166,7 @@ export function MealDetailsForm({
             onChangeText={onNameChange}
           />
           {onCapturePhoto && (
-            <Pressable style={[styles.photoBtn, imageUri && styles.photoBtnActive]} onPress={onCapturePhoto}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.addPhoto")} style={[styles.photoBtn, imageUri && styles.photoBtnActive]} onPress={onCapturePhoto}>
               <Ionicons name={imageUri ? "checkmark" : "camera"} size={20} color={imageUri ? "#000" : "#fff"} />
             </Pressable>
           )}
@@ -176,7 +176,7 @@ export function MealDetailsForm({
           <View style={styles.imagePreview}>
             <Image source={{ uri: imageUri }} style={styles.previewImg} />
             {onRemovePhoto && (
-              <Pressable style={styles.removeImgBtn} onPress={onRemovePhoto}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.removePhoto")} hitSlop={8} style={styles.removeImgBtn} onPress={onRemovePhoto}>
                 <Ionicons name="close" size={14} color="#fff" />
               </Pressable>
             )}
@@ -221,7 +221,7 @@ export function MacroField({ label, value, onChange, icon, color, unit }: any) {
         <Text style={[styles.macroLabel, { color }]}>{label}</Text>
       </View>
       <View style={styles.macroInputWrap}>
-        <TextInput
+        <TextInput accessibilityLabel={label}
           style={styles.macroInput}
           placeholder="0"
           placeholderTextColor="#222"
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   resultIconBg: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   resultTitle: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  resultSub: { color: colors.textMuted, fontSize: 11, fontWeight: "600" },
+  resultSub: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
   verifiedBadge: { backgroundColor: colors.primary, width: 14, height: 14, borderRadius: 7, alignItems: "center", justifyContent: "center" },
   formSection: { backgroundColor: colors.bg, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: colors.surfaceInset, marginBottom: 20 },
   mealInputRow: { flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: colors.surface, paddingBottom: 10 },
@@ -263,8 +263,8 @@ const styles = StyleSheet.create({
   macroCard: { flex: 1, minWidth: "47%", backgroundColor: colors.surface, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.surfaceInset },
   macroHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
   macroIconBg: { width: 24, height: 24, borderRadius: 6, alignItems: "center", justifyContent: "center" },
-  macroLabel: { fontSize: 11, fontWeight: "900", letterSpacing: 0.5 },
+  macroLabel: { fontSize: 12, fontWeight: "900", letterSpacing: 0.5 },
   macroInputWrap: { flexDirection: "row", alignItems: "baseline", gap: 4 },
   macroInput: { fontSize: 20, fontWeight: "900", color: "#fff", padding: 0 },
-  macroUnit: { fontSize: 11, fontWeight: "700", color: colors.textDim },
+  macroUnit: { fontSize: 12, fontWeight: "700", color: colors.textDim },
 });

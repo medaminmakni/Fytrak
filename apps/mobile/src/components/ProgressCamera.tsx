@@ -71,7 +71,7 @@ export function ProgressCamera({ onCapture, onClose, overlayUri }: ProgressCamer
     return (
       <View style={[styles.container, styles.permissionContainer]}>
         <Text style={styles.message}>{t("camera.permissionMessage")}</Text>
-        <Pressable style={styles.permissionButton} onPress={requestOrOpenSettings}>
+        <Pressable accessibilityRole="button" style={styles.permissionButton} onPress={requestOrOpenSettings}>
           <Text style={styles.permissionButtonText}>
             {permission.canAskAgain ? t("camera.grant") : t("camera.openSettings")}
           </Text>

@@ -59,7 +59,7 @@ export const PhotoGridItem = memo(({
 }: PhotoGridItemProps) => {
   const { t, i18n } = useTranslation();
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={[styles.gridPhotoBox, { width, height: width }]}
       onPress={() => {
         if (isSelectionMode || isCompareMode) {
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   },
   gridDateText: { 
     color: "#fff", 
-    fontSize: 11, 
+    fontSize: 12, 
     fontWeight: "900", 
     textAlign: "center" 
   },
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: '#000',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900'
   },
   /* Top-start, so it cannot collide with the COMPARE badge at top-end. */
@@ -192,5 +192,5 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  sharedBadgeText: { color: "#000", fontSize: 9, fontWeight: "900", letterSpacing: 0.3 },
+  sharedBadgeText: { color: "#000", fontSize: 12, fontWeight: "900", letterSpacing: 0.3 },
 });

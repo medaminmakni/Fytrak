@@ -18,7 +18,7 @@ export function ChartFilterBar({ value, onChange }: ChartFilterBarProps) {
   return (
     <View style={styles.container}>
       {FILTERS.map((f) => (
-        <Pressable
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: value === f }}
           key={f}
           onPress={() => onChange(f)}
           style={[styles.btn, value === f && styles.btnActive]}
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: "#555",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.5,
   },

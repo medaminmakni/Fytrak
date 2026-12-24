@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { ToastService } from "../../components/Toast";
 import { useEffect, useState } from "react";
 import {
@@ -283,7 +284,7 @@ export function TemplateDetailScreen() {
                 )}
 
                 <View style={styles.footer}>
-                    <Pressable
+                    <Pressable accessibilityRole="button"
                         style={[styles.primaryBtn, { backgroundColor: colors.surfaceInset, borderWidth: 1, borderColor: "#333", marginBottom: 12 }]}
                         onPress={() => (type === "program"
                             ? navigation.navigate("CreateProgram", { templateMode: true, template })
@@ -293,7 +294,7 @@ export function TemplateDetailScreen() {
                         <Ionicons name="create-outline" size={20} color="#fff" />
                     </Pressable>
 
-                    <Pressable style={styles.primaryBtn} onPress={() => setPickerVisible(true)}>
+                    <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={() => setPickerVisible(true)}>
                         {/* "Start" not "assign": the coach still has a start
                             date to choose and a review gate to pass. */}
                         <Text style={styles.primaryBtnText}>ASSIGN TO CLIENT</Text>
@@ -307,14 +308,14 @@ export function TemplateDetailScreen() {
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Choose Client</Text>
-                            <Pressable onPress={() => setPickerVisible(false)} style={styles.closeBtn}>
+                            <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.close")} onPress={() => setPickerVisible(false)} style={styles.closeBtn}>
                                 <Ionicons name="close" size={24} color="#fff" />
                             </Pressable>
                         </View>
 
                         <View style={styles.modalSearch}>
                             <Ionicons name="search" size={18} color={colors.iconFaint} />
-                            <TextInput
+                            <TextInput accessibilityLabel="Search clients..."
                                 style={styles.modalSearchInput}
                                 placeholder="Search clients..."
                                 placeholderTextColor={colors.textMuted}
@@ -330,7 +331,7 @@ export function TemplateDetailScreen() {
                                 </Text>
                             ) : (
                                 filteredTrainees.map(t => (
-                                    <Pressable
+                                    <Pressable accessibilityRole="button"
                                         key={t.id}
                                         style={styles.traineeItem}
                                         onPress={() => handleAssign(t)}
@@ -380,7 +381,7 @@ const styles = StyleSheet.create({
     section: { gap: 16 },
     label: {
         color: colors.primary,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "900",
         letterSpacing: 1,
         textTransform: "uppercase",
@@ -420,7 +421,7 @@ const styles = StyleSheet.create({
     macroRow: { flexDirection: "row", gap: 20 },
     macroItem: { flex: 1, gap: 4 },
     macroVal: { color: colors.primary, fontSize: 18, fontWeight: "900" },
-    macroLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
+    macroLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "800", letterSpacing: 0.5 },
     footer: { marginTop: 10 },
     primaryBtn: {
         backgroundColor: colors.primary,

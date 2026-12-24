@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -70,7 +71,7 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
 
             <View style={styles.videoContainer}>
               {videoLink ? (
-                <Pressable style={styles.videoPreview} onPress={openVideo}>
+                <Pressable accessibilityRole="button" style={styles.videoPreview} onPress={openVideo}>
                   {videoLink.thumbnailUrl ? (
                     <Image source={{ uri: videoLink.thumbnailUrl }} style={styles.videoThumbnail} resizeMode="cover" />
                   ) : (
@@ -136,14 +137,14 @@ export function ExerciseDetailSheet({ exercise, isVisible, onClose, primaryActio
 
           {onPrimaryAction ? (
             <View style={styles.actionDock}>
-              <Pressable style={styles.primaryActionButton} onPress={() => onPrimaryAction(exercise)}>
+              <Pressable accessibilityRole="button" style={styles.primaryActionButton} onPress={() => onPrimaryAction(exercise)}>
                 <Ionicons name="add" size={20} color={colors.primaryText} />
                 <Text style={styles.primaryActionText}>{primaryActionLabel || tr("ui.exercise.add")}</Text>
               </Pressable>
             </View>
           ) : null}
 
-          <Pressable style={styles.closeBtn} onPress={onClose}>
+          <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.close")} style={styles.closeBtn} onPress={onClose}>
             <Ionicons name="close" size={24} color="#fff" />
           </Pressable>
         </View>
@@ -250,12 +251,12 @@ const styles = StyleSheet.create({
   },
   pillText: {
     color: '#000',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   secondaryPillText: {
     color: '#d6d6d6',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   body: {

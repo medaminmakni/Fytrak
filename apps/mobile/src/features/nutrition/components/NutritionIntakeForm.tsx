@@ -80,7 +80,7 @@ export function NutritionIntakeForm({ onSave, isSaving }: NutritionIntakeFormPro
         <Text style={styles.label}>{t("nutritionIntake.activityLevel")}</Text>
         <View style={styles.groupRow}>
           {["Sedentary", "Moderate", "Active"].map(l => (
-            <Pressable key={l} style={[styles.pill, styles.pillFill, activityLevel === l && styles.pillActive]} onPress={() => setActivityLevel(l)}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: activityLevel === l }} key={l} style={[styles.pill, styles.pillFill, activityLevel === l && styles.pillActive]} onPress={() => setActivityLevel(l)}>
               <Text style={[styles.pillText, activityLevel === l && styles.pillTextActive]}>{t(`nutritionIntake.activity.${l}`)}</Text>
             </Pressable>
           ))}
@@ -93,21 +93,21 @@ export function NutritionIntakeForm({ onSave, isSaving }: NutritionIntakeFormPro
         <SectionTitle title={t("nutritionIntake.medical")} icon="medkit" />
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("nutritionIntake.allergies")}</Text>
-          <TextInput style={styles.input} placeholderTextColor={colors.textFaint} value={allergies} onChangeText={setAllergies} />
+          <TextInput accessibilityLabel={t("nutritionIntake.allergies")} style={styles.input} placeholderTextColor={colors.textFaint} value={allergies} onChangeText={setAllergies} />
         </View>
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("nutritionIntake.medications")}</Text>
-          <TextInput style={styles.input} placeholderTextColor={colors.textFaint} value={supps} onChangeText={setSupps} />
+          <TextInput accessibilityLabel={t("nutritionIntake.medications")} style={styles.input} placeholderTextColor={colors.textFaint} value={supps} onChangeText={setSupps} />
         </View>
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("nutritionIntake.bedWake")}</Text>
           <View style={styles.row}>
-            <Pressable style={[styles.input, { flex: 1 }]} onPress={() => setShowBedtimePicker(true)}>
+            <Pressable accessibilityRole="button" style={[styles.input, { flex: 1 }]} onPress={() => setShowBedtimePicker(true)}>
               <Text style={styles.timeText}>{bedtime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               <Text style={styles.miniLabel}>{t("nutritionIntake.bedtime")}</Text>
             </Pressable>
-            <Pressable style={[styles.input, { flex: 1 }]} onPress={() => setShowWakeUpPicker(true)}>
+            <Pressable accessibilityRole="button" style={[styles.input, { flex: 1 }]} onPress={() => setShowWakeUpPicker(true)}>
               <Text style={styles.timeText}>{wakeUpTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               <Text style={styles.miniLabel}>{t("nutritionIntake.wakeUp")}</Text>
             </Pressable>
@@ -143,10 +143,10 @@ export function NutritionIntakeForm({ onSave, isSaving }: NutritionIntakeFormPro
 
         <SectionTitle title={t("nutritionIntake.preferences")} icon="restaurant" />
         <View style={styles.inputGroup}>
-          <TextInput style={styles.input} placeholder={t("nutritionIntake.dishesPlaceholder")} placeholderTextColor={colors.textFaint} value={dishes} onChangeText={setDishes} />
+          <TextInput accessibilityLabel={t("nutritionIntake.dishesPlaceholder")} style={styles.input} placeholder={t("nutritionIntake.dishesPlaceholder")} placeholderTextColor={colors.textFaint} value={dishes} onChangeText={setDishes} />
         </View>
 
-        <Pressable style={styles.saveBtn} onPress={handleComplete} disabled={isSaving}>
+        <Pressable accessibilityRole="button" style={styles.saveBtn} onPress={handleComplete} disabled={isSaving}>
           {isSaving ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.saveBtnText}>{t("nutritionIntake.complete")}</Text>}
         </Pressable>
       </View>
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   /* paddingBottom is applied inline — it depends on the safe-area inset. */
   scroll: { gap: spacing.md },
   formCard: { backgroundColor: colors.bgElevated, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong, gap: spacing.xl },
-  label: { color: colors.textSecondary, fontSize: 11, fontWeight: "900", letterSpacing: 0.5, marginBottom: spacing.xs },
+  label: { color: colors.textSecondary, fontSize: 12, fontWeight: "900", letterSpacing: 0.5, marginBottom: spacing.xs },
   groupRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
   /* flex-start, not center: the columns are equal-height by construction now,
      and centring would silently re-introduce the drift if one ever grows. */
@@ -181,12 +181,12 @@ const styles = StyleSheet.create({
    */
   pillFill: { flex: 1 },
   pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  pillText: { color: colors.textSecondary, fontSize: 11, fontWeight: "900" },
+  pillText: { color: colors.textSecondary, fontSize: 12, fontWeight: "900" },
   pillTextActive: { color: colors.primaryText },
   inputGroup: { gap: spacing.xxs },
   input: { height: 56, backgroundColor: colors.bgDark, borderRadius: radius.md, paddingHorizontal: spacing.lg, justifyContent: "center", borderWidth: 1, borderColor: colors.borderSubtle, color: colors.text },
   timeText: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  miniLabel: { color: colors.textFaint, fontSize: 11, fontWeight: "900", marginTop: 2 },
+  miniLabel: { color: colors.textFaint, fontSize: 12, fontWeight: "900", marginTop: 2 },
   saveBtn: { height: 60, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", marginTop: spacing.lg },
   saveBtnText: { color: colors.primaryText, fontSize: 14, fontWeight: "900" },
 });

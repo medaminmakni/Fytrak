@@ -23,7 +23,7 @@ type DashboardActionCardProps = {
 
 export function DashboardActionCard({ action, onPress }: DashboardActionCardProps) {
   return (
-    <Pressable style={styles.card} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={styles.card} onPress={onPress}>
       <View style={styles.iconBox}>
         <Ionicons name={action.icon} size={24} color={colors.primaryText} />
       </View>
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: 12,
     // On colors.primary (yellow), 0.5 alpha gives 3.6:1 — fails for body text.
     // 0.72 clears 4.5:1. The eyebrow's 0.62 is fine at its weight and size.
     color: "rgba(0,0,0,0.72)",
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     color: colors.primaryText,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     textTransform: "uppercase",
   },

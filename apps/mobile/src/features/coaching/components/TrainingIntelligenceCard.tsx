@@ -94,7 +94,7 @@ export function TrainingIntelligenceCard({
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 4 },
-  countBadge: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  countBadge: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   errorCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     borderColor: colors.warning,
   },
   iconBox: { width: 26, height: 26, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
+  title: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
   card: { backgroundColor: colors.surfaceMuted, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong },
   workoutHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: spacing.lg },
   workoutName: { fontSize: 18 },

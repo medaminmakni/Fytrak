@@ -1,3 +1,4 @@
+import i18n from "../../../i18n";
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,11 +35,11 @@ export function RestTimer({ value, onAdjust, onSkip }: RestTimerProps) {
         <Ionicons name="timer" size={20} color="#000" />
         <Text style={styles.timerBold}>{Math.floor(value / 60)}:{String(value % 60).padStart(2, "0")}</Text>
       </View>
-      <Pressable style={styles.timerActionBtn} onPress={() => onAdjust(30)}>
+      <Pressable accessibilityRole="button" style={styles.timerActionBtn} onPress={() => onAdjust(30)}>
         <Text style={styles.timerActionText}>+30s</Text>
       </Pressable>
       <View style={styles.timerDivider} />
-      <Pressable style={styles.timerActionBtn} onPress={onSkip}>
+      <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.skipRest")} style={styles.timerActionBtn} onPress={onSkip}>
         <Ionicons name="play-skip-forward" size={18} color="#000" />
       </Pressable>
     </View>

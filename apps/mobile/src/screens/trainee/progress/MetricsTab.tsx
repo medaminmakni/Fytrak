@@ -61,7 +61,7 @@ export function MetricsTab() {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <Typography variant="h2">{t("metrics.logToday")}</Typography>
-          <Pressable onPress={() => setIsBFModalVisible(true)} hitSlop={10}>
+          <Pressable accessibilityRole="button" onPress={() => setIsBFModalVisible(true)} hitSlop={10}>
             <Typography variant="label" color={colors.primary} style={styles.helpLink}>{t("metrics.estimateBf")}</Typography>
           </Pressable>
         </View>
@@ -69,10 +69,10 @@ export function MetricsTab() {
           <View style={styles.stepperContainer}>
             <Typography variant="label" color={colors.textMuted} style={styles.inputLabel}>{t("metrics.weightKg")}</Typography>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => (Math.max(0, (parseDecimal(prev) || Number(metrics[0]?.weight) || 70) - 0.5)).toString())}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.decrease", { label: t("metrics.weightKg") })} style={styles.stepBtn} onPress={() => setNewWeight(prev => (Math.max(0, (parseDecimal(prev) || Number(metrics[0]?.weight) || 70) - 0.5)).toString())}>
                 <Ionicons name="remove" size={18} color="#fff" />
               </Pressable>
-              <TextInput
+              <TextInput accessibilityLabel={t("metrics.weightKg")}
                 style={styles.stepInput}
                 keyboardType="decimal-pad"
                 value={newWeight}
@@ -80,12 +80,12 @@ export function MetricsTab() {
                 placeholder={metrics[0]?.weight?.toString() || "0.0"}
                 placeholderTextColor={colors.textDim}
               />
-              <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => ((parseDecimal(prev) || Number(metrics[0]?.weight) || 70) + 0.5).toString())}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.increase", { label: t("metrics.weightKg") })} style={styles.stepBtn} onPress={() => setNewWeight(prev => ((parseDecimal(prev) || Number(metrics[0]?.weight) || 70) + 0.5).toString())}>
                 <Ionicons name="add" size={18} color="#fff" />
               </Pressable>
             </View>
           </View>
-          <Pressable style={[styles.mainSaveBtn, isSaving && { opacity: 0.6 }]} onPress={handleLogMetric} disabled={isSaving}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.save")} style={[styles.mainSaveBtn, isSaving && { opacity: 0.6 }]} onPress={handleLogMetric} disabled={isSaving}>
             {isSaving ? <ActivityIndicator size="small" color="#000" /> : <Ionicons name="checkmark" size={24} color="#000" />}
           </Pressable>
         </View>
@@ -93,10 +93,10 @@ export function MetricsTab() {
         <View style={styles.secondaryInputRow}>
           <Typography variant="label" color={colors.textDim}>{t("metrics.bodyFatOptional")}</Typography>
           <View style={styles.smallStepper}>
-            <Pressable onPress={() => setNewBodyFat(prev => (Math.max(0, (parseDecimal(prev) || 15) - 0.5)).toString())}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.decrease", { label: t("metrics.bodyFatOptional") })} hitSlop={12} onPress={() => setNewBodyFat(prev => (Math.max(0, (parseDecimal(prev) || 15) - 0.5)).toString())}>
               <Ionicons name="remove-circle-outline" size={20} color={colors.iconFaint} />
             </Pressable>
-            <TextInput
+            <TextInput accessibilityLabel={t("metrics.bodyFatOptional")}
               style={styles.smallStepInput}
               keyboardType="decimal-pad"
               value={newBodyFat}
@@ -104,7 +104,7 @@ export function MetricsTab() {
               placeholder="0.0%"
               placeholderTextColor="#333"
             />
-            <Pressable onPress={() => setNewBodyFat(prev => ((parseDecimal(prev) || 15) + 0.5).toString())}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.increase", { label: t("metrics.bodyFatOptional") })} hitSlop={12} onPress={() => setNewBodyFat(prev => ((parseDecimal(prev) || 15) + 0.5).toString())}>
               <Ionicons name="add-circle-outline" size={20} color={colors.iconFaint} />
             </Pressable>
           </View>
@@ -147,7 +147,7 @@ export function MetricsTab() {
           <View style={styles.estimateBox}>
             <View style={styles.modalHeader}>
               <Typography variant="h2">{t("metrics.estimateTitle")}</Typography>
-              <Pressable onPress={() => setIsBFModalVisible(false)}><Ionicons name="close" size={24} color={colors.textMuted} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.close")} hitSlop={12} onPress={() => setIsBFModalVisible(false)}><Ionicons name="close" size={24} color={colors.textMuted} /></Pressable>
             </View>
             <Typography variant="bodySmall" color={colors.textMuted} style={{ marginBottom: 20 }}>
               {t("metrics.estimateHint")}
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   inputLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 1,
     marginStart: 4,

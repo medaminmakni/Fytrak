@@ -443,7 +443,7 @@ export function CoachChatScreen({
               )}
             </Pressable>
 
-            <TextInput
+            <TextInput accessibilityLabel={t("a11y.message")}
               placeholder={
                 resolvedThreadId
                   ? counterpart?.name?.split(" ")[0]
@@ -499,7 +499,7 @@ export function CoachChatScreen({
         animationType="fade"
         onRequestClose={() => setViewerUrl(null)}
       >
-        <Pressable style={styles.viewerOverlay} onPress={() => setViewerUrl(null)}>
+        <Pressable accessible={false} style={styles.viewerOverlay} onPress={() => setViewerUrl(null)}>
           <Pressable
             style={styles.viewerClose}
             onPress={() => setViewerUrl(null)}

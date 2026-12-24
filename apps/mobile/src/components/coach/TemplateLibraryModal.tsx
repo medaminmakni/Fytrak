@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import {KeyboardAvoidingView, Platform, Modal, View, Text, TextInput, ScrollView, Pressable, StyleSheet} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../theme/colors";
@@ -37,14 +38,14 @@ export function TemplateLibraryModal({
                 <View style={styles.modalContent}>
                     <View style={styles.modalHeader}>
                         <Text style={styles.modalTitle}>Select Template</Text>
-                        <Pressable onPress={onClose} style={styles.closeBtn}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.close")} onPress={onClose} style={styles.closeBtn}>
                             <Ionicons name="close" size={24} color="#fff" />
                         </Pressable>
                     </View>
 
                     <View style={styles.modalSearch}>
                         <Ionicons name="search" size={18} color={colors.iconFaint} />
-                        <TextInput
+                        <TextInput accessibilityLabel="Search templates..."
                             style={styles.modalSearchInput}
                             placeholder="Search templates..."
                             placeholderTextColor={colors.textMuted}
@@ -58,7 +59,7 @@ export function TemplateLibraryModal({
                             <Text style={styles.emptyText}>No templates found.</Text>
                         ) : (
                             filteredTemplates.map(t => (
-                                <Pressable key={t.id} style={styles.modalItem} onPress={() => onApplyTemplate(t)}>
+                                <Pressable accessibilityRole="button" key={t.id} style={styles.modalItem} onPress={() => onApplyTemplate(t)}>
                                     <View style={{ flex: 1 }}>
                                         <Text style={styles.modalItemTitle}>{t.title}</Text>
                                         {/*

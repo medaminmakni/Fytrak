@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   },
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 4 },
-  sectionTitle: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: "#222" },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginBottom: spacing.xl },
   mainStats: { flex: 1, gap: 4 },
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   mealThumb: { width: 40, height: 40, borderRadius: 10, marginEnd: 12 },
   mealIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: "#222", alignItems: 'center', justifyContent: 'center', marginEnd: 12 },
   mealName: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  mealTime: { color: colors.textMuted, fontSize: 11, fontWeight: "600", marginTop: 2 },
+  mealTime: { color: colors.textMuted, fontSize: 12, fontWeight: "600", marginTop: 2 },
   mealCals: { color: colors.primary, fontSize: 13, fontWeight: "800" },
   emptyText: { color: colors.textDim, fontSize: 13, fontStyle: "italic", textAlign: "center", paddingVertical: spacing.md },
 });

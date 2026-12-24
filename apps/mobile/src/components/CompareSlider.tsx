@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   labelText: {
     color: colors.primary,
     fontWeight: '900',
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1,
   },
   dateText: {

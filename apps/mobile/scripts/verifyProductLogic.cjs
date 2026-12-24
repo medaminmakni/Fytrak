@@ -4568,4 +4568,26 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(readWeeklyGoal(4), 4);
 }
 
+// ---------------------------------------------------------------------------
+// COACH CARD - a one-tap reply never marks an unseen message as read
+// ---------------------------------------------------------------------------
+{
+  const { readCoachNote, READABLE_ON_CARD } =
+    require(path.join(src, "features", "motivation", "coachNote.ts"));
+  const thread = (over = {}) => ({
+    lastMessageText: "Rest today", lastMessageType: "text", lastSenderId: "coach", unreadByTrainee: 1, ...over,
+  });
+  assert.deepEqual(readCoachNote(thread(), "me"), { kind: "fromCoach", text: "Rest today", unread: 1, canReplyHere: true });
+  assert.equal(readCoachNote(thread({ unreadByTrainee: 2 }), "me").canReplyHere, false, "an earlier message is not on the card");
+  assert.equal(readCoachNote(thread({ unreadByTrainee: 0 }), "me").canReplyHere, false, "already read, nothing to answer");
+  assert.equal(readCoachNote(thread({ lastMessageText: "x".repeat(READABLE_ON_CARD + 1) }), "me").canReplyHere, false);
+  const photo = readCoachNote(thread({ lastMessageType: "image", lastMessageText: "Image" }), "me");
+  assert.equal(photo.text, null, "a photo is named in the reader's language");
+  assert.equal(photo.canReplyHere, false, "a photo has to be opened to be seen");
+  assert.deepEqual(readCoachNote(thread({ lastSenderId: "me" }), "me"), { kind: "fromMe", text: "Rest today" });
+  assert.deepEqual(readCoachNote(thread({ lastSenderId: null, lastMessageText: "" }), "me"), { kind: "empty" });
+  assert.deepEqual(readCoachNote(null, "me"), { kind: "unknown" }, "a failed read is not an empty conversation");
+  assert.deepEqual(readCoachNote(thread(), null), { kind: "unknown" });
+}
+
 console.log("Product logic checks passed.");

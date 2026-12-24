@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 4 },
   iconBox: { width: 26, height: 26, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
+  title: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
   card: { backgroundColor: colors.surfaceMuted, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong },
   ringContainer: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   ringSideStats: { flex: 1 },
@@ -96,5 +96,5 @@ const styles = StyleSheet.create({
   mealPhoto: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.bgDark },
   mealText: { flex: 1, gap: spacing.xxs },
   mealName: { fontSize: 13 },
-  mealCals: { fontSize: 11 },
+  mealCals: { fontSize: 12 },
 });

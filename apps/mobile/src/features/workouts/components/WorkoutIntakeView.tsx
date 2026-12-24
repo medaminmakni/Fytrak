@@ -99,7 +99,7 @@ export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeVie
         <SectionTitle title={t("intake.experience")} icon="fitness" />
         <View style={styles.groupRow}>
           {LEVELS.map((item) => (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: level === item }}
               key={item}
               style={[styles.pill, level === item && styles.pillActive]}
               onPress={() => setLevel(item)}
@@ -113,7 +113,7 @@ export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeVie
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("intake.trainingMonths")}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t("intake.trainingMonths")}
             style={styles.input}
             placeholderTextColor={colors.textMuted}
             value={trainingExp}
@@ -124,7 +124,7 @@ export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeVie
         <SectionTitle title={t("intake.health")} icon="medkit" />
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("intake.injuries")}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t("intake.injuries")}
             style={styles.input}
             placeholderTextColor={colors.textMuted}
             value={injuries}
@@ -142,7 +142,7 @@ export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeVie
         </View>
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("intake.lastSession")}</Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.dateInput}
             onPress={() => setShowDatePicker(true)}
           >
@@ -168,7 +168,7 @@ export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeVie
         </View>
         <View style={styles.inputGroup}>
           <Text style={styles.label}>{t("intake.medical")}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t("intake.medical")}
             style={[styles.input, styles.multiLineInput]}
             multiline
             placeholder={t("intake.medicalPlaceholder")}
@@ -231,7 +231,7 @@ export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeVie
             }
           />
         </View>
-        <Pressable style={styles.finishBtn} onPress={handleSaveIntake} disabled={isSaving}>
+        <Pressable accessibilityRole="button" style={styles.finishBtn} onPress={handleSaveIntake} disabled={isSaving}>
           {isSaving ? (
             <ActivityIndicator color="#000" />
           ) : (
@@ -251,7 +251,7 @@ type TimeInputProps = {
 
 function TimeInput({ label, date, onPress }: TimeInputProps) {
   return (
-    <Pressable style={styles.timeLink} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={styles.timeLink} onPress={onPress}>
       <Text style={styles.timeValue}>
         {date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
       </Text>
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceInset,
   },
   pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  pillText: { color: colors.textMuted, fontSize: 11, fontWeight: "900" },
+  pillText: { color: colors.textMuted, fontSize: 12, fontWeight: "900" },
   pillTextActive: { color: "#000" },
   inputGroup: { gap: 4, marginBottom: 12 },
   label: { color: colors.textMuted, fontSize: 14, fontWeight: "600", marginBottom: 4 },
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceInset,
   },
   timeValue: { color: "#fff", fontSize: 13 },
-  timerLabel: { color: colors.textDim, fontSize: 11, fontWeight: "900" },
+  timerLabel: { color: colors.textDim, fontSize: 12, fontWeight: "900" },
   finishBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.xl,

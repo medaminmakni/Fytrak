@@ -36,7 +36,7 @@ export function GoalStep({ onNext, onBack, initialGoal = null }: GoalStepProps) 
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           {goals.map((g) => (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: selected === g.id }}
               key={g.id}
               style={[styles.card, selected === g.id && { borderColor: g.color, backgroundColor: '#0F0F0F' }]}
               onPress={() => setSelected(g.id)}

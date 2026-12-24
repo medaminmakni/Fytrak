@@ -1,4 +1,5 @@
 import { ToastService } from "../../components/Toast";
+import { moveMs } from "../../utils/reduceMotion";
 import React, { useState, useRef, useEffect } from 'react';
 import { View, StyleSheet, Animated, Dimensions} from "react-native";
 import { useTranslation } from "react-i18next";
@@ -38,7 +39,7 @@ export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
     if (!direction.current) return;
     
     slideAnim.setValue(direction.current === 'next' ? width : -width);
-    Animated.timing(slideAnim, { toValue: 0, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(slideAnim, { toValue: 0, duration: moveMs(250), useNativeDriver: true }).start();
     direction.current = null;
   }, [currentStep, slideAnim]);
 
@@ -52,7 +53,7 @@ export function OnboardingFlow({ onComplete, onExit }: OnboardingFlowProps) {
     direction.current = isNext ? 'next' : 'back';
     Animated.timing(slideAnim, {
       toValue: isNext ? -width : width,
-      duration: 200,
+      duration: moveMs(200),
       useNativeDriver: true
     }).start(() => setCurrentStep(nextStep));
   };

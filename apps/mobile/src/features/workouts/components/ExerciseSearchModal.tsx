@@ -1,3 +1,4 @@
+import i18n from "../../../i18n";
 import {
   ActivityIndicator,
   Modal,
@@ -102,12 +103,12 @@ export function ExerciseSearchModal({
             <Typography variant="h2" style={styles.modalTitle}>
               {t("exerciseSearch.title")}
             </Typography>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.close")} onPress={onClose} hitSlop={8} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#fff" />
             </Pressable>
           </View>
 
-          <TextInput
+          <TextInput accessibilityLabel={t("exerciseSearch.placeholder")}
             style={[styles.input, { marginTop: 20, marginBottom: 10 }]}
             placeholder={t("exerciseSearch.placeholder")}
             placeholderTextColor={colors.textMuted}
@@ -160,7 +161,7 @@ export function ExerciseSearchModal({
                 <Typography variant="label" color={colors.textDim} style={styles.centeredText}>
                   {t("exerciseSearch.emptyHint")}
                 </Typography>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={[styles.loadBtn, { marginTop: 12, backgroundColor: colors.surface }]}
                   onPress={() => onAddCustom(trimmedQuery || t("workout.customExercise"))}
                 >
@@ -197,8 +198,8 @@ export function ExerciseSearchModal({
                     </View>
                   </View>
                   <View style={styles.actionRow}>
-                    <Pressable
-                      style={styles.infoIconBtn}
+                    <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.exerciseDetails", { name: tEx(exercise.name) })}
+                      hitSlop={8} style={styles.infoIconBtn}
                       onPress={() => onOpenDetails(exercise)}
                     >
                       <Ionicons
@@ -207,8 +208,8 @@ export function ExerciseSearchModal({
                         color={colors.primary}
                       />
                     </Pressable>
-                    <Pressable
-                      style={styles.addIconCircle}
+                    <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.addExercise", { name: tEx(exercise.name) })}
+                      hitSlop={8} style={styles.addIconCircle}
                       onPress={() => onSelectExercise(exercise)}
                     >
                       <Ionicons name="add" size={20} color="#000" />
@@ -295,7 +296,7 @@ const styles = StyleSheet.create({
   modalItemTitle: { color: "#fff", fontSize: 16, fontWeight: "800" },
   tagRow: { flexDirection: "row", gap: 8, marginTop: 4 },
   tag: { backgroundColor: colors.surfaceInset, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.surfaceInset },
-  tagText: { color: "#aaa", fontSize: 11, fontWeight: "900" },
+  tagText: { color: "#aaa", fontSize: 12, fontWeight: "900" },
   actionRow: { flexDirection: "row", gap: 12 },
   infoIconBtn: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.surfaceInset, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.surfaceInset },
   addIconCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },

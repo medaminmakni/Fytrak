@@ -1116,7 +1116,7 @@ export function CreateProgramScreen() {
                                     }}
                                 >
                                     <View style={styles.weekHeader}>
-                                        <TextInput style={styles.weekTitleInput} value={week.title} onChangeText={(v) => updateWeekTitle(week.id, v)} />
+                                        <TextInput accessibilityLabel="Week name" style={styles.weekTitleInput} value={week.title} onChangeText={(v) => updateWeekTitle(week.id, v)} />
                                         {/*
                                           "Copy week to…" names its destination. The old icon-only
                                           Duplicate never said where the copy would land, and it
@@ -1170,7 +1170,7 @@ export function CreateProgramScreen() {
                                                     }}
                                                 >
                                                     <View style={styles.sessionHeaderRow}>
-                                                        <TextInput
+                                                        <TextInput accessibilityLabel="Session name"
                                                             style={styles.sessionInput}
                                                             value={session.title}
                                                             onChangeText={(value) => {
@@ -1578,7 +1578,7 @@ export function CreateProgramScreen() {
                                     </Typography>
                                 )}
                         </Pressable>
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={styles.sheetCancel}
                             onPress={() => setReviewing(false)}
                             disabled={isSubmitting}
@@ -1706,17 +1706,17 @@ export function CreateProgramScreen() {
                                     {pendingCopy.sessionCount === 1 ? "" : "s"}. Copying replaces them.
                                 </Typography>
                                 <View style={styles.confirmRow}>
-                                    <Pressable style={styles.sheetCancel} onPress={() => setPendingCopy(null)}>
+                                    <Pressable accessibilityRole="button" style={styles.sheetCancel} onPress={() => setPendingCopy(null)}>
                                         <Typography variant="label" color={colors.textSecondary}>Cancel</Typography>
                                     </Pressable>
-                                    <Pressable style={styles.sheetConfirm} onPress={() => performCopy(pendingCopy.weekId)}>
+                                    <Pressable accessibilityRole="button" style={styles.sheetConfirm} onPress={() => performCopy(pendingCopy.weekId)}>
                                         <Typography variant="label" color={colors.primaryText}>Replace</Typography>
                                     </Pressable>
                                 </View>
                             </View>
                         ) : null}
 
-                        <Pressable
+                        <Pressable accessibilityRole="button"
                             style={styles.sheetCancel}
                             onPress={() => { setCopySource(null); setPendingCopy(null); }}
                         >

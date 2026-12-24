@@ -1096,13 +1096,13 @@ export function TraineeDetailScreen() {
                                                     )}
                                                 </View>
                                                 <View style={styles.taskActions}>
-                                                    <Pressable
+                                                    <Pressable accessibilityRole="button" accessibilityLabel={t("motivation.taskDoneA11y", { task: task.title })}
                                                         style={[styles.taskActionBtn, styles.taskActionComplete]}
                                                         onPress={() => handleTaskUpdate(task.id, "completed")}
                                                     >
                                                         <Ionicons name="checkmark" size={16} color={colors.text} />
                                                     </Pressable>
-                                                    <Pressable
+                                                    <Pressable accessibilityRole="button" accessibilityLabel={t("motivation.taskDismissA11y", { task: task.title })}
                                                         style={[styles.taskActionBtn, styles.taskActionDismiss]}
                                                         onPress={() => handleTaskUpdate(task.id, "dismissed")}
                                                     >
@@ -1118,14 +1118,14 @@ export function TraineeDetailScreen() {
                             <View style={styles.divider} />
 
                             <Typography variant="label" color={colors.textFaint}>Create new task</Typography>
-                            <TextInput
+                            <TextInput accessibilityLabel="Task title"
                                 placeholder="Task title"
                                 placeholderTextColor={colors.textDim}
                                 style={styles.input}
                                 value={taskTitle}
                                 onChangeText={setTaskTitle}
                             />
-                            <TextInput
+                            <TextInput accessibilityLabel="Description (optional)"
                                 placeholder="Description (optional)"
                                 placeholderTextColor={colors.textDim}
                                 style={[styles.input, styles.inputMultiline]}
@@ -1151,7 +1151,7 @@ export function TraineeDetailScreen() {
                                         : "Enter a real date in YYYY-MM-DD format, or leave it blank."}
                                 </Typography>
                             ) : null}
-                            <Pressable
+                            <Pressable accessibilityRole="button"
                                 style={[styles.primaryButton, !taskTitle.trim() && styles.primaryButtonDisabled]}
                                 onPress={handleCreateTask}
                                 disabled={isSavingTask || !taskTitle.trim()}
@@ -1166,7 +1166,7 @@ export function TraineeDetailScreen() {
                                 <Typography variant="h2">Coach notes</Typography>
                                 <Typography variant="label" color={colors.textFaint}>PRIVATE</Typography>
                             </View>
-                            <TextInput
+                            <TextInput accessibilityLabel="Private note"
                                 placeholder="Add a note about progress, obstacles, or wins"
                                 placeholderTextColor={colors.textDim}
                                 style={[styles.input, styles.inputMultiline]}
@@ -1174,7 +1174,7 @@ export function TraineeDetailScreen() {
                                 onChangeText={setNoteDraft}
                                 multiline
                             />
-                            <Pressable
+                            <Pressable accessibilityRole="button"
                                 style={[styles.primaryButton, !noteDraft.trim() && styles.primaryButtonDisabled]}
                                 onPress={handleSaveNote}
                                 disabled={isSavingNote || !noteDraft.trim()}
@@ -1357,7 +1357,7 @@ const styles = StyleSheet.create({
     card: { gap: spacing.md },
     cardHeaderRow: { flexDirection: "row", alignItems: "center", gap: 10 },
     countPill: { marginStart: "auto", backgroundColor: colors.primaryMuted, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
-    countText: { color: colors.primary, fontSize: 11, fontWeight: "900" },
+    countText: { color: colors.primary, fontSize: 12, fontWeight: "900" },
     divider: { height: 1, backgroundColor: colors.borderSubtle, marginVertical: spacing.md },
 
     input: { backgroundColor: colors.bgDark, borderRadius: radius.md, padding: spacing.md, color: colors.text, borderWidth: 1, borderColor: colors.borderSubtle, fontSize: 13, fontWeight: "600" },
@@ -1375,10 +1375,10 @@ const styles = StyleSheet.create({
     taskItem: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.bgDark, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle },
     taskInfo: { flex: 1, gap: 4 },
     taskTitle: { fontSize: 14 },
-    taskDesc: { fontSize: 11, letterSpacing: 0.6 },
-    taskDue: { fontSize: 11, letterSpacing: 0.6 },
+    taskDesc: { fontSize: 12, letterSpacing: 0.6 },
+    taskDue: { fontSize: 12, letterSpacing: 0.6 },
     taskActions: { flexDirection: "row", gap: 8 },
-    taskActionBtn: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+    taskActionBtn: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1 },
     taskActionComplete: { backgroundColor: colors.surfaceInset, borderColor: colors.surfaceInset },
     taskActionDismiss: { backgroundColor: "transparent", borderColor: colors.borderStrong },
 
@@ -1389,7 +1389,7 @@ const styles = StyleSheet.create({
     noteDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.textTertiary, marginTop: 6 },
     noteBody: { flex: 1, gap: 4 },
     noteText: { fontSize: 13 },
-    noteMeta: { fontSize: 11, letterSpacing: 0.6 },
+    noteMeta: { fontSize: 12, letterSpacing: 0.6 },
 
     timelineList: { gap: spacing.md },
     timelineItem: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
@@ -1401,7 +1401,7 @@ const styles = StyleSheet.create({
     timelineDotRevision: { backgroundColor: colors.textSecondary },
     timelineBody: { flex: 1, gap: 4 },
     timelineTitle: { fontSize: 13 },
-    timelineSubtitle: { fontSize: 11, letterSpacing: 0.6 },
-    timelineTime: { fontSize: 11, letterSpacing: 0.6 },
+    timelineSubtitle: { fontSize: 12, letterSpacing: 0.6 },
+    timelineTime: { fontSize: 12, letterSpacing: 0.6 },
 
 });

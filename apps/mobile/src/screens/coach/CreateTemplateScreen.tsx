@@ -190,7 +190,7 @@ export function CreateTemplateScreen() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.card}>
                     <Text style={styles.label}>Template Title</Text>
-                    <TextInput
+                    <TextInput accessibilityLabel="Template Title"
                         style={styles.titleInput}
                         placeholder={`e.g. ${type === "workout" ? "Leg Day Power" : "Post-Workout Fuel"}`}
                         placeholderTextColor={colors.textDim}
@@ -269,7 +269,7 @@ export function CreateTemplateScreen() {
                             />
                         ))}
 
-                        <Pressable style={styles.addBtn} onPress={addExercise}>
+                        <Pressable accessibilityRole="button" style={styles.addBtn} onPress={addExercise}>
                             <Ionicons name="add-circle" size={24} color={colors.primary} />
                             <Text style={styles.addBtnText}>ADD EXERCISE</Text>
                         </Pressable>
@@ -306,7 +306,7 @@ export function CreateTemplateScreen() {
                 )}
 
                 <View style={styles.footer}>
-                    <Pressable
+                    <Pressable accessibilityRole="button"
                         style={[styles.saveBtn, isSubmitting && { opacity: 0.7 }]}
                         onPress={handleSave}
                         disabled={isSubmitting}
@@ -366,13 +366,13 @@ const styles = StyleSheet.create({
         borderColor: colors.surfaceInset,
         gap: 8,
     },
-    label: { color: colors.primary, fontSize: 11, fontWeight: "900", letterSpacing: 1, textTransform: "uppercase" },
+    label: { color: colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 1, textTransform: "uppercase" },
     titleInput: { color: "#ffffff", fontSize: 20, fontWeight: "800", paddingVertical: 8 },
     exerciseCard: { backgroundColor: colors.surfaceInset, borderRadius: 20, padding: 20, gap: 16, borderWidth: 1, borderColor: colors.surfaceInset },
     exNameInput: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: "#ffffff", fontSize: 16, fontWeight: "700", borderWidth: 1, borderColor: colors.surfaceInset },
     paramGrid: { flexDirection: "row", gap: 12 },
     paramItem: { flex: 1, gap: 6 },
-    paramLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "900", textAlign: "center" },
+    paramLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "900", textAlign: "center" },
     paramInput: { backgroundColor: colors.surface, borderRadius: 10, paddingVertical: 10, textAlign: "center", color: colors.primary, fontSize: 15, fontWeight: "800", borderWidth: 1, borderColor: colors.surfaceInset },
     addBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 16, gap: 10, backgroundColor: colors.surface, borderRadius: 16, borderStyle: "dashed", borderWidth: 1, borderColor: "#333" },
     addBtnText: { color: colors.primary, fontWeight: "900", fontSize: 13 },

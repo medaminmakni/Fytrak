@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   axisText: {
     color: "rgba(255,255,255,0.3)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
   empty: {

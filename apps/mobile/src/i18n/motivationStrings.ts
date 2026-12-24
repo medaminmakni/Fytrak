@@ -39,6 +39,19 @@ const en = {
     praise: { great: "Great session 👏", strong: "Strong work 💪", proud: "Well done for showing up 🙌" },
     sent: "Sent: {{message}}",
     notSentTitle: "Message not sent",
+    coach: {
+      yourCoach: "Your coach",
+      empty: "Say hello or ask your first question.",
+      you: "You: {{message}}",
+      photo: "Photo",
+      unreadA11y: "New messages: {{count}}",
+      openHint: "Opens the conversation",
+      reply: { ok: "Got it 👍", thanks: "Thank you 🙏" },
+      replyA11y: "Reply: {{message}}",
+      write: "Write a reply",
+    },
+    taskDoneA11y: "Mark as done: {{task}}",
+    taskDismissA11y: "Dismiss: {{task}}",
   },
 };
 
@@ -80,6 +93,19 @@ const fr: Strings = {
     praise: { great: "Super séance 👏", strong: "Beau travail 💪", proud: "Bravo pour la régularité 🙌" },
     sent: "Envoyé : {{message}}",
     notSentTitle: "Message non envoyé",
+    coach: {
+      yourCoach: "Votre coach",
+      empty: "Dites bonjour ou posez votre première question.",
+      you: "Vous : {{message}}",
+      photo: "Photo",
+      unreadA11y: "Nouveaux messages : {{count}}",
+      openHint: "Ouvre la conversation",
+      reply: { ok: "Bien reçu 👍", thanks: "Merci 🙏" },
+      replyA11y: "Répondre : {{message}}",
+      write: "Écrire une réponse",
+    },
+    taskDoneA11y: "Marquer comme fait : {{task}}",
+    taskDismissA11y: "Ignorer : {{task}}",
   },
 };
 
@@ -119,6 +145,19 @@ const ar: Strings = {
     praise: { great: "حصة رائعة 👏", strong: "عمل قوي 💪", proud: "أحسنت على الالتزام 🙌" },
     sent: "أُرسلت: {{message}}",
     notSentTitle: "لم تُرسل الرسالة",
+    coach: {
+      yourCoach: "مدرّبك",
+      empty: "ألقِ التحية أو اطرح سؤالك الأول.",
+      you: "أنت: {{message}}",
+      photo: "صورة",
+      unreadA11y: "رسائل جديدة: {{count}}",
+      openHint: "يفتح المحادثة",
+      reply: { ok: "وصلت 👍", thanks: "شكرًا 🙏" },
+      replyA11y: "الرد: {{message}}",
+      write: "اكتب ردًا",
+    },
+    taskDoneA11y: "تم الإنجاز: {{task}}",
+    taskDismissA11y: "تجاهل: {{task}}",
   },
 };
 

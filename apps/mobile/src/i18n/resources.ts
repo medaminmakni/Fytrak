@@ -11,6 +11,7 @@ import { profileStrings } from "./profileStrings";
 import { uiStrings } from "./uiStrings";
 import { coachDashStrings } from "./coachDashStrings";
 import { motivationStrings } from "./motivationStrings";
+import { a11yStrings } from "./a11yStrings";
 
 export const resources = {
   en: {
@@ -62,6 +63,7 @@ export const resources = {
       ...uiStrings.en,
       ...coachDashStrings.en,
       ...motivationStrings.en,
+      ...a11yStrings.en,
     },
   },
   fr: {
@@ -109,6 +111,7 @@ export const resources = {
       ...uiStrings.fr,
       ...coachDashStrings.fr,
       ...motivationStrings.fr,
+      ...a11yStrings.fr,
     },
   },
   ar: {
@@ -156,6 +159,7 @@ export const resources = {
       ...uiStrings.ar,
       ...coachDashStrings.ar,
       ...motivationStrings.ar,
+      ...a11yStrings.ar,
     },
   },
 } as const;

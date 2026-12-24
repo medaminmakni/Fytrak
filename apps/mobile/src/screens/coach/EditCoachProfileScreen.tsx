@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { ToastService } from "../../components/Toast";
 import { useState } from "react";
 import {
@@ -125,7 +126,7 @@ export function EditCoachProfileScreen() {
                 showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.section}>
                     <Text style={styles.label}>Display Name</Text>
-                    <TextInput
+                    <TextInput accessibilityLabel="Display Name"
                         style={styles.input}
                         placeholder="Your full name"
                         placeholderTextColor={colors.textDim}
@@ -136,7 +137,7 @@ export function EditCoachProfileScreen() {
 
                 <View style={styles.section}>
                     <Text style={styles.label}>Professional Bio</Text>
-                    <TextInput
+                    <TextInput accessibilityLabel="Professional Bio"
                         style={[styles.input, styles.textArea]}
                         placeholder="Tell trainees about your philosophy and results..."
                         placeholderTextColor={colors.textDim}
@@ -150,7 +151,7 @@ export function EditCoachProfileScreen() {
                 <View style={styles.section}>
                     <Text style={styles.label}>Years of Experience</Text>
                     <View style={styles.stepperContainer}>
-                        <Pressable
+                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label: "Years of Experience" })}
                             style={styles.stepperBtn}
                             onPress={() => setExperience(Math.max(0, experience - 1))}
                         >
@@ -160,7 +161,7 @@ export function EditCoachProfileScreen() {
                             <Text style={styles.stepperText}>{experience}</Text>
                             <Text style={styles.stepperSubtext}>YEARS</Text>
                         </View>
-                        <Pressable
+                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label: "Years of Experience" })}
                             style={styles.stepperBtn}
                             onPress={() => setExperience(experience + 1)}
                         >
@@ -172,7 +173,7 @@ export function EditCoachProfileScreen() {
                 <View style={styles.section}>
                     <Text style={styles.label}>Areas of Expertise</Text>
                     <View style={styles.specialtyInputRow}>
-                        <TextInput
+                        <TextInput accessibilityLabel="Add a specialty"
                             style={[styles.input, { flex: 1, marginBottom: 0 }]}
                             placeholder="Add a specialty (e.g. Powerlifting)"
                             placeholderTextColor={colors.textDim}
@@ -180,14 +181,14 @@ export function EditCoachProfileScreen() {
                             onChangeText={setNewSpecialty}
                             onSubmitEditing={handleAddSpecialty}
                         />
-                        <Pressable style={styles.addMiniBtn} onPress={handleAddSpecialty}>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Add this specialty" style={styles.addMiniBtn} onPress={handleAddSpecialty}>
                             <Ionicons name="add" size={24} color={colors.primaryText} />
                         </Pressable>
                     </View>
 
                     <View style={styles.tagGrid}>
                         {specialties.map(s => (
-                            <Pressable
+                            <Pressable accessibilityRole="button"
                                 key={s}
                                 style={styles.tag}
                                 onPress={() => removeSpecialty(s)}
@@ -200,7 +201,7 @@ export function EditCoachProfileScreen() {
                 </View>
 
                 <View style={styles.footer}>
-                    <Pressable
+                    <Pressable accessibilityRole="button"
                         style={[styles.saveBtn, isSaving && { opacity: 0.7 }]}
                         onPress={handleSave}
                         disabled={isSaving}
@@ -224,7 +225,7 @@ const styles = StyleSheet.create({
     section: { gap: 10 },
     label: {
         color: colors.primary,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "900",
         letterSpacing: 1,
         textTransform: "uppercase",
@@ -328,7 +329,7 @@ const styles = StyleSheet.create({
     },
     stepperSubtext: {
         color: colors.primary,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "800",
         letterSpacing: 1,
         marginTop: -2,

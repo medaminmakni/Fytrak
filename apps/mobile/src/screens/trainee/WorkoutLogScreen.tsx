@@ -484,7 +484,7 @@ export function WorkoutLogScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {(profile?.isPremium || profile?.assignmentStatus === "assigned") && visiblePrescription && workoutName !== visiblePrescription.title && (
-            <Pressable style={styles.prescribedBanner} onPress={() => initFromPrescribed(visiblePrescription)}>
+            <Pressable accessibilityRole="button" style={styles.prescribedBanner} onPress={() => initFromPrescribed(visiblePrescription)}>
               <Ionicons name="flash" size={18} color="#000" />
               <Text style={styles.bannerText}>
                 {todayPrescription.sourceType === "daily" ? t("workout.loadTodaysPlan") : t("workout.loadUnscheduledPlan")}: {visiblePrescription.title}
@@ -496,7 +496,7 @@ export function WorkoutLogScreen() {
             <View style={styles.sessionFocusHeader}>
               <View style={{ flex: 1 }}>
                 <Typography variant="label" color={colors.primary}>{t("workout.activeSession")}</Typography>
-                <TextInput
+                <TextInput accessibilityLabel={t("workout.defaultName")}
                   style={styles.workoutNameInput}
                   value={workoutName}
                   onChangeText={setWorkoutName}
@@ -543,7 +543,7 @@ export function WorkoutLogScreen() {
               </View>
             </View>
             {totalSetsCompleted > 0 ? (
-              <Pressable style={styles.undoLastSetBtn} onPress={undoLastCompletedSet}>
+              <Pressable accessibilityRole="button" style={styles.undoLastSetBtn} onPress={undoLastCompletedSet}>
                 <Ionicons name="arrow-undo" size={16} color={colors.textMuted} />
                 <Text style={styles.undoLastSetText}>{t("workout.undoLastSet")}</Text>
               </Pressable>
@@ -596,7 +596,7 @@ export function WorkoutLogScreen() {
             })
           )}
 
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.addExBtn}
             onPress={() => {
               setActiveExerciseIndex(null);
@@ -617,7 +617,7 @@ export function WorkoutLogScreen() {
             entering numbers. Ending the list is also where it belongs: you
             reach it after the last exercise, not before the first.
           */}
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.dockFinishBtn}
             onPress={() => {
               if (totalSetsCompleted === 0) {
@@ -717,16 +717,16 @@ const styles = StyleSheet.create({
   typeSelectorRow: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   typePill: { minHeight: 32, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.borderSubtle },
   typePillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  typePillText: { color: colors.textMuted, ...typography.label, fontSize: 11 },
+  typePillText: { color: colors.textMuted, ...typography.label, fontSize: 12 },
   typePillTextActive: { color: colors.primaryText },
   previousValuesCard: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: colors.borderSubtle, marginBottom: spacing.md },
   previousValuesIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: colors.primaryMuted, alignItems: "center", justifyContent: "center" },
-  previousValuesLabel: { color: colors.textFaint, ...typography.label, fontSize: 11 },
+  previousValuesLabel: { color: colors.textFaint, ...typography.label, fontSize: 12 },
   previousValuesText: { color: colors.text, ...typography.bodySmall, fontWeight: "700" },
   previousValuesAction: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  previousValuesActionText: { color: colors.primaryText, ...typography.label, fontSize: 11 },
+  previousValuesActionText: { color: colors.primaryText, ...typography.label, fontSize: 12 },
   tableHeader: { flexDirection: "row", marginBottom: spacing.sm, paddingHorizontal: spacing.sm },
-  columnLabel: { flex: 1, color: colors.textFaint, ...typography.label, fontSize: 11, textAlign: "center" },
+  columnLabel: { flex: 1, color: colors.textFaint, ...typography.label, fontSize: 12, textAlign: "center" },
   columnLabelStart: { textAlign: I18nManager.isRTL ? "right" : "left" },
   setRow: { minHeight: 48, flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceMuted, borderRadius: radius.md, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, marginBottom: spacing.sm },
   setRowCompleted: { backgroundColor: colors.primaryMuted, borderWidth: 1, borderColor: "rgba(255,204,0,0.28)" },

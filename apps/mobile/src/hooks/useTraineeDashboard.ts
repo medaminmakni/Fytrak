@@ -82,7 +82,7 @@ export function useTraineeDashboard() {
    */
   const [workoutPlanStatus, setWorkoutPlanStatus] = useState<DataStatus>("loading");
   const [programPlanStatus, setProgramPlanStatus] = useState<DataStatus>("loading");
-  const [lastMessage, setLastMessage] = useState<ChatThreadSummary | null>(null);
+  const [lastMessage, setLastMessage] = useState<(ChatThreadSummary & { unreadByTrainee: number }) | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileRetryToken, setProfileRetryToken] = useState(0);
@@ -470,6 +470,7 @@ export function useTraineeDashboard() {
     unscheduledWorkouts,
     unscheduledMeals,
     checkInTasks,
+    lastMessage,
     isLoading,
     profileError,
     retryProfile,

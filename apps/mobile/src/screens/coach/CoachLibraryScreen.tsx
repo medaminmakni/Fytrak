@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View, Pressable, ActivityIndicator, TextInput } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -56,19 +57,19 @@ export function CoachLibraryScreen() {
         >
             <View style={styles.headerRow}>
                 <View style={styles.tabs}>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityState={{ selected: activeTab === "workout" }}
                         style={[styles.tab, activeTab === "workout" && styles.tabActive]}
                         onPress={() => { setIsLoading(true); setActiveTab("workout"); }}
                     >
                         <Text style={[styles.tabText, activeTab === "workout" && styles.tabTextActive]}>Workouts</Text>
                     </Pressable>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityState={{ selected: activeTab === "meal" }}
                         style={[styles.tab, activeTab === "meal" && styles.tabActive]}
                         onPress={() => { setIsLoading(true); setActiveTab("meal"); }}
                     >
                         <Text style={[styles.tabText, activeTab === "meal" && styles.tabTextActive]}>Meals</Text>
                     </Pressable>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityState={{ selected: activeTab === "program" }}
                         style={[styles.tab, activeTab === "program" && styles.tabActive]}
                         onPress={() => { setIsLoading(true); setActiveTab("program"); }}
                     >
@@ -76,7 +77,7 @@ export function CoachLibraryScreen() {
                     </Pressable>
                 </View>
 
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.create")}
                     style={styles.addIconBtn}
                     onPress={openCreate}
                 >
@@ -86,7 +87,7 @@ export function CoachLibraryScreen() {
 
             <View style={styles.searchBar}>
                 <Ionicons name="search" size={18} color={colors.iconFaint} />
-                <TextInput
+                <TextInput accessibilityLabel={`Search ${activeTab}s...`}
                     style={styles.searchInput}
                     placeholder={`Search ${activeTab}s...`}
                     placeholderTextColor={colors.textMuted}
@@ -120,7 +121,7 @@ export function CoachLibraryScreen() {
                     ) : (
                         <View style={styles.grid}>
                             {filteredTemplates.map(t => (
-                                <Pressable
+                                <Pressable accessibilityRole="button"
                                     key={t.id}
                                     style={styles.templateCard}
                                     onPress={() => navigation.navigate("TemplateDetail", { templateId: t.id, type: t.type })}
@@ -151,7 +152,7 @@ export function CoachLibraryScreen() {
                                     <Ionicons name="chevron-forward" size={16} color={colors.iconFaint} style={styles.cardArrow} />
                                 </Pressable>
                             ))}
-                            <Pressable
+                            <Pressable accessibilityRole="button"
                                 style={styles.addFullCard}
                                 onPress={openCreate}
                             >

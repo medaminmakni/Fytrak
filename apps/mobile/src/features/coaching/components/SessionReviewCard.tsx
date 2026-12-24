@@ -151,7 +151,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
               <Typography variant="h2" style={styles.grow} numberOfLines={1}>
                 {openExercise?.name}
               </Typography>
-              <Pressable onPress={() => setOpenExercise(null)} accessibilityLabel="Close" hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={() => setOpenExercise(null)} accessibilityLabel="Close" hitSlop={8}>
                 <Ionicons name="close" size={iconSize.md} color={colors.textSecondary} />
               </Pressable>
             </View>

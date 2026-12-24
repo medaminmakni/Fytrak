@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
     },
     threadTime: {
         color: colors.textMuted,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "600",
     },
     threadPreview: {
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     },
     unreadText: {
         color: "#000",
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "900",
     },
     emptyBox: {

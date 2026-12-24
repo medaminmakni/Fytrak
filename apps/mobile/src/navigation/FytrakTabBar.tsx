@@ -8,6 +8,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors } from "../theme/colors";
 import { radius, typography } from "../theme/tokens";
+import { moveMs } from "../utils/reduceMotion";
 
 const iconByRoute: Record<string, keyof typeof Ionicons.glyphMap> = {
   Workouts: "barbell-outline",
@@ -107,7 +108,7 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
      */
     Animated.timing(offset, {
       toValue: state.index * tabWidth,
-      duration: INDICATOR_DURATION,
+      duration: moveMs(INDICATOR_DURATION),
       easing: Easing.bezier(0.2, 0.8, 0.2, 1),
       useNativeDriver: false, // layout property
     }).start();
@@ -180,7 +181,7 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
                 />
                 {badgeCount > 0 && (
                   <View style={styles.badge}>
-                    <Text style={styles.badgeText} numberOfLines={1}>
+                    <Text style={styles.badgeText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                       {badgeCount > 9 ? "9+" : badgeCount}
                     </Text>
                   </View>
@@ -188,6 +189,8 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
               </View>
               <Text
                 numberOfLines={1}
+                // Five labels share one row: past this they would be cut off.
+                maxFontSizeMultiplier={1.2}
                 style={[styles.tabLabel, isFocused && styles.tabLabelActive]}
               >
                 {label}

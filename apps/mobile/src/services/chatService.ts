@@ -123,7 +123,7 @@ export const subscribeToChatMessages = (
 
 export const subscribeToLatestMessage = (
   threadId: string,
-  onChange: (summary: ChatThreadSummary | null) => void
+  onChange: (summary: (ChatThreadSummary & { unreadByTrainee: number }) | null) => void
 ) => {
   return onSnapshot(
     doc(db, chatThreadsCollection, threadId),
@@ -139,6 +139,7 @@ export const subscribeToLatestMessage = (
         lastMessageType: data.lastMessageType === "image" ? "image" : "text",
         lastMessageAt: data.lastMessageAt ? toIsoString(data.lastMessageAt) : null,
         lastSenderId: typeof data.lastSenderId === "string" ? data.lastSenderId : null,
+        unreadByTrainee: Number(data.unreadByTrainee) || 0,
       });
     },
     (error) => {

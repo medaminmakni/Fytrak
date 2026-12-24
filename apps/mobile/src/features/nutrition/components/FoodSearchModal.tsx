@@ -1,3 +1,4 @@
+import i18n from "../../../i18n";
 import {
   ActivityIndicator,
   Modal,
@@ -60,14 +61,14 @@ export function FoodSearchModal({
                 INNTA Verified & Global DB
               </Typography>
             </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.close")} onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#fff" />
             </Pressable>
           </View>
 
           <View style={styles.searchBarWrapper}>
             <Ionicons name="search" size={18} color={colors.iconFaint} style={styles.searchIcon} />
-            <TextInput
+            <TextInput accessibilityLabel="Search dishes or products..."
               style={styles.input}
               placeholder="Search dishes or products..."
               placeholderTextColor={colors.textMuted}
@@ -98,7 +99,7 @@ export function FoodSearchModal({
               )
             ) : (
               results.map((food) => (
-                <Pressable 
+                <Pressable accessibilityRole="button" 
                   key={food.id} 
                   style={styles.foodSelectItem}
                   onPress={() => onSelectFood(food)}
@@ -258,7 +259,7 @@ const styles = StyleSheet.create({
   },
   verifiedText: { 
     color: "#000", 
-    fontSize: 11, 
+    fontSize: 12, 
     fontWeight: "900" 
   },
   addIconCircle: { 

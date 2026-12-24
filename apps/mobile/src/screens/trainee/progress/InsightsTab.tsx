@@ -97,7 +97,7 @@ export function InsightsTab() {
         <Text style={styles.eyebrow}>{t("insights.strengthRecords")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.prFilterRow}>
           {EXERCISE_LIBRARY.filter(ex => ex.muscleGroup === "Chest" || ex.muscleGroup === "Back" || ex.muscleGroup === "Legs").map(ex => (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedPrId === ex.id }}
               key={ex.id}
               style={[styles.prFilterBtn, selectedPrId === ex.id && styles.prFilterBtnActive]}
               onPress={() => setSelectedPrId(ex.id)}
@@ -133,8 +133,8 @@ export function InsightsTab() {
             xAxisThickness={0}
             hideRules
             width={Dimensions.get("window").width - 100}
-            yAxisTextStyle={{ color: "rgba(255,255,255,0.25)", fontSize: 11, fontWeight: "700" }}
-            xAxisLabelTextStyle={{ color: "rgba(255,255,255,0.3)", fontSize: 11, fontWeight: "800" }}
+            yAxisTextStyle={{ color: "rgba(255,255,255,0.25)", fontSize: 12, fontWeight: "700" }}
+            xAxisLabelTextStyle={{ color: "rgba(255,255,255,0.3)", fontSize: 12, fontWeight: "800" }}
             isAnimated
             animationDuration={800}
           />
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 0.8,
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   },
   metricUnit: {
     color: colors.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     textTransform: "uppercase",
   },
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   },
   prFilterText: {
     color: colors.textDim,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
   },
   prFilterTextActive: {

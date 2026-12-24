@@ -14,7 +14,7 @@ interface BFRowProps {
 export function BFRow({ label, male, female, desc, onSelect }: BFRowProps) {
   const { t } = useTranslation();
   return (
-    <Pressable style={styles.bfRow} onPress={onSelect}>
+    <Pressable accessibilityRole="button" style={styles.bfRow} onPress={onSelect}>
       <View style={styles.bfRowHeader}>
         <Text style={styles.bfRowLabel}>{label}</Text>
         <View style={styles.tagGroup}>
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   },
   genderTagText: { 
     color: "#fff", 
-    fontSize: 11, 
+    fontSize: 12, 
     fontWeight: "900" 
   },
   bfRowDesc: { 

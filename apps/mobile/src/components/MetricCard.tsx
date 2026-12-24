@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: spacing.xxs,
     fontWeight: '800',
   },

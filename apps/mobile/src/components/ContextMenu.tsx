@@ -13,6 +13,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
 import { radius, spacing } from "../theme/tokens";
+import { readReduceMotion } from "../utils/reduceMotion";
 
 export type ContextMenuItem = {
   label: string;
@@ -33,7 +34,11 @@ export function ContextMenu({ visible, onClose, items }: ContextMenuProps) {
   const slideAnim = useRef(new Animated.Value(-10)).current;
 
   useEffect(() => {
-    if (visible) {
+    if (visible && readReduceMotion()) {
+      scaleAnim.setValue(1);
+      opacityAnim.setValue(1);
+      slideAnim.setValue(0);
+    } else if (visible) {
       Animated.parallel([
         Animated.spring(scaleAnim, {
           toValue: 1,
@@ -68,9 +73,9 @@ export function ContextMenu({ visible, onClose, items }: ContextMenuProps) {
       animationType="none"
       onRequestClose={onClose}
     >
-      <TouchableWithoutFeedback onPress={onClose}>
+      <TouchableWithoutFeedback accessible={false} onPress={onClose}>
         <View style={styles.overlay}>
-          <TouchableWithoutFeedback>
+          <TouchableWithoutFeedback accessible={false}>
             <Animated.View 
               style={[
                 styles.menu, 
@@ -86,7 +91,7 @@ export function ContextMenu({ visible, onClose, items }: ContextMenuProps) {
               <View style={styles.content}>
                 {items.map((item, index) => (
                   <View key={item.label}>
-                    <Pressable
+                    <Pressable accessibilityRole="button"
                       style={({ pressed }) => [
                         styles.item,
                         pressed && styles.pressed
