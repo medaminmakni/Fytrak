@@ -31,7 +31,14 @@
       },
       "distribution": "internal"
     },
-    "production": {}
+    "production": {
+      "extends": "preview",
+      "distribution": "store",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
   },
   "submit": {
     "production": {}
