@@ -15,6 +15,9 @@ export interface UserProfile {
   goal?: string;
   level?: ProfileLevel;
   injuries?: string;
+  /** Free-text medical conditions from the training intake. */
+  healthIssues?: string;
+  trainingExperience?: string;
   weight?: number;
   height?: number;
   birthDate?: string;
@@ -150,6 +153,8 @@ export interface WorkoutLog extends ClientDateMetadata {
   sourceProgramId?: string;
   sourceProgramSessionId?: string;
   sourceScheduledDateKey?: string;
+  /** The dated or standing prescription this log answered. Never set together with a program source. */
+  sourcePrescriptionId?: string;
   date?: string;
   exercises: {
     name: string;

@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+	connectAuthEmulator,
 	getAuth,
 	initializeAuth,
 	type Auth,
@@ -10,7 +11,7 @@ import {
 // generic TypeScript entrypoint does not currently expose the declaration.
 // @ts-expect-error React Native-only Firebase Auth export.
 import { getReactNativePersistence } from "firebase/auth";
-import { initializeFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, initializeFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { appEnv } from "./env";
 
@@ -39,4 +40,12 @@ export { auth };
 export const db = initializeFirestore(firebaseApp, {
 	ignoreUndefinedProperties: true,
 });
+// Development only, and off unless the variable is set: runs the app against the
+// local emulators, so features can be exercised without touching live data.
+const emulatorHost = __DEV__ ? process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST : undefined;
+if (emulatorHost) {
+	connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
+	connectFirestoreEmulator(db, emulatorHost, 8080);
+}
+
 export const storage = getStorage(firebaseApp);

@@ -59,6 +59,7 @@ const en = {
     consistency: "CONSISTENCY",
     levels: "LEVELS",
     chartEmpty: "Log workouts to start the signal",
+    weightChartEmpty: "Log your weight in Metrics to see the curve",
   },
   metrics: {
     title: "Metrics",
@@ -220,6 +221,7 @@ const fr: Strings = {
     consistency: "RÉGULARITÉ",
     levels: "NIVEAUX",
     chartEmpty: "Enregistrez des séances pour voir la courbe",
+    weightChartEmpty: "Enregistrez votre poids dans Mesures pour voir la courbe",
   },
   metrics: {
     title: "Mesures",
@@ -379,6 +381,7 @@ const ar: Strings = {
     consistency: "الانتظام",
     levels: "المستويات",
     chartEmpty: "سجّل تمارينك لبدء المنحنى",
+    weightChartEmpty: "سجّل وزنك في القياسات لرؤية المنحنى",
   },
   metrics: {
     title: "القياسات",

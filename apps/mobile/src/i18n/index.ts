@@ -30,15 +30,15 @@ const getDeviceLanguage = (): AppLanguage => {
 const applyDirection = (language: AppLanguage): boolean => {
   const shouldUseRTL = language === "ar";
   I18nManager.allowRTL(shouldUseRTL);
-  if (I18nManager.isRTL !== shouldUseRTL) {
-    I18nManager.forceRTL(shouldUseRTL);
-    return true;
-  }
-  return false;
+  // Always written: `isRTL` is what this launch STARTED with, not what is saved
+  // for the next one, so skipping the write when they match can leave a stale value.
+  I18nManager.forceRTL(shouldUseRTL);
+  return I18nManager.isRTL !== shouldUseRTL;
 };
 
+// The direction is NOT applied here. The saved choice is not known yet, and
+// applying the device's one laid every second Arabic launch out left-to-right.
 const initialLanguage = getDeviceLanguage();
-applyDirection(initialLanguage);
 
 void i18n.use(initReactI18next).init({
   resources,
@@ -59,10 +59,9 @@ void i18n.use(initReactI18next).init({
 export const loadStoredLanguage = async (): Promise<void> => {
   try {
     const stored = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (isSupported(stored) && stored !== i18n.language) {
-      applyDirection(stored);
-      await i18n.changeLanguage(stored);
-    }
+    const language = isSupported(stored) ? stored : initialLanguage;
+    applyDirection(language);
+    if (language !== i18n.language) await i18n.changeLanguage(language);
   } catch (error) {
     console.warn("[i18n] Could not read the saved language:", error);
   }

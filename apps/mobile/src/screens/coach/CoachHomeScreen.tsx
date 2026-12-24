@@ -10,6 +10,8 @@ import { ScreenShell } from "../../components/ScreenShell";
 import { Loader } from "../../components/Loader";
 import { ActivityFeed } from "../../features/coach/dashboard/components/ActivityFeed";
 import { QuietClients } from "../../features/coach/dashboard/components/QuietClients";
+import { CoachInviteCard } from "../../features/coaching/components/CoachInviteCard";
+import { auth } from "../../config/firebase";
 import { AttentionCenter } from "../../features/coach/dashboard/components/AttentionCenter";
 import { ClientRosterPreview } from "../../features/coach/dashboard/components/ClientRosterPreview";
 import { KpiStrip } from "../../features/coach/dashboard/components/KpiStrip";
@@ -202,7 +204,7 @@ export function CoachHomeScreen() {
         headline: t("coachDash.request.headline", { name }),
         queueTitle:
           pending.length === 1
-            ? t("coachDash.request.one")
+            ? t("coachDash.request.headline", { name })
             : t("coachDash.request.many", { count: pending.length }),
         // The pending snapshot carries the trainee's goal but no timestamp, so
         // this says what it knows rather than guessing at "requested 2 days ago".
@@ -437,6 +439,11 @@ export function CoachHomeScreen() {
             loggedToday={activityCounts.loggedToday}
             silent={activityCounts.silent}
           />
+
+          {/* A coach with no clients has one job: invite the first one. */}
+          {assigned.length === 0 && pending.length === 0 ? (
+            <CoachInviteCard coachId={auth.currentUser?.uid ?? ""} />
+          ) : null}
 
           <AttentionCenter items={attentionItems} />
 

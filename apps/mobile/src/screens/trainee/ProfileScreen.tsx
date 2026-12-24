@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { ScreenShell } from "../../components/ScreenShell";
 import { useTranslation } from "react-i18next";
+import { EndCoachingButton } from "../../features/coaching/components/EndCoachingButton";
 import { LanguagePicker } from "../../features/profile/components/LanguagePicker";
 import { ToastService } from "../../components/Toast";
 import { colors } from "../../theme/colors";
@@ -188,6 +189,16 @@ export function ProfileScreen({ session }: { session: SessionState }) {
 
           <LanguagePicker />
 
+          {profile?.assignmentStatus === "assigned" ? (
+            <View style={styles.endCoaching}>
+              <EndCoachingButton
+                viewer="client"
+                assignmentId={profile.activeAssignmentId}
+                name={profile.selectedCoachName}
+              />
+            </View>
+          ) : null}
+
           <ProfileAccountPanel
             profile={profile}
             onLogout={handleLogout}
@@ -199,6 +210,7 @@ export function ProfileScreen({ session }: { session: SessionState }) {
 }
 
 const styles = StyleSheet.create({
+  endCoaching: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl },
   shellContent: {
     paddingBottom: 0,
     marginTop: spacing.md,

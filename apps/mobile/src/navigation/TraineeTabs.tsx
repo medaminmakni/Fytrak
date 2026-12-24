@@ -9,6 +9,7 @@ import { ProgressScreen } from "../screens/trainee/ProgressScreen";
 import { TraineeHomeScreen } from "../screens/trainee/TraineeHomeScreen";
 import { WorkoutLogScreen } from "../screens/trainee/WorkoutLogScreen";
 import { auth } from "../config/firebase";
+import { useUnreadMessages } from "../hooks/useUnreadMessages";
 import { I18nManager, View, Text, StyleSheet, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
@@ -22,6 +23,7 @@ const Tab = createMaterialTopTabNavigator<TraineeTabsParamList>();
 export function TraineeTabs({ session }: { session: SessionState }) {
   const navigation = useNavigation<RootStackNavigation>();
   const { t } = useTranslation();
+  const unread = useUnreadMessages("trainee");
   return (
     <Tab.Navigator
       initialRouteName="Home"
@@ -42,7 +44,7 @@ export function TraineeTabs({ session }: { session: SessionState }) {
          */
         swipeEnabled: true,
       }}
-      tabBar={(props) => <FytrakTabBar {...props} />}
+      tabBar={(props) => <FytrakTabBar {...props} badges={{ Chat: unread }} />}
     >
       <Tab.Screen name="Workouts" component={WorkoutLogScreen} />
       <Tab.Screen name="Nutrition" component={NutritionScreen} />

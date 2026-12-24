@@ -99,8 +99,16 @@ export function getLatestExercisePerformance(
   return null;
 }
 
+/**
+ * Validation studies find these equations accurate up to about ten reps. Beyond
+ * that they stop describing strength: this one returns twice the load
+ * at 20 reps, five times at 30, and a negative number at 37.
+ */
+export const MAX_REPS_FOR_ONE_REP_MAX = 10;
+
+/** Estimated 1RM, or 0 when the set cannot support an estimate. */
 export function estimateOneRepMax(set: WorkoutSet): number {
-  if (!set.weight || !set.reps || set.reps <= 0) return 0;
+  if (!set.weight || !set.reps || set.reps <= 0 || set.reps > MAX_REPS_FOR_ONE_REP_MAX) return 0;
   return set.weight / (1.0278 - 0.0278 * set.reps);
 }
 
@@ -142,7 +150,8 @@ export function detectWorkoutPersonalRecords(
     const currentBest = exercise.sets.reduce((best, set) => Math.max(best, estimateOneRepMax(set)), 0);
     const previousBest = previousBestByExercise.get(key) || 0;
 
-    if (currentBest > 0 && currentBest > previousBest + 0.5) {
+    // No earlier estimate means nothing was beaten.
+    if (previousBest > 0 && currentBest > previousBest + 0.5) {
       return [{
         exerciseName: exercise.name,
         estimatedOneRepMax: Math.round(currentBest),

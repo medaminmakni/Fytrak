@@ -24,13 +24,15 @@ import { ChatMessage } from "../../types/chat";
 import { colors } from "../../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../../theme/tokens";
 import { Ionicons } from "@expo/vector-icons";
+import { useIsFocused } from "@react-navigation/native";
 import {
+  markThreadRead,
   sendChatMessage,
   subscribeToAssignmentThreadId,
   subscribeToChatMessages,
 } from "../../services/chatService";
 import { useUserProfile } from "../../hooks/useUserProfile";
-import { clearCoachUnread, subscribeToUserProfile } from "../../services/userSession";
+import { subscribeToUserProfile } from "../../services/userSession";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const formatTime = (value: string): string => {
@@ -220,15 +222,18 @@ export function CoachChatScreen({
   // first. subscribeToChatMessages returns oldest-first (orderBy asc).
   const orderedMessages = useMemo(() => [...messages].slice().reverse(), [messages]);
 
+  // Focused only: this tab stays mounted behind the others, and a message that
+  // arrives while the client is on Today has not been read.
+  const isFocused = useIsFocused();
   useEffect(() => {
-    if (!isCoach || !resolvedThreadId) return;
+    if (!isFocused || !resolvedThreadId) return;
     // Re-runs when `messages` changes, not only on mount: a message arriving
-    // while the coach is actively reading the thread would otherwise increment
-    // unreadByCoach and leave a phantom badge for messages already on screen.
-    clearCoachUnread(traineeId, resolvedThreadId).catch((error) => {
+    // while the reader is in the thread would otherwise leave a phantom badge
+    // for messages already on screen.
+    markThreadRead(resolvedThreadId).catch((error) => {
       console.error("Failed to clear unread count:", error);
     });
-  }, [isCoach, traineeId, resolvedThreadId, messages.length]);
+  }, [isFocused, resolvedThreadId, messages.length]);
 
   const sendTextMessage = async () => {
     if (!draft.trim() || !resolvedThreadId) return;
@@ -467,7 +472,7 @@ export function CoachChatScreen({
               <Ionicons
                 name="send"
                 size={20}
-                color={colors.primaryText}
+                color={draft.trim() && resolvedThreadId ? colors.primaryText : colors.textTertiary}
                 style={I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined}
               />
             </Pressable>

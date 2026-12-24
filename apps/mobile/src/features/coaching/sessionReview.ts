@@ -1,4 +1,5 @@
-import type { WorkoutSet } from "../../types/domain";
+import type { PrescribedWorkout, WorkoutSet } from "../../types/domain";
+import { prescriptionSets } from "../workouts/prescriptionSets";
 
 /**
  * One logged session, read against what was asked.
@@ -127,6 +128,7 @@ export type SourceLinkedWorkout = {
   sourceProgramId?: string | null;
   sourceProgramSessionId?: string | null;
   sourceScheduledDateKey?: string | null;
+  sourcePrescriptionId?: string | null;
 };
 
 export type WorkoutReviewPlan = {
@@ -195,10 +197,29 @@ export const resolveWorkoutReviewPlan = (
   programs: ProgramReviewCatalogItem[],
   selectedDateKey: string,
   currentProgramSession?: { programId?: string | null; sessionId?: string | null } | null,
+  prescriptions: Array<Pick<PrescribedWorkout, "id" | "title" | "exercises">> = [],
 ): WorkoutReviewPlan => {
+  if (workout?.sourceType !== "program" && workout?.sourcePrescriptionId) {
+    const prescription = prescriptions.find((item) => item.id === workout.sourcePrescriptionId);
+    if (!prescription) {
+      return { sourceLabel: "Prescribed session", plannedExercises: [], sourceStatus: "unavailable" };
+    }
+    return {
+      sourceLabel: `${prescription.title} - Prescribed session`,
+      plannedExercises: toReviewExercises((prescription.exercises ?? []).map((exercise) => ({
+        name: exercise.name,
+        suggestedSets: prescriptionSets(exercise),
+      }))).map((exercise, index) => ({
+        ...exercise,
+        restTime: prescription.exercises[index]?.restTime || null,
+      })),
+      sourceStatus: "exact",
+    };
+  }
+
   if (workout?.sourceType !== "program") {
-    // Legacy and daily-prescription logs do not persist a prescription source
-    // id, so calling every unlinked log "manual" would invent provenance.
+    // Older daily-prescription logs did not persist their prescription id, so
+    // calling every unlinked log "manual" would invent provenance.
     return { sourceLabel: "Logged session", plannedExercises: [], sourceStatus: "unlinked" };
   }
 

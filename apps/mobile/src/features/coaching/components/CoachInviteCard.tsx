@@ -33,7 +33,7 @@ export function CoachInviteCard({ coachId }: Props) {
       </View>
       <Typography variant="label" color={colors.textSecondary}>{t("coachInvite.hint")}</Typography>
       <View style={styles.idRow}>
-        <Text selectable style={styles.idText} numberOfLines={1} accessibilityLabel={t("coachInvite.idA11y", { id: coachId })}>
+        <Text selectable style={styles.idText} accessibilityLabel={t("coachInvite.idA11y", { id: coachId })}>
           {coachId}
         </Text>
         <Pressable

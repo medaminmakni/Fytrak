@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -67,6 +68,17 @@ export function WorkoutCheckInView({
   isSubmitting,
 }: WorkoutCheckInViewProps) {
   const { t } = useTranslation();
+  // Offline, the save waits for the server for as long as it takes. A bare
+  // spinner read as a frozen app, so after five seconds it says what is happening.
+  const [isWaiting, setIsWaiting] = useState(false);
+  useEffect(() => {
+    if (!isSubmitting) {
+      setIsWaiting(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsWaiting(true), 5000);
+    return () => clearTimeout(timer);
+  }, [isSubmitting]);
   const set = <K extends keyof CheckInDraft>(key: K, value: CheckInDraft[K]) =>
     onDraftChange({ ...draft, [key]: value });
 
@@ -294,16 +306,20 @@ export function WorkoutCheckInView({
         accessibilityState={{ disabled: isSubmitting || !validation.ok, busy: !!isSubmitting }}
       >
         {isSubmitting ? (
-          <ActivityIndicator color={colors.primaryText} />
+          <ActivityIndicator color={colors.text} />
         ) : (
           <>
-            <Text style={styles.finishBtnText}>
+            <Text style={[styles.finishBtnText, !validation.ok && styles.finishBtnTextBlocked]}>
               {answeredAnything ? t("checkIn.save") : t("checkIn.saveWithout")}
             </Text>
-            <Ionicons name="cloud-upload" size={iconSize.md} color={colors.primaryText} />
+            <Ionicons name="cloud-upload" size={iconSize.md} color={validation.ok ? colors.primaryText : colors.textSecondary} />
           </>
         )}
       </Pressable>
+
+      {isWaiting ? (
+        <Text style={styles.offlineText} accessibilityLiveRegion="polite">{t("checkIn.offline")}</Text>
+      ) : null}
 
       <Pressable style={styles.cancelLink} onPress={onBack} disabled={isSubmitting}>
         <Text style={styles.cancelLinkText}>{t("checkIn.back")}</Text>
@@ -520,6 +536,8 @@ const styles = StyleSheet.create({
   },
   finishBtnBlocked: { backgroundColor: colors.surfaceInset },
   finishBtnText: { ...typography.button, color: colors.primaryText },
+  finishBtnTextBlocked: { color: colors.textSecondary },
+  offlineText: { ...typography.body, color: colors.textSecondary, textAlign: "center" },
   cancelLink: { alignItems: "center", minHeight: touchTarget.large, justifyContent: "center" },
   cancelLinkText: { ...typography.body, color: colors.textSecondary },
 });

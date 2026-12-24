@@ -1098,7 +1098,7 @@ export function CreateProgramScreen() {
                                     <Typography variant="label" color={colors.warning}>
                                         {[
                                             builderSummary.incompleteCount > 0
-                                                ? `${builderSummary.incompleteCount} session${builderSummary.incompleteCount === 1 ? "" : "s"} still need exercises`
+                                                ? `${builderSummary.incompleteCount} session${builderSummary.incompleteCount === 1 ? " still needs" : "s still need"} exercises`
                                                 : null,
                                             builderSummary.undatedCount > 0
                                                 ? `${builderSummary.undatedCount} still need a date`

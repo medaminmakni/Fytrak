@@ -246,12 +246,11 @@ export function useTraineeDashboard() {
     return workouts.length > 0 ? "Completed" : "Pending";
   }, [workouts]);
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return i18n.t("home.greeting.morning");
-    if (hour < 18) return i18n.t("home.greeting.afternoon");
-    return i18n.t("home.greeting.evening");
-  }, []);
+  // Not memoised: it froze the time of day and the language at first render.
+  const hour = new Date().getHours();
+  const greeting = i18n.t(
+    hour < 12 ? "home.greeting.morning" : hour < 18 ? "home.greeting.afternoon" : "home.greeting.evening",
+  );
 
   const scheduledWorkouts = prescribed as ScheduledPrescribedWorkout[];
   const scheduledMeals = prescribedMeals as ScheduledPrescribedMeal[];

@@ -44,8 +44,9 @@ export function DailyTab() {
     }
   }, [todayKey, locale]);
 
-  const todayWorkout = useMemo(() => {
-    return workouts.find(w => w.date === todayKey);
+  // All of them: a second session used to hide the first and its check-in.
+  const todayWorkouts = useMemo(() => {
+    return workouts.filter(w => w.date === todayKey);
   }, [workouts, todayKey]);
 
   /*
@@ -111,13 +112,13 @@ export function DailyTab() {
       </View>
 
       <View style={styles.section}>
-        <DailyTrainingReport workout={todayWorkout} />
+        <DailyTrainingReport workouts={todayWorkouts} />
       </View>
 
       <View style={styles.section}>
         <DailyBiomarkersReport 
           todayMetric={todayMetric} 
-          todayWorkout={todayWorkout} 
+          todayWorkouts={todayWorkouts}
         />
       </View>
 

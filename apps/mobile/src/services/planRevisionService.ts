@@ -128,6 +128,7 @@ export const saveAdjustment = async (
     batch.set(prescriptionRef, {
       ...payload.meal,
       isApplied: false,
+      replacesDay: true,
       ...scheduleFields,
     });
   }

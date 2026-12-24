@@ -13,7 +13,6 @@ import {
 import { db } from "../config/firebase";
 import { localDateKeyDaysAgo } from "../utils/dateKeys";
 import type { ClientSummary as SharedClientSummary } from "../../../../packages/shared/src";
-import { markThreadRead } from "./chatService";
 
 export type ClientSummary = SharedClientSummary;
 
@@ -110,18 +109,4 @@ export const updateClientSummaryAfterMessage = async (params: {
   }
 
   await safeUpdate(params.traineeId, updates);
-};
-
-export const clearCoachUnread = async (traineeId: string, threadId?: string): Promise<void> => {
-  if (threadId) {
-    await markThreadRead(threadId);
-    return;
-  }
-
-  const updates = {
-    "clientSummary.unreadCoachCount": 0,
-    "clientSummary.updatedAt": serverTimestamp(),
-  };
-
-  await safeUpdate(traineeId, updates);
 };

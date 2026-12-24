@@ -263,7 +263,8 @@ export function TraineeHomeScreen({ onQuickAskCoach }: TraineeHomeScreenProps) {
             {/* THE one accent surface on this screen. */}
             <TodaySessionCard
               state={todayState}
-              coachName={profile?.selectedCoachName ?? null}
+              // A coach who has not accepted yet can see nothing.
+              coachName={profile?.assignmentStatus === "assigned" ? profile.selectedCoachName ?? null : null}
               onStart={handleTodaySessionAction}
               onRetry={retryProfile}
             />

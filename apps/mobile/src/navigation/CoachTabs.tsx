@@ -5,6 +5,7 @@ import { CoachClientsScreen } from "../screens/coach/CoachClientsScreen";
 import { CoachLibraryScreen } from "../screens/coach/CoachLibraryScreen";
 import { CoachProfileScreen } from "../screens/coach/CoachProfileScreen";
 import { CoachInboxNavigator } from "./CoachInboxNavigator";
+import { useUnreadMessages } from "../hooks/useUnreadMessages";
 import { SessionState } from "../state/types";
 import type { CoachTabsParamList } from "./types";
 
@@ -20,6 +21,7 @@ import type { CoachTabsParamList } from "./types";
 const Tab = createMaterialTopTabNavigator<CoachTabsParamList>();
 
 export function CoachTabs({ session }: { session: SessionState }) {
+    const unread = useUnreadMessages("coach");
     return (
         <Tab.Navigator
             initialRouteName="CoachHome"
@@ -43,7 +45,7 @@ export function CoachTabs({ session }: { session: SessionState }) {
          */
         swipeEnabled: true,
             }}
-            tabBar={(props) => <FytrakTabBar {...props} />}
+            tabBar={(props) => <FytrakTabBar {...props} badges={{ CoachInbox: unread }} />}
         >
             <Tab.Screen name="CoachHome" component={CoachHomeScreen} />
             <Tab.Screen name="CoachClients" component={CoachClientsScreen} />

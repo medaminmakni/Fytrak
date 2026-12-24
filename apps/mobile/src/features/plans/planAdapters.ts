@@ -14,6 +14,7 @@ import type { PrescribedMeal, PrescribedWorkout } from "../../types/domain";
 import type { Program, ProgramSession } from "../../services/programService";
 import { isValidDateKey } from "../../utils/dateKeys";
 import { selectActiveProgram } from "../programs/programSchedule";
+import { nutritionPlanKind } from "../nutrition/dailyTargets";
 import type { DatedCandidate, ScheduledProgram, ScheduledProgramSession } from "./planResolution";
 
 /** Additive scheduling fields. Absent on every pre-Phase-D document. */
@@ -24,6 +25,8 @@ export type PlanScheduleFields = {
   publishedAt?: unknown;
   /** IANA zone the coach scheduled in, for provenance only. */
   scheduleTimezone?: string | null;
+  /** Written by Adjust plan: this item replaces whatever was sent for the day before it. */
+  replacesDay?: boolean | null;
 };
 
 export type ScheduledPrescribedWorkout = PrescribedWorkout & PlanScheduleFields;
@@ -132,3 +135,32 @@ export const toScheduledPrograms = (
 /** Items with no usable schedule — shown in their existing screens, labelled. */
 export const selectUnscheduled = <T extends PlanScheduleFields>(items: T[]): T[] =>
   (items ?? []).filter((item) => !isValidDateKey(item.scheduledDateKey));
+
+/**
+ * Everything the coach sent for nutrition, in the order a client reads it.
+ *
+ * A day has ONE workout but several meals. Resolving nutrition to a single
+ * winner hid breakfast as soon as the coach added lunch, and hid the daily
+ * targets as soon as they added any meal. So every meal stays, and only targets
+ * and guidelines — where a second one means "use this instead" — keep the newest.
+ */
+export const selectNutritionItems = (items: ScheduledPrescribedMeal[]): ScheduledPrescribedMeal[] => {
+  // An unreadable time is a write the server has not stamped yet: the newest.
+  const sentAt = (item: ScheduledPrescribedMeal) =>
+    toMillis(item.publishedAt) ?? toMillis(item.assignedAt) ?? Number.MAX_SAFE_INTEGER;
+  const oldestFirst = (items ?? [])
+    .filter((item) => item.status !== "draft")
+    .sort((a, b) => sentAt(a) - sentAt(b) || a.id.localeCompare(b.id));
+
+  const replacedAt = oldestFirst.map((item) => item.replacesDay === true).lastIndexOf(true);
+  const current = replacedAt > 0 ? oldestFirst.slice(replacedAt) : oldestFirst;
+
+  const newest = (kind: "daily_targets" | "guidelines") =>
+    current.filter((item) => nutritionPlanKind(item.macros) === kind).slice(-1);
+
+  return [
+    ...newest("daily_targets"),
+    ...newest("guidelines"),
+    ...current.filter((item) => nutritionPlanKind(item.macros) === "single_meal"),
+  ];
+};

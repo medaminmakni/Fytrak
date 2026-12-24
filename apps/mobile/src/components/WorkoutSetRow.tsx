@@ -16,6 +16,7 @@ import { radius, spacing, typography } from "../theme/tokens";
 import { ToastService } from "./Toast";
 import type { WorkoutSet, WorkoutSetType } from "../types/domain";
 import { parseRpeInput } from "../features/workouts/workoutPerformance";
+import { parseDecimal } from "../utils/decimal";
 
 interface WorkoutSetRowProps {
   set: WorkoutSet;
@@ -79,9 +80,20 @@ interface WorkoutSetRowProps {
  * which the alternative fixes in that thread (shrinking the input's width)
  * give up.
  */
-function SetInput({ style, placeholder, value, ...props }: TextInputProps & { style?: StyleProp<TextStyle> }) {
+type SetInputProps = TextInputProps & {
+  style?: StyleProp<TextStyle>;
+  /** Keystrokes this refuses never reach the field. */
+  accepts?: (text: string) => boolean;
+};
+
+function SetInput({ style, placeholder, value, onChangeText, accepts, ...props }: SetInputProps) {
   const [focused, setFocused] = useState(false);
-  const text = value ?? "";
+  /*
+   * What is being typed, kept as typed. The parent stores a NUMBER, so "62."
+   * came back as "62" and the next 5 made it 625 kg.
+   */
+  const [draft, setDraft] = useState("");
+  const text = focused ? draft : value ?? "";
 
   /*
    * Hidden on FOCUS, not merely when a value arrives.
@@ -101,8 +113,13 @@ function SetInput({ style, placeholder, value, ...props }: TextInputProps & { st
       <TextInput
         {...props}
         value={text}
+        onChangeText={(next) => {
+          if (accepts && !accepts(next)) return;
+          setDraft(next);
+          onChangeText?.(next);
+        }}
         style={[style, styles.inputFill]}
-        onFocus={(event) => { setFocused(true); props.onFocus?.(event); }}
+        onFocus={(event) => { setDraft(value ?? ""); setFocused(true); props.onFocus?.(event); }}
         onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
       />
       {showHint ? (
@@ -165,7 +182,7 @@ export function WorkoutSetRow({
           value={set.durationSec?.toString()}
           keyboardType="number-pad"
           placeholder="—"
-          onChangeText={(v) => onUpdateSet("durationSec", Number(v))}
+          onChangeText={(v) => onUpdateSet("durationSec", parseDecimal(v) ?? undefined)}
           editable={!locked}
           accessibilityLabel={t("exerciseCard.setDurationA11y", { n })}
         />
@@ -175,7 +192,7 @@ export function WorkoutSetRow({
           value={set.reps?.toString()}
           keyboardType="number-pad"
           placeholder="—"
-          onChangeText={(v) => onUpdateSet("reps", Number(v))}
+          onChangeText={(v) => onUpdateSet("reps", parseDecimal(v) ?? undefined)}
           editable={!locked}
           accessibilityLabel={t("exerciseCard.setRepsA11y", { n })}
         />
@@ -186,7 +203,7 @@ export function WorkoutSetRow({
             value={set.weight?.toString()}
             keyboardType="decimal-pad"
             placeholder="—"
-            onChangeText={(v) => onUpdateSet("weight", Number(v))}
+            onChangeText={(v) => onUpdateSet("weight", parseDecimal(v) ?? undefined)}
             editable={!locked}
             accessibilityLabel={t("exerciseCard.setWeightA11y", { n })}
           />
@@ -195,7 +212,7 @@ export function WorkoutSetRow({
             value={set.reps?.toString()}
             keyboardType="number-pad"
             placeholder="—"
-            onChangeText={(v) => onUpdateSet("reps", Number(v))}
+            onChangeText={(v) => onUpdateSet("reps", parseDecimal(v) ?? undefined)}
             editable={!locked}
             accessibilityLabel={t("exerciseCard.setRepsA11y", { n })}
           />
@@ -209,6 +226,7 @@ export function WorkoutSetRow({
         maxLength={2}
         placeholder="—"
         onChangeText={handleRpe}
+          accepts={(text) => parseRpeInput(text).ok}
         editable={!locked}
         accessibilityLabel={prescribing
           ? t("exerciseCard.setTargetRpeA11y", { n })

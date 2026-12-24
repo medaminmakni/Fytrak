@@ -63,6 +63,7 @@ export function InsightsTab() {
         <View style={styles.chartFrame}>
           <TrendChart
             data={weightChartData.data}
+            emptyLabel={t("insights.weightChartEmpty")}
             color={colors.primary}
             yAxisOffset={weightChartData.yAxisOffset}
             height={160}

@@ -5,6 +5,7 @@
  * Returns pre-computed chart data for: weight trend, volume progression,
  * muscle distribution, and PR strength tracking.
  */
+import { estimateOneRepMax } from "../features/workouts/workoutPerformance";
 import { useMemo } from "react";
 import { colors } from "../theme/colors";
 import { EXERCISE_LIBRARY, t as tEx } from "../constants/exercises";
@@ -12,6 +13,7 @@ import type { WorkoutLog } from "../services/workoutService";
 import type { BodyMetric } from "../services/profileService";
 import type { Meal } from "../services/nutritionService";
 import type { UserProfile } from "../services/profileService";
+import { toLocalDateKey } from "../utils/dateKeys";
 import { getCutoffDate, toSafeDate, type ChartFilter } from "../utils/chartFilters";
 import { calculateMacroAdherence } from "../features/nutrition/nutritionTargets";
 
@@ -173,9 +175,7 @@ export function useProgressCharts(
       w.exercises.forEach((ex) => {
         if (ex.name.toLowerCase() === targetName) {
           const max1RM = ex.sets.reduce((max, set) => {
-            if (!set.isCompleted || !set.weight || !set.reps) return max;
-            const est1RM = set.weight / (1.0278 - 0.0278 * set.reps);
-            return Math.max(max, est1RM);
+            return set.isCompleted ? Math.max(max, estimateOneRepMax(set)) : max;
           }, 0);
 
           if (max1RM > 0) {
@@ -216,16 +216,11 @@ export function useProgressCharts(
   }, [metrics, userProfile]);
 
   const weeklyConsistency = useMemo(() => {
-    const today = new Date();
-    const startOfWeek = new Date(today);
-    startOfWeek.setDate(today.getDate() - today.getDay());
-    startOfWeek.setHours(0, 0, 0, 0);
-
-    return workouts.filter((w) => {
-      if (!w.createdAt) return false;
-      const d = toSafeDate(w.createdAt);
-      return d >= startOfWeek;
-    }).length;
+    // DAYS trained since Monday: two sessions in one day are one day.
+    const monday = new Date();
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const mondayKey = toLocalDateKey(monday);
+    return new Set(workouts.map((w) => w.date).filter((date) => date && date >= mondayKey)).size;
   }, [workouts]);
 
   const totalVolumeLifted = useMemo(() => {

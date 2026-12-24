@@ -85,7 +85,7 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
   const barWidth = width - TAB_BAR_HORIZONTAL_MARGIN;
   const tabWidth = (barWidth - CAPSULE_PADDING * 2) / state.routes.length;
 
-  const translateX = useRef(new Animated.Value(0)).current;
+  const offset = useRef(new Animated.Value(0)).current;
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -104,13 +104,13 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
      * bounces past the target cell and back, which on a five-cell bar reads as
      * the indicator briefly selecting the wrong tab.
      */
-    Animated.timing(translateX, {
+    Animated.timing(offset, {
       toValue: state.index * tabWidth,
       duration: INDICATOR_DURATION,
       easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-      useNativeDriver: true,
+      useNativeDriver: false, // layout property
     }).start();
-  }, [state.index, tabWidth, translateX]);
+  }, [state.index, tabWidth, offset]);
 
   if (isKeyboardVisible) return null;
 
@@ -128,7 +128,9 @@ export function FytrakTabBar({ state, navigation, badges }: FytrakTabBarProps) {
             styles.indicator,
             {
               width: tabWidth,
-              transform: [{ translateX }],
+              // `start`, not translateX: in Arabic the first tab is on the right,
+              // and a transform kept sliding the highlight off the screen.
+              start: Animated.add(offset, CAPSULE_PADDING),
             },
           ]}
         >
@@ -255,7 +257,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: CAPSULE_PADDING,
     bottom: CAPSULE_PADDING,
-    left: CAPSULE_PADDING,
   },
   /*
    * The active state is a tinted panel behind the whole tab — icon *and* label —

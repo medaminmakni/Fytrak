@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { nutritionPlanKind } from "../../features/nutrition/dailyTargets";
 import { ToastService } from "../../components/Toast";
 import { useEffect, useState } from "react";
 import {
@@ -38,7 +40,9 @@ export function PrescribeMealScreen() {
     const revision = route.params?.revision ?? null;
     const isAdjustment = Boolean(revision);
 
-    const [title, setTitle] = useState("");
+    /** Set when the coach came from a Library template: the form opens filled in. */
+    const initialTemplate: CoachTemplate | null = route.params?.template ?? null;
+    const [title, setTitle] = useState(initialTemplate?.title ?? "");
     // Blank = unscheduled, preserving the pre-Phase-D behaviour.
     /*
      * Seeded and locked for an adjustment: the revision record and this
@@ -48,8 +52,10 @@ export function PrescribeMealScreen() {
     const [scheduledDate, setScheduledDate] = useState(
         revision?.effectiveFromDateKey ?? initialDateKey
     );
-    const [description, setDescription] = useState("");
-    const [macros, setMacros] = useState({ calories: 0, protein: 0, carbs: 0, fats: 0 });
+    const [description, setDescription] = useState(initialTemplate?.data?.description ?? "");
+    const [macros, setMacros] = useState(
+        initialTemplate?.data?.macros ?? { calories: 0, protein: 0, carbs: 0, fats: 0 },
+    );
 
     const [templates, setTemplates] = useState<CoachTemplate[]>([]);
     const [libModalVisible, setLibModalVisible] = useState(false);
@@ -80,7 +86,8 @@ export function PrescribeMealScreen() {
     };
 
     const selectFood = (item: FoodItem) => {
-        setTitle(item.name);
+        // The macros below describe 100 g, so the title the client reads says so.
+        setTitle(item.per === "100g" ? `${item.name} (100 g)` : item.name);
         setMacros({
             calories: Math.round(item.calories),
             protein: Math.round(item.protein),
@@ -162,7 +169,7 @@ export function PrescribeMealScreen() {
             } else {
                 ToastService.success("Nutrition assigned", schedule.scheduledDateKey
                     ? `Scheduled for ${schedule.scheduledDateKey}. Your client will see it as that day's nutrition plan.`
-                    : "Unscheduled — your client will see this plan in Nutrition and can apply the targets.");
+                    : "Unscheduled — your client will see this plan in Nutrition.");
             }
             if (revision) navigation.pop(2);
             else navigation.goBack();
@@ -177,13 +184,15 @@ export function PrescribeMealScreen() {
         }
     };
 
+    const { t } = useTranslation();
+    const planKind = nutritionPlanKind(macros);
     const [libSearchQuery, setLibSearchQuery] = useState("");
     const filteredTemplates = templates.filter(t => t.title.toLowerCase().includes(libSearchQuery.toLowerCase()));
 
     return (
         <ScreenShell
             keyboardAvoiding={false}
-            title="Prescribe a meal"
+            title="Prescribe nutrition"
             subtitle={`NUTRITION PLAN FOR ${traineeName?.toUpperCase()}`}
             contentStyle={styles.shellContent}
         >
@@ -235,7 +244,7 @@ export function PrescribeMealScreen() {
                                         </View>
                                         <View style={{ flex: 1 }}>
                                             <Typography variant="h2" style={{ fontSize: 13 }} numberOfLines={1}>{food.name}</Typography>
-                                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>{food.calories} kcal • {food.protein}g P</Typography>
+                                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 11 }}>{food.calories} kcal • {food.protein}g P • {food.per === "100g" ? "100 g" : food.servingSize ?? "1 serving"}</Typography>
                                         </View>
                                         <Ionicons name="add-circle" size={18} color={colors.primary} />
                                     </Pressable>
@@ -306,6 +315,10 @@ export function PrescribeMealScreen() {
                             <MacroField label="CARBS" value={macros.carbs.toString()} onChange={(v: string) => updateMacro("carbs", v)} color={colors.primary} />
                             <MacroField label="FATS" value={macros.fats.toString()} onChange={(v: string) => updateMacro("fats", v)} color={colors.textSecondary} />
                         </View>
+                        {/* What these numbers will DO, updated as they are typed. */}
+                        <Typography variant="label" color={planKind === "single_meal" ? colors.warning : colors.textSecondary}>
+                            {t(`coachNutrition.planKind.${planKind}`)}
+                        </Typography>
                     </View>
 
                     {/* Template saving is intentionally excluded from an

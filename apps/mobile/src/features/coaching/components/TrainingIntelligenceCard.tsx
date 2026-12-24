@@ -80,7 +80,7 @@ export function TrainingIntelligenceCard({
               {(workout.exercises ?? []).slice(0, 4).map((ex, idx) => (
                 <View key={idx} style={styles.exItem}>
                   <Typography variant="h2" style={styles.exName} numberOfLines={1}>{ex.name}</Typography>
-                  <Typography variant="label" color={colors.textDim}>{ex.sets.length} sets</Typography>
+                  <Typography variant="label" color={colors.textDim}>{ex.sets.length === 1 ? "1 set" : `${ex.sets.length} sets`}</Typography>
                 </View>
               ))}
             </View>

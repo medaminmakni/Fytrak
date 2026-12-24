@@ -23,6 +23,10 @@ import { VisualCheckInCard } from "../../features/coaching/components/VisualChec
 import { NutritionIntelligenceCard } from "../../features/coaching/components/NutritionIntelligenceCard";
 import { TrainingIntelligenceCard } from "../../features/coaching/components/TrainingIntelligenceCard";
 import { SessionCheckInCard } from "../../features/coaching/components/SessionCheckInCard";
+import { ClientBackgroundCard } from "../../features/coaching/components/ClientBackgroundCard";
+import { WeightTrendCard } from "../../features/coaching/components/WeightTrendCard";
+import { buildWeightTrend } from "../../features/coaching/weightTrend";
+import { EndCoachingButton } from "../../features/coaching/components/EndCoachingButton";
 import { ReviewStateBar } from "../../features/coaching/components/ReviewStateBar";
 import { BioMarkersCard } from "../../features/coaching/components/BioMarkersCard";
 import { Typography } from "../../components/Typography";
@@ -110,6 +114,7 @@ export function TraineeDetailScreen() {
         prescribedWorkouts,
         prescribedMeals,
         programs,
+        recentMetrics,
         trend,
         status,
         errors,
@@ -360,6 +365,12 @@ export function TraineeDetailScreen() {
             unsubRevisions();
         };
     }, [traineeId]);
+
+    // Always the client's last 14 days, whichever day is being reviewed.
+    const weightTrend = useMemo(
+        () => buildWeightTrend(recentMetrics, todayKey),
+        [recentMetrics, todayKey]
+    );
 
     const isToday = selectedDate === todayKey;
 
@@ -786,6 +797,13 @@ export function TraineeDetailScreen() {
                         />
                     </View>
 
+                    {/* Directly under the prescribing actions: what the client
+                        said about injuries and allergies has to be read before
+                        a plan is written, not found afterwards. */}
+                    <DimensionValue status={status.profile} isEmpty={false}>
+                        {traineeProfile ? <ClientBackgroundCard profile={traineeProfile} /> : null}
+                    </DimensionValue>
+
                     {/*
                       "Planned for this day" was removed from this screen.
 
@@ -900,6 +918,7 @@ export function TraineeDetailScreen() {
                                         sessionId: (plannedWorkout.payload as { id?: string })?.id,
                                     }
                                     : null,
+                                prescribedWorkouts,
                             );
                             return (
                                 <SessionReviewCard
@@ -982,6 +1001,10 @@ export function TraineeDetailScreen() {
                             {trend.latestWeightDate ? ` on ${trend.latestWeightDate}` : ""}.
                         </Typography>
                     )}
+                    {status.metrics === "loaded" && weightTrend
+                        && weightTrend.currentCount + weightTrend.previousCount > 0 ? (
+                        <WeightTrendCard trend={weightTrend} />
+                    ) : null}
                     {/* Photo presence comes from the URL-free daily report. */}
                     {/*
                       `isEmpty` is deliberately false: VisualCheckInCard already
@@ -1059,7 +1082,7 @@ export function TraineeDetailScreen() {
                                                         style={[styles.taskActionBtn, styles.taskActionComplete]}
                                                         onPress={() => handleTaskUpdate(task.id, "completed")}
                                                     >
-                                                        <Ionicons name="checkmark" size={16} color={colors.primaryText} />
+                                                        <Ionicons name="checkmark" size={16} color={colors.text} />
                                                     </Pressable>
                                                     <Pressable
                                                         style={[styles.taskActionBtn, styles.taskActionDismiss]}
@@ -1116,7 +1139,7 @@ export function TraineeDetailScreen() {
                                 disabled={isSavingTask || !taskTitle.trim()}
                             >
                                 <Typography style={styles.primaryButtonText}>{isSavingTask ? "SAVING..." : "CREATE TASK"}</Typography>
-                                <Ionicons name="add" size={16} color={colors.primaryText} />
+                                <Ionicons name="add" size={16} color={colors.text} />
                             </Pressable>
                         </Surface>
 
@@ -1139,7 +1162,7 @@ export function TraineeDetailScreen() {
                                 disabled={isSavingNote || !noteDraft.trim()}
                             >
                                 <Typography style={styles.primaryButtonText}>{isSavingNote ? "SAVING..." : "SAVE NOTE"}</Typography>
-                                <Ionicons name="document-text" size={16} color={colors.primaryText} />
+                                <Ionicons name="document-text" size={16} color={colors.text} />
                             </Pressable>
 
                             {coachNotes.length === 0 ? (
@@ -1188,6 +1211,18 @@ export function TraineeDetailScreen() {
                             )}
                         </Surface>
                     </View>
+
+                    {/* Last on the page: rare, permanent, and never the next action.
+                        Hidden until the profile says which assignment this is. */}
+                    {traineeProfile?.activeAssignmentId ? (
+                        <EndCoachingButton
+                            viewer="coach"
+                            assignmentId={traineeProfile.activeAssignmentId}
+                            name={traineeProfile.name || traineeName}
+                            // This client can no longer be read, so leave the report.
+                            onEnded={() => navigation.navigate("CoachTabs", { screen: "CoachClients" })}
+                        />
+                    ) : null}
 
             </ScrollView>
 
@@ -1316,7 +1351,7 @@ const styles = StyleSheet.create({
      */
     primaryButton: { backgroundColor: colors.surfaceInset, borderRadius: radius.nested, minHeight: touchTarget.large, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
     primaryButtonDisabled: { opacity: 0.6 },
-    primaryButtonText: { color: colors.primaryText, fontWeight: "900", fontSize: 12, letterSpacing: 0.6 },
+    primaryButtonText: { color: colors.text, fontWeight: "900", fontSize: 12, letterSpacing: 0.6 },
 
     taskList: { gap: spacing.md },
     taskItem: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.bgDark, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle },

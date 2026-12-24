@@ -81,7 +81,7 @@ export function PrescribeWorkoutScreen() {
         updateExercise,
         removeExercise,
         handleSave
-    } = useWorkoutPrescriptionBuilder(traineeId, navigation, revision, initialDateKey);
+    } = useWorkoutPrescriptionBuilder(traineeId, navigation, revision, initialDateKey, route.params?.template ?? null);
 
     return (
         <ScreenShell

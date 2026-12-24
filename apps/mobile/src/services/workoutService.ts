@@ -250,38 +250,13 @@ export const savePrescribedWorkout = async (
 
 };
 
-export const subscribeToPrescribedWorkouts = (traineeId: string, callback: (workouts: PrescribedWorkout[]) => void) => {
-  const q = query(
-    collection(db, usersCollection, traineeId, "prescribedWorkouts"),
-    where("isCompleted", "==", false),
-    limit(20)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const workouts = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      } as PrescribedWorkout)).sort((a, b) => {
-        const timeA = a.assignedAt?.seconds || 0;
-        const timeB = b.assignedAt?.seconds || 0;
-        return timeB - timeA;
-      });
-      callback(workouts);
-    },
-    (error) => {
-      console.error("[WorkoutService] Prescribed workouts subscription failed:", error);
-      callback([]);
-    }
-  );
-};
-
 /**
- * Bounded prescription history for coach-side dated review.
+ * The newest prescriptions, finished ones included, for both sides.
  *
- * The client-facing subscription above intentionally contains only actionable
- * prescriptions. Historical reports need completed prescriptions too, or the
- * planned side disappears as soon as the client completes it.
+ * The client used to load only unfinished ones: completing today's workout then
+ * brought back the older one it had replaced. Newest first in the QUERY, because
+ * a bare limit returns an arbitrary hundred by document id, and today's workout
+ * can be missing from it.
  */
 export const subscribeToPrescriptionHistory = (
   traineeId: string,
@@ -290,6 +265,7 @@ export const subscribeToPrescriptionHistory = (
 ) => {
   const q = query(
     collection(db, usersCollection, traineeId, "prescribedWorkouts"),
+    orderBy("assignedAt", "desc"),
     limit(100)
   );
   return onSnapshot(

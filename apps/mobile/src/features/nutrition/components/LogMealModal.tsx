@@ -17,11 +17,13 @@ import { colors } from "../../../theme/colors";
 import { Typography } from "../../../components/Typography";
 import { MealDetailsForm } from "./MealDetailsForm";
 import { ToastService } from "../../../components/Toast";
+import { parseDecimal } from "../../../utils/decimal";
 
 type LogMealModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSave: (meal: any) => Promise<void>;
+  /** Resolves false when the save failed, so the form keeps what was typed. */
+  onSave: (meal: any) => Promise<boolean>;
   isSaving: boolean;
 };
 
@@ -54,19 +56,21 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
   };
 
   const handleSave = async () => {
-    if (!mealName.trim() || !Number(calories)) {
+    if (!mealName.trim() || !parseDecimal(calories)) {
       ToastService.error(t("nutrition.toast.missingInfoTitle"), t("nutrition.toast.needNameCalories"));
       return;
     }
     
-    await onSave({
+    const saved = await onSave({
       name: mealName.trim(),
-      calories: Number(calories),
-      protein: Number(protein) || 0,
-      carbs: Number(carbs) || 0,
-      fats: Number(fats) || 0,
+      calories: parseDecimal(calories),
+      protein: parseDecimal(protein) ?? 0,
+      carbs: parseDecimal(carbs) ?? 0,
+      fats: parseDecimal(fats) ?? 0,
       imageUri: mealImageUri
     });
+
+    if (!saved) return;
 
     // Reset local state. The search box is not reset here — it belongs to
     // MealDetailsForm, which already clears it the moment a food is chosen.
@@ -115,7 +119,7 @@ export function LogMealModal({ visible, onClose, onSave, isSaving }: LogMealModa
             />
 
             <Pressable
-              style={[styles.saveBtn, (!mealName.trim() || !Number(calories) || isSaving) && styles.saveBtnDisabled]}
+              style={[styles.saveBtn, (!mealName.trim() || !parseDecimal(calories) || isSaving) && styles.saveBtnDisabled]}
               onPress={handleSave}
               disabled={isSaving}
             >

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -14,6 +14,8 @@ import * as Haptics from "expo-haptics";
 import { colors } from "../../../theme/colors";
 import { useFoodSearch } from "../../../hooks/useFoodSearch";
 import type { FoodItem } from "../../../services/nutritionSearchService";
+import { baseAmount, macrosForAmount } from "../foodPortion";
+import { parseDecimal } from "../../../utils/decimal";
 
 /**
  * The meal form: search the database, or fill it in by hand.
@@ -73,16 +75,37 @@ export function MealDetailsForm({
   onRemovePhoto,
 }: MealDetailsFormProps) {
   const { t } = useTranslation();
-  const { query, setQuery, results, isSearching } = useFoodSearch();
+  const { query, setQuery, results, isSearching, emptyReason } = useFoodSearch();
 
   /* Selecting a food FILLS the form. Nothing is committed here — the caller
      decides what the filled form means. */
+  const [pickedFood, setPickedFood] = useState<FoodItem | null>(null);
+  const [amount, setAmount] = useState("");
+
+  // The caller empties the name after saving: the next meal starts clean.
+  useEffect(() => {
+    if (!name) setPickedFood(null);
+  }, [name]);
+
+  const fillMacros = (item: FoodItem, eaten: number) => {
+    const macros = macrosForAmount(item, item.per, eaten);
+    onCaloriesChange(String(macros.calories));
+    onProteinChange(String(macros.protein));
+    onCarbsChange(String(macros.carbs));
+    onFatsChange(String(macros.fats));
+  };
+
+  const changeAmount = (text: string) => {
+    setAmount(text);
+    const eaten = parseDecimal(text);
+    if (pickedFood && eaten !== null) fillMacros(pickedFood, eaten);
+  };
+
   const selectFood = (item: FoodItem) => {
     onNameChange(item.name);
-    onCaloriesChange(String(Math.round(item.calories ?? 0)));
-    onProteinChange(String(Math.round(item.protein ?? 0)));
-    onCarbsChange(String(Math.round(item.carbs ?? 0)));
-    onFatsChange(String(Math.round(item.fats ?? 0)));
+    setPickedFood(item);
+    setAmount(String(baseAmount(item.per)));
+    fillMacros(item, baseAmount(item.per));
     setQuery("");
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
@@ -118,12 +141,18 @@ export function MealDetailsForm({
                     </View>
                   )}
                 </View>
-                <Text style={styles.resultSub}>{t("mealForm.resultKcal", { brand: food.brand || t("mealForm.genericBrand"), kcal: food.calories })}</Text>
+                <Text style={styles.resultSub}>{t(food.per === "100g" ? "mealForm.resultKcalPer100" : "mealForm.resultKcalServing", { brand: food.brand || t("mealForm.genericBrand"), kcal: food.calories })}</Text>
               </View>
               <Ionicons name="add-circle" size={20} color={colors.primary} />
             </Pressable>
           ))}
         </View>
+      )}
+
+      {emptyReason && (
+        <Text style={styles.searchNote} accessibilityLiveRegion="polite">
+          {t(emptyReason === "failed" ? "mealForm.searchFailed" : "mealForm.searchNoMatch")}
+        </Text>
       )}
 
       {/* FORM SECTION */}
@@ -151,6 +180,22 @@ export function MealDetailsForm({
                 <Ionicons name="close" size={14} color="#fff" />
               </Pressable>
             )}
+          </View>
+        )}
+
+        {pickedFood && (
+          <View style={styles.amountRow}>
+            <Text style={styles.amountLabel}>
+              {t(pickedFood.per === "100g" ? "mealForm.amountGrams" : "mealForm.amountServings")}
+            </Text>
+            <TextInput
+              style={styles.amountInput}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={changeAmount}
+              selectTextOnFocus
+              accessibilityLabel={t(pickedFood.per === "100g" ? "mealForm.amountGrams" : "mealForm.amountServings")}
+            />
           </View>
         )}
 
@@ -195,6 +240,7 @@ const styles = StyleSheet.create({
   searchIcon: { marginEnd: 12 },
   loader: { marginStart: 12 },
   input: { flex: 1, color: "#fff", fontSize: 15, fontWeight: "600" },
+  searchNote: { color: colors.textSecondary, fontSize: 13, marginBottom: 12, marginHorizontal: 4 },
   searchResultsBox: { backgroundColor: colors.bg, borderRadius: 20, marginBottom: 20, borderWidth: 1, borderColor: colors.surfaceInset, overflow: "hidden" },
   searchResultItem: { flexDirection: "row", alignItems: "center", padding: 14, borderBottomWidth: 1, borderBottomColor: colors.surface, gap: 12 },
   resultIconBg: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
@@ -210,6 +256,9 @@ const styles = StyleSheet.create({
   imagePreview: { marginTop: 16, position: "relative" },
   previewImg: { width: "100%", height: 150, borderRadius: 16 },
   removeImgBtn: { position: "absolute", top: 8, right: 8, backgroundColor: "rgba(255,0,0,0.8)", width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  amountRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 16 },
+  amountLabel: { flex: 1, color: colors.textSecondary, fontSize: 14, fontWeight: "700" },
+  amountInput: { minWidth: 96, minHeight: 48, borderRadius: 12, paddingHorizontal: 16, backgroundColor: colors.surfaceInset, color: colors.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
   macroGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 20 },
   macroCard: { flex: 1, minWidth: "47%", backgroundColor: colors.surface, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.surfaceInset },
   macroHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },

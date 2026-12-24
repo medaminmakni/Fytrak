@@ -8,10 +8,14 @@ import { colors } from "../../../theme/colors";
 
 type DailyBiomarkersReportProps = {
   todayMetric?: BodyMetric;
-  todayWorkout?: WorkoutLog;
+  /** Newest first. */
+  todayWorkouts: WorkoutLog[];
 };
 
-export function DailyBiomarkersReport({ todayMetric, todayWorkout }: DailyBiomarkersReportProps) {
+export function DailyBiomarkersReport({ todayMetric, todayWorkouts }: DailyBiomarkersReportProps) {
+  // The latest ANSWER of the day, not the latest session's possibly blank one.
+  const energy = todayWorkouts.find((workout) => workout.checkIn?.energy)?.checkIn?.energy;
+  const mood = todayWorkouts.find((workout) => workout.checkIn?.mood)?.checkIn?.mood;
   const { t } = useTranslation();
   return (
     <View style={styles.section}>
@@ -36,13 +40,13 @@ export function DailyBiomarkersReport({ todayMetric, todayWorkout }: DailyBiomar
       <View style={[styles.metricsGrid, { marginTop: 12 }]}>
         <MetricBox
           label={t("dailyReport.energy")}
-          value={todayWorkout?.checkIn?.energy ? t("dailyReport.outOfFive", { value: todayWorkout.checkIn.energy }) : "--"}
+          value={energy ? t("dailyReport.outOfFive", { value: energy }) : "--"}
           icon="flashlight-outline"
           color="#fbbf24"
         />
         <MetricBox
           label={t("dailyReport.mood")}
-          value={todayWorkout?.checkIn?.mood ? t("dailyReport.outOfFive", { value: todayWorkout.checkIn.mood }) : "--"}
+          value={mood ? t("dailyReport.outOfFive", { value: mood }) : "--"}
           icon="happy-outline"
           color="#f472b6"
         />

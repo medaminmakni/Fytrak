@@ -26,20 +26,28 @@ import type { ProfileLevel } from "../../../types/domain";
 
 type WorkoutIntakeViewProps = {
   onComplete: () => void;
+  /** The level given at sign-up, stored in lower case. Not asked twice. */
+  initialLevel?: string | null;
 };
+
+const LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
 
 const clamp = (value: number, min: number, max: number) => {
   return Math.max(min, Math.min(max, value));
 };
 
-export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
+export function WorkoutIntakeView({ onComplete, initialLevel }: WorkoutIntakeViewProps) {
   /* Android resizes for the keyboard but does not scroll the focused
      field into view; this does. See the hook for why. */
   const { scrollRef, onScroll } = useScrollToFocusedInput();
   const { t, i18n } = useTranslation();
 
-  const [level, setLevel] = useState<ProfileLevel>("Beginner");
-  const [lastTrainedDate, setLastTrainedDate] = useState(new Date());
+  const [level, setLevel] = useState<ProfileLevel>(
+    () => LEVELS.find((item) => item.toLowerCase() === initialLevel?.toLowerCase()) ?? "Beginner"
+  );
+  // Unanswered stays unanswered: defaulting to today told the coach the client
+  // had just trained.
+  const [lastTrainedDate, setLastTrainedDate] = useState<Date | null>(null);
   const [trainingExp, setTrainingExp] = useState("");
   const [flexibility, setFlexibility] = useState(5);
   const [injuries, setInjuries] = useState("");
@@ -61,7 +69,7 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
       setIsSaving(true);
       await saveWorkoutIntake(auth.currentUser.uid, {
         level,
-        lastTrainedDate: toLocalDateKey(lastTrainedDate),
+        lastTrainedDate: lastTrainedDate ? toLocalDateKey(lastTrainedDate) : "",
         trainingExperience: trainingExp.trim() || "None",
         flexibility,
         injuries: injuries.trim() || "None",
@@ -90,7 +98,7 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
       <View style={styles.onboardCard}>
         <SectionTitle title={t("intake.experience")} icon="fitness" />
         <View style={styles.groupRow}>
-          {(["Beginner", "Intermediate", "Advanced"] as const).map((item) => (
+          {LEVELS.map((item) => (
             <Pressable
               key={item}
               style={[styles.pill, level === item && styles.pillActive]}
@@ -138,17 +146,22 @@ export function WorkoutIntakeView({ onComplete }: WorkoutIntakeViewProps) {
             style={styles.dateInput}
             onPress={() => setShowDatePicker(true)}
           >
-            <Text style={styles.dateText}>{lastTrainedDate.toLocaleDateString(intlLocaleFor(i18n.language), { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</Text>
+            <Text style={styles.dateText}>
+              {lastTrainedDate
+                ? lastTrainedDate.toLocaleDateString(intlLocaleFor(i18n.language), { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+                : t("intake.chooseDate")}
+            </Text>
             <Ionicons name="calendar-outline" size={18} color={colors.primary} />
           </Pressable>
           {showDatePicker && (
             <DateTimePicker
-              value={lastTrainedDate}
+              value={lastTrainedDate ?? new Date()}
               mode="date"
+              maximumDate={new Date()}
               display="spinner"
-              onChange={(_: unknown, date?: Date) => {
+              onChange={(event, date?: Date) => {
                 setShowDatePicker(false);
-                if (date) setLastTrainedDate(date);
+                if (event.type === "set" && date) setLastTrainedDate(date);
               }}
             />
           )}

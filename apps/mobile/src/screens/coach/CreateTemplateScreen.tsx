@@ -26,6 +26,7 @@ import { applySetType, nextSetFrom } from "../../features/programs/sessionEditor
 import { t as tEx, type ExerciseLibraryItem } from "../../constants/exercises";
 import { Typography } from "../../components/Typography";
 import { MealDetailsForm } from "../../features/nutrition/components/MealDetailsForm";
+import { parseDecimal } from "../../utils/decimal";
 
 export function CreateTemplateScreen() {
     const route = useRoute<any>();
@@ -149,10 +150,10 @@ export function CreateTemplateScreen() {
                 : {
                     ...mealData,
                     macros: {
-                        calories: Number(macroText.calories) || 0,
-                        protein: Number(macroText.protein) || 0,
-                        carbs: Number(macroText.carbs) || 0,
-                        fats: Number(macroText.fats) || 0,
+                        calories: parseDecimal(macroText.calories) ?? 0,
+                        protein: parseDecimal(macroText.protein) ?? 0,
+                        carbs: parseDecimal(macroText.carbs) ?? 0,
+                        fats: parseDecimal(macroText.fats) ?? 0,
                     },
                 };
 

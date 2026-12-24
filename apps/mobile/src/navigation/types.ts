@@ -46,6 +46,8 @@ export type RootStackParamList = {
     traineeName: string;
     /** Client-local day selected in the report that opened this flow. */
     initialDateKey?: string;
+    /** A Library template to open the form with. */
+    template?: unknown;
     revision?: PlanRevisionContext;
   };
   /**
@@ -88,6 +90,8 @@ export type RootStackParamList = {
     traineeName: string;
     /** Client-local day selected in the report that opened this flow. */
     initialDateKey?: string;
+    /** A Library template to open the form with. */
+    template?: unknown;
     revision?: PlanRevisionContext;
   };
   CreateTemplate: { type: "workout" | "meal"; template?: unknown };

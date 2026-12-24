@@ -11,6 +11,7 @@ import { useBodyMetrics } from "../../../hooks/useBodyMetrics";
 import { useUserProfile } from "../../../hooks/useUserProfile";
 import { saveBodyMetric } from "../../../services/userSession";
 import { BFRow } from "../../../components/BFRow";
+import { parseDecimal } from "../../../utils/decimal";
 
 export function MetricsTab() {
   const uid = useCurrentUser();
@@ -30,7 +31,8 @@ export function MetricsTab() {
   };
 
   const handleLogMetric = async () => {
-    if (!newWeight || isNaN(Number(newWeight))) {
+    const weight = parseDecimal(newWeight);
+    if (!weight) {
       ToastService.error(t("metrics.toast.invalidTitle"), t("metrics.toast.needWeight"));
       return;
     }
@@ -39,7 +41,7 @@ export function MetricsTab() {
       setIsSaving(true);
       await saveBodyMetric(
         uid,
-        { weight: Number(newWeight), bodyFat: newBodyFat ? Number(newBodyFat) : undefined },
+        { weight, bodyFat: parseDecimal(newBodyFat) ?? undefined },
         userProfile?.timezone
       );
       setNewWeight(""); setNewBodyFat("");
@@ -67,7 +69,7 @@ export function MetricsTab() {
           <View style={styles.stepperContainer}>
             <Typography variant="label" color={colors.textMuted} style={styles.inputLabel}>{t("metrics.weightKg")}</Typography>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => (Math.max(0, (Number(prev) || Number(metrics[0]?.weight) || 70) - 0.5)).toString())}>
+              <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => (Math.max(0, (parseDecimal(prev) || Number(metrics[0]?.weight) || 70) - 0.5)).toString())}>
                 <Ionicons name="remove" size={18} color="#fff" />
               </Pressable>
               <TextInput
@@ -78,7 +80,7 @@ export function MetricsTab() {
                 placeholder={metrics[0]?.weight?.toString() || "0.0"}
                 placeholderTextColor={colors.textDim}
               />
-              <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => ((Number(prev) || Number(metrics[0]?.weight) || 70) + 0.5).toString())}>
+              <Pressable style={styles.stepBtn} onPress={() => setNewWeight(prev => ((parseDecimal(prev) || Number(metrics[0]?.weight) || 70) + 0.5).toString())}>
                 <Ionicons name="add" size={18} color="#fff" />
               </Pressable>
             </View>
@@ -91,7 +93,7 @@ export function MetricsTab() {
         <View style={styles.secondaryInputRow}>
           <Typography variant="label" color={colors.textDim}>{t("metrics.bodyFatOptional")}</Typography>
           <View style={styles.smallStepper}>
-            <Pressable onPress={() => setNewBodyFat(prev => (Math.max(0, (Number(prev) || 15) - 0.5)).toString())}>
+            <Pressable onPress={() => setNewBodyFat(prev => (Math.max(0, (parseDecimal(prev) || 15) - 0.5)).toString())}>
               <Ionicons name="remove-circle-outline" size={20} color={colors.iconFaint} />
             </Pressable>
             <TextInput
@@ -102,7 +104,7 @@ export function MetricsTab() {
               placeholder="0.0%"
               placeholderTextColor="#333"
             />
-            <Pressable onPress={() => setNewBodyFat(prev => ((Number(prev) || 15) + 0.5).toString())}>
+            <Pressable onPress={() => setNewBodyFat(prev => ((parseDecimal(prev) || 15) + 0.5).toString())}>
               <Ionicons name="add-circle-outline" size={20} color={colors.iconFaint} />
             </Pressable>
           </View>

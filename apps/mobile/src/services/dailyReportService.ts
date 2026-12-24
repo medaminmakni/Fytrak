@@ -134,6 +134,8 @@ export const readDailyReportFlags = async (
   hasWater: boolean;
   hasMetrics: boolean;
   hasPhoto: boolean;
+  sharedPhotoId: string | null;
+  sharedPhotoUrl: string | null;
 } | null> => {
   const snapshot = await getDoc(dailyReportRef(traineeId, clientDateKey));
   if (!snapshot.exists()) return null;
@@ -144,6 +146,8 @@ export const readDailyReportFlags = async (
     hasWater: data.hasWater === true,
     hasMetrics: data.hasMetrics === true,
     hasPhoto: data.hasPhoto === true,
+    sharedPhotoId: typeof data.sharedPhotoId === "string" ? data.sharedPhotoId : null,
+    sharedPhotoUrl: typeof data.sharedPhotoUrl === "string" ? data.sharedPhotoUrl : null,
   };
 };
 
