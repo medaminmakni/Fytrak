@@ -1,5 +1,6 @@
 import type { PrescribedWorkout, WorkoutSet } from "../../types/domain";
 import { prescriptionSets } from "../workouts/prescriptionSets";
+import { exerciseKey } from "../workouts/exerciseNames";
 
 /**
  * One logged session, read against what was asked.
@@ -251,9 +252,6 @@ export const resolveWorkoutReviewPlan = (
   };
 };
 
-/** Case- and space-insensitive, so "Incline DB Press" matches "incline db press". */
-const normalise = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, " ");
-
 const meanRpe = (sets: WorkoutSet[]): { average: number | null; rated: number } => {
   const values = sets
     .map((set) => (typeof set.rpe === "string" ? Number(set.rpe) : Number.NaN))
@@ -277,7 +275,7 @@ export const buildSessionReview = (
 ): SessionReview => {
   const plannedByName = new Map<string, PlannedExercise>();
   planned.forEach((exercise) => {
-    if (exercise?.name) plannedByName.set(normalise(exercise.name), exercise);
+    if (exercise?.name) plannedByName.set(exerciseKey(exercise.name), exercise);
   });
 
   const seen = new Set<string>();
@@ -287,7 +285,7 @@ export const buildSessionReview = (
 
   (logged ?? []).forEach((exercise) => {
     if (!exercise?.name) return;
-    const key = normalise(exercise.name);
+    const key = exerciseKey(exercise.name);
     seen.add(key);
 
     /*
@@ -340,7 +338,7 @@ export const buildSessionReview = (
   });
 
   const notDone = planned
-    .filter((exercise) => exercise?.name && !seen.has(normalise(exercise.name)))
+    .filter((exercise) => exercise?.name && !seen.has(exerciseKey(exercise.name)))
     .map((exercise) => exercise.name);
 
   const plannedSetTotals = planned

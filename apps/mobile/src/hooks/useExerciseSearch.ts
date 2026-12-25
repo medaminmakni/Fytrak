@@ -15,6 +15,7 @@ import {
   mergeExerciseSources,
   type SearchFailureScope,
 } from "../features/workouts/exerciseSearchState";
+import { libraryExerciseNamed } from "../features/workouts/exerciseNames";
 
 type UseExerciseSearchOptions = {
   minQueryLength?: number;
@@ -276,7 +277,8 @@ export function useExerciseSearch(options: UseExerciseSearchOptions = {}) {
     const normalizedQuery = normalize(query);
 
     const matchesLibrary = EXERCISE_LIBRARY.filter((exercise) => {
-      const nameMatch = tEx(exercise.name).toLowerCase().includes(normalizedQuery);
+      // Any language: people type the gym name they know, not the app's.
+      const nameMatch = Object.values(exercise.name).some((name) => name.toLowerCase().includes(normalizedQuery));
       const muscleMatch =
         includeMuscleGroup &&
         exercise.muscleGroup?.toLowerCase().includes(normalizedQuery);
@@ -326,6 +328,8 @@ export function useExerciseSearch(options: UseExerciseSearchOptions = {}) {
     (lookup: { id?: string; name?: string } | string) => {
       const id = typeof lookup === "string" ? undefined : lookup.id;
       const name = typeof lookup === "string" ? lookup : lookup.name;
+      const known = libraryExerciseNamed(name);
+      if (known && !id) return known;
       const normalizedName = name ? normalize(name) : "";
 
       return (
@@ -333,7 +337,7 @@ export function useExerciseSearch(options: UseExerciseSearchOptions = {}) {
           if (id && candidate.id === id) return true;
           if (!normalizedName) return false;
           return normalize(tEx(candidate.name)) === normalizedName;
-        }) ?? null
+        }) ?? known
       );
     },
     [remoteExercises]

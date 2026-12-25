@@ -15,6 +15,7 @@ import type { WorkoutPersonalRecord } from "../../workouts/workoutPerformance";
 import type { WeekProgress } from "../weekProgress";
 import { QuickMessages } from "./QuickMessages";
 import { WeekDots } from "./WeekDots";
+import { exerciseLabel } from "../../workouts/exerciseNames";
 
 export type FinishedWorkout = {
   name: string;
@@ -158,7 +159,7 @@ export function WorkoutCelebration({ workout, firstName, week, coach, onClose }:
               {workout.records.map((record) => (
                 <View key={record.exerciseName} style={styles.record}>
                   <Ionicons name="trophy" size={20} color={colors.primary} />
-                  <Typography variant="body" style={styles.grow}>{record.exerciseName}</Typography>
+                  <Typography variant="body" style={styles.grow}>{exerciseLabel(record.exerciseName)}</Typography>
                   <Typography variant="bodyStrong">
                     {t("motivation.recordChange", { from: record.previousBest, to: record.estimatedOneRepMax })}
                   </Typography>

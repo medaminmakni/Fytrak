@@ -18,6 +18,7 @@ import type { UserProfile } from "../services/profileService";
 import { toLocalDateKey } from "../utils/dateKeys";
 import { getCutoffDate, toSafeDate, type ChartFilter } from "../utils/chartFilters";
 import { calculateMacroAdherence } from "../features/nutrition/nutritionTargets";
+import { exerciseKey, libraryExerciseNamed } from "../features/workouts/exerciseNames";
 
 /** Day first, as Tunisia reads dates; it must not follow the phone's own region. */
 const dayMonth = (date: Date): string => `${date.getDate()}/${date.getMonth() + 1}`;
@@ -135,7 +136,7 @@ export function useProgressCharts(
     workouts.forEach((w) => {
       w.exercises.forEach((ex) => {
         const exerciseName = ex.name.toLowerCase();
-        const libEx = EXERCISE_LIBRARY.find((l) => {
+        const libEx = libraryExerciseNamed(ex.name) ?? EXERCISE_LIBRARY.find((l) => {
           const nameEn = l.name.en.toLowerCase();
           const nameFr = l.name.fr?.toLowerCase();
           return exerciseName.includes(nameEn) || nameEn.includes(exerciseName) || 
@@ -172,14 +173,15 @@ export function useProgressCharts(
   }, [workouts, i18n.language]);
 
   const prChartData = useMemo((): ChartDataSet => {
-    const targetName = EXERCISE_LIBRARY.find((ex) => ex.id === selectedPrId)?.name.en.toLowerCase();
+    const targetName = EXERCISE_LIBRARY.find((ex) => ex.id === selectedPrId)?.name.en;
     if (!targetName) return { data: [], yAxisOffset: 0 };
+    const target = exerciseKey(targetName);
 
     const prPoints: { value: number; label: string; date: number }[] = [];
 
     workouts.forEach((w) => {
       w.exercises.forEach((ex) => {
-        if (ex.name.toLowerCase() === targetName) {
+        if (exerciseKey(ex.name) === target) {
           const max1RM = ex.sets.reduce((max, set) => {
             return set.isCompleted ? Math.max(max, estimateOneRepMax(set)) : max;
           }, 0);

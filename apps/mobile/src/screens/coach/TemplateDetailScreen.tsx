@@ -25,6 +25,7 @@ import { auth, db } from "../../config/firebase";
 import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { CoachTemplate, subscribeToCoachTrainees, saveProgram } from "../../services/userSession";
+import { exerciseLabel } from "../../features/workouts/exerciseNames";
 
 /** Two initials, same rule as the clients screen. */
 const initialsFor = (name: string): string => {
@@ -215,7 +216,7 @@ export function TemplateDetailScreen() {
                                     <Text style={styles.indexText}>{idx + 1}</Text>
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.exName}>{ex.name}</Text>
+                                    <Text style={styles.exName}>{exerciseLabel(ex.name)}</Text>
                                     {/*
                                       Described from `suggestedSets` via the
                                       shared summariser, not from the old

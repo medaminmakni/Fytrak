@@ -7,6 +7,7 @@ import { colors } from "../../../theme/colors";
 import { spacing, radius } from "../../../theme/tokens";
 import type { WorkoutLog } from "../../../types/domain";
 import type { DataStatus } from "../../../hooks/useTraineeDetailData";
+import { exerciseLabel } from "../../workouts/exerciseNames";
 
 type TrainingIntelligenceCardProps = {
   /**
@@ -78,7 +79,7 @@ export function TrainingIntelligenceCard({
             <View style={styles.exerciseList}>
               {(workout.exercises ?? []).slice(0, 4).map((ex, idx) => (
                 <View key={idx} style={styles.exItem}>
-                  <Typography variant="h2" style={styles.exName} numberOfLines={1}>{ex.name}</Typography>
+                  <Typography variant="h2" style={styles.exName} numberOfLines={1}>{exerciseLabel(ex.name)}</Typography>
                   <Typography variant="label" color={colors.textDim}>{tCount("clientDay.sets", ex.sets.length)}</Typography>
                 </View>
               ))}

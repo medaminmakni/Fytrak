@@ -4485,6 +4485,39 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(Math.round(perf.estimateOneRepMax({ reps: 1, weight: 100 })), 100);
 }
 
+// An exercise is the same exercise in every language it can be saved in.
+{
+  const names = require(path.join(src, "features", "workouts", "exerciseNames.ts"));
+  const perf = require(path.join(src, "features", "workouts", "workoutPerformance.ts"));
+  const { buildSessionReview: review } = require(path.join(src, "features", "coaching", "sessionReview.ts"));
+  const { EXERCISE_LIBRARY: library } = require(path.join(src, "constants", "exercises.ts"));
+  const owner = new Map();
+  for (const exercise of library) {
+    for (const lang of ["en", "fr", "ar"]) {
+      const name = exercise.name[lang];
+      assert.ok(name, `${exercise.id} has no ${lang} name`);
+      assert.equal(names.exerciseKey(name), `library:${exercise.id}`, `${name} must belong to one exercise`);
+      assert.ok(!owner.has(name) || owner.get(name) === exercise.id);
+      owner.set(name, exercise.id);
+    }
+  }
+  const bench = library.find((exercise) => exercise.id === "e1").name;
+  const done = (name, weight) => [{ name, sets: [{ type: "WEIGHT_REPS", reps: 5, weight, isCompleted: true }] }];
+  for (const saved of [bench.fr, bench.ar, `  ${bench.en.toUpperCase()} `]) {
+    const history = [{ name: "Push", exercises: done(saved, 90) }];
+    assert.equal(perf.getLatestExercisePerformance(bench.en, history)?.sets[0].weight, 90);
+    assert.ok(perf.getBestEstimatedOneRepMaxForExercise(bench.en, history) > 90);
+    assert.equal(perf.detectWorkoutPersonalRecords(done(bench.en, 100), history).length, 1);
+    const compared = review(done(saved, 90), [{ name: bench.en, targetSets: 1, targetReps: "5" }]);
+    assert.deepEqual([compared.notDone.length, compared.rows[0].plannedSets], [0, 1]);
+    assert.equal(names.exerciseLabel(saved), bench.en);
+  }
+  // Typed names stay as written, and are not mistaken for a library exercise.
+  assert.equal(names.exerciseLabel("My bench press"), "My bench press");
+  assert.notEqual(names.exerciseKey("My bench press"), names.exerciseKey(bench.en));
+  assert.equal(names.exerciseLabel(undefined), "");
+}
+
 // One meal must never become a whole day's target.
 {
   const { isDailyTarget, nutritionPlanKind } = require(path.join(src, "features", "nutrition", "dailyTargets.ts"));

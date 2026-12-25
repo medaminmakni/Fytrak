@@ -10,6 +10,7 @@ import type { ActiveWorkoutExerciseDraft } from "../features/workouts/activeWork
 import type { WorkoutSetType, WorkoutSet } from "../types/domain";
 import { WorkoutSetRow } from "./WorkoutSetRow";
 import { formatRest } from "../features/shared/restValue";
+import { exerciseLabel } from "../features/workouts/exerciseNames";
 
 type ExerciseLog = ActiveWorkoutExerciseDraft;
 
@@ -62,6 +63,7 @@ export function WorkoutExerciseCard({
 }: WorkoutExerciseCardProps) {
   const { t } = useTranslation();
   const prescribing = mode === "prescribe";
+  const name = exerciseLabel(ex.name);
   const prescribedRest = prescribing ? null : formatRest(ex.restTimeSec);
   const types = setTypes ?? (["WEIGHT_REPS", "TIME", "BODYWEIGHT"] as WorkoutSetType[]);
   /*
@@ -85,11 +87,11 @@ export function WorkoutExerciseCard({
             style={[styles.exerciseNameInput, !ex.name && styles.exerciseNameEmpty]}
             onPress={onSearchExercise}
             accessibilityRole="button"
-            accessibilityLabel={ex.name ? t("exerciseCard.changeA11y", { name: ex.name }) : t("exerciseCard.choose")}
+            accessibilityLabel={ex.name ? t("exerciseCard.changeA11y", { name }) : t("exerciseCard.choose")}
           >
             {ex.name ? (
               <Text style={[styles.exerciseNameText, { color: colors.primary }]} numberOfLines={2}>
-                {ex.name}
+                {name}
               </Text>
             ) : (
               <>
@@ -107,7 +109,7 @@ export function WorkoutExerciseCard({
           <View style={styles.exerciseActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t("exerciseCard.detailsA11y", { name: ex.name || t("exerciseCard.exercise") })}
+              accessibilityLabel={t("exerciseCard.detailsA11y", { name: name || t("exerciseCard.exercise") })}
               hitSlop={8}
               style={styles.infoIconBtn}
               onPress={() => {
@@ -119,7 +121,7 @@ export function WorkoutExerciseCard({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t("exerciseCard.removeA11y", { name: ex.name || t("exerciseCard.exercise") })}
+              accessibilityLabel={t("exerciseCard.removeA11y", { name: name || t("exerciseCard.exercise") })}
               hitSlop={8}
               style={styles.removeExerciseBtn}
               onPress={onRemove}

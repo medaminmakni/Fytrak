@@ -27,6 +27,7 @@ import {
   type CheckInDraft,
   type SoreArea,
 } from "../checkIn";
+import { exerciseLabel } from "../exerciseNames";
 
 type WorkoutCheckInViewProps = {
   workoutName: string;
@@ -122,7 +123,7 @@ export function WorkoutCheckInView({
             <Ionicons name="flash" size={iconSize.sm} color={colors.primary} />
             <Text style={styles.prCalloutText}>
               {t("checkIn.prCallout", {
-                exercise: personalRecords[0].exerciseName,
+                exercise: exerciseLabel(personalRecords[0].exerciseName),
                 kg: personalRecords[0].estimatedOneRepMax,
               })}
             </Text>

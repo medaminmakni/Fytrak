@@ -75,6 +75,7 @@ import {
     type BuilderScaffoldConfig,
     type CopyWeekTarget,
 } from "../../features/programs/programBuilder";
+import { exerciseLabel } from "../../features/workouts/exerciseNames";
 
 /**
  * The stepper value for a template: its fullest week. A fixed "3" beside a
@@ -1495,7 +1496,7 @@ export function CreateProgramScreen() {
                                         </Pressable>
                                         {open ? session.exercises.map((exercise) => (
                                             <View key={exercise.id} style={styles.reviewExerciseRow}>
-                                                <Typography variant="label" style={{ flex: 1 }}>{exercise.name}</Typography>
+                                                <Typography variant="label" style={{ flex: 1 }}>{exerciseLabel(exercise.name)}</Typography>
                                                 <Typography variant="label" color={colors.textSecondary} style={{ flex: 2, textAlign: I18nManager.isRTL ? "left" : "right" }}>
                                                     {exercise.prescription}
                                                 </Typography>

@@ -8,6 +8,7 @@ import { Surface } from "../../../components/Surface";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing } from "../../../theme/tokens";
 import type { ExerciseReviewRow, SessionReview } from "../sessionReview";
+import { exerciseLabel } from "../../workouts/exerciseNames";
 
 type Props = {
   review: SessionReview;
@@ -107,10 +108,10 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
           onPress={() => setOpenExercise(row)}
           style={styles.exerciseRow}
           accessibilityRole="button"
-          accessibilityLabel={t("clientDay.exerciseA11y", { name: row.name, sets: setsLine(row) })}
+          accessibilityLabel={t("clientDay.exerciseA11y", { name: exerciseLabel(row.name), sets: setsLine(row) })}
         >
           <View style={styles.grow}>
-            <Typography variant="bodyStrong" numberOfLines={1}>{row.name}</Typography>
+            <Typography variant="bodyStrong" numberOfLines={1}>{exerciseLabel(row.name)}</Typography>
             {/*
               ONE FACT, NOT A SENTENCE. This packed sets, the ask and the top
               weight onto one line, which wrapped and still answered none of the
@@ -143,7 +144,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
         <View style={styles.notDoneRow}>
           <Ionicons name="remove-circle-outline" size={iconSize.sm} color={colors.textSecondary} />
           <Typography variant="label" color={colors.textSecondary} style={styles.grow}>
-            {t("clientDay.notDoneList", { names: review.notDone.join(", ") })}
+            {t("clientDay.notDoneList", { names: review.notDone.map(exerciseLabel).join(", ") })}
           </Typography>
         </View>
       ) : null}
@@ -157,7 +158,7 @@ export function SessionReviewCard({ review, sessionLabel, sourceLabel }: Props) 
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <Typography variant="h2" style={styles.grow} numberOfLines={1}>
-                {openExercise?.name}
+                {exerciseLabel(openExercise?.name)}
               </Typography>
               <Pressable accessibilityRole="button" onPress={() => setOpenExercise(null)} accessibilityLabel={t("a11y.close")} hitSlop={8}>
                 <Ionicons name="close" size={iconSize.md} color={colors.textSecondary} />
