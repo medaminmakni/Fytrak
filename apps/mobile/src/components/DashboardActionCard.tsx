@@ -89,6 +89,5 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     fontSize: 12,
     fontWeight: "900",
-    textTransform: "uppercase",
   },
 });

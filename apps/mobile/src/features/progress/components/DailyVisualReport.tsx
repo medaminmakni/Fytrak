@@ -156,7 +156,7 @@ export function DailyVisualReport({
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 4 },
-  sectionTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '900' },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: "#222" },
   todayPhoto: { width: "100%", height: 260, borderRadius: radius.lg, backgroundColor: colors.surface },
   photoMeta: { marginTop: spacing.md, alignItems: 'center' },

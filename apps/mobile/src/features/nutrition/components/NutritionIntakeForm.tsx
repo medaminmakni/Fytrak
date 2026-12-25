@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   /* paddingBottom is applied inline — it depends on the safe-area inset. */
   scroll: { gap: spacing.md },
   formCard: { backgroundColor: colors.bgElevated, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong, gap: spacing.xl },
-  label: { color: colors.textSecondary, fontSize: 12, fontWeight: "900", letterSpacing: 0.5, marginBottom: spacing.xs },
+  label: { color: colors.textSecondary, fontSize: 12, fontWeight: "900", marginBottom: spacing.xs },
   groupRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
   /* flex-start, not center: the columns are equal-height by construction now,
      and centring would silently re-introduce the drift if one ever grows. */

@@ -83,7 +83,7 @@ export const PhotoGridItem = memo(({
 
       {isCompareSelected && (
         <View style={styles.badgeLabel}>
-          <Text style={styles.badgeText}>COMPARE</Text>
+          <Text style={styles.badgeText}>{t("photos.compareBadge")}</Text>
         </View>
       )}
 
@@ -192,5 +192,5 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  sharedBadgeText: { color: "#000", fontSize: 12, fontWeight: "900", letterSpacing: 0.3 },
+  sharedBadgeText: { color: "#000", fontSize: 12, fontWeight: "900" },
 });

@@ -335,7 +335,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1,
   },
   vaultLocked: {
     alignItems: "center",
@@ -379,7 +378,6 @@ const styles = StyleSheet.create({
     color: "#000",
     fontSize: 13,
     fontWeight: "900",
-    letterSpacing: 0.5,
   },
   fab: {
     position: "absolute",

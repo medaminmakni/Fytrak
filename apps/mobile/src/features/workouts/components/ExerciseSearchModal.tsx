@@ -169,7 +169,7 @@ export function ExerciseSearchModal({
                   <Ionicons name="add" size={18} color={colors.primary} />
                   <Text style={styles.loadBtnText}>
                     {createCustomLabel(trimmedQuery)
-                      ? t("exerciseSearch.createNamed", { query: trimmedQuery.toUpperCase() })
+                      ? t("exerciseSearch.createNamed", { query: trimmedQuery })
                       : t("exerciseSearch.createCustom")}
                   </Text>
                 </Pressable>

@@ -610,9 +610,7 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 13,
     fontWeight: "800",
-    letterSpacing: 0.5,
     marginStart: 2,
-    textTransform: "uppercase",
   },
   input: {
     backgroundColor: "#ffffff",
@@ -678,7 +676,6 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     fontWeight: "900",
     fontSize: 16,
-    letterSpacing: 1,
   },
   requestSentCard: {
     flex: 1,

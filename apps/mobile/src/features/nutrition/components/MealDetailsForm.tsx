@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   macroCard: { flex: 1, minWidth: "47%", backgroundColor: colors.surface, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.surfaceInset },
   macroHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
   macroIconBg: { width: 24, height: 24, borderRadius: 6, alignItems: "center", justifyContent: "center" },
-  macroLabel: { fontSize: 12, fontWeight: "900", letterSpacing: 0.5 },
+  macroLabel: { fontSize: 12, fontWeight: "900" },
   macroInputWrap: { flexDirection: "row", alignItems: "baseline", gap: 4 },
   macroInput: { fontSize: 20, fontWeight: "900", color: "#fff", padding: 0 },
   macroUnit: { fontSize: 12, fontWeight: "700", color: colors.textDim },

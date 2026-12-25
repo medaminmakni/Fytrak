@@ -138,7 +138,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: '900',
     fontSize: 12,
-    letterSpacing: 1,
   },
   dateText: {
     color: '#fff',

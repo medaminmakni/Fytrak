@@ -103,7 +103,7 @@ export function InsightsTab() {
               onPress={() => setSelectedPrId(ex.id)}
             >
               <Text style={[styles.prFilterText, selectedPrId === ex.id && styles.prFilterTextActive]}>
-                {tEx(ex.name).toUpperCase()}
+                {tEx(ex.name)}
               </Text>
             </Pressable>
           ))}
@@ -125,7 +125,7 @@ export function InsightsTab() {
           <BarChart
             data={muscleDistributionData}
             barWidth={32}
-            spacing={20}
+            spacing={32}
             noOfSections={3}
             barBorderRadius={8}
             frontColor={colors.primary}
@@ -185,15 +185,12 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
     marginTop: 2,
   },
   metricUnit: {
     color: colors.primary,
     fontSize: 12,
     fontWeight: "900",
-    textTransform: "uppercase",
   },
   calendarSection: {
     paddingHorizontal: spacing.lg,
@@ -209,7 +206,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 0.5,
   },
   valueRow: {
     flexDirection: "row",
@@ -226,8 +222,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 14,
     fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
   },
   chartFrame: {
     width: "100%",

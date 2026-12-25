@@ -7,6 +7,8 @@
  */
 import { estimateOneRepMax } from "../features/workouts/workoutPerformance";
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { libraryLabel } from "../i18n/say";
 import { colors } from "../theme/colors";
 import { EXERCISE_LIBRARY, t as tEx } from "../constants/exercises";
 import type { WorkoutLog } from "../services/workoutService";
@@ -16,6 +18,9 @@ import type { UserProfile } from "../services/profileService";
 import { toLocalDateKey } from "../utils/dateKeys";
 import { getCutoffDate, toSafeDate, type ChartFilter } from "../utils/chartFilters";
 import { calculateMacroAdherence } from "../features/nutrition/nutritionTargets";
+
+/** Day first, as Tunisia reads dates; it must not follow the phone's own region. */
+const dayMonth = (date: Date): string => `${date.getDate()}/${date.getMonth() + 1}`;
 
 type ChartDataPoint = {
   value: number;
@@ -43,6 +48,7 @@ export function useProgressCharts(
   chartFilter: ChartFilter,
   selectedPrId: string,
 ) {
+  const { i18n } = useTranslation();
   const weightChartData = useMemo((): ChartDataSet => {
     if (!metrics.length) return { data: [], yAxisOffset: 0 };
     const cutoff = getCutoffDate(chartFilter);
@@ -59,7 +65,7 @@ export function useProgressCharts(
       yAxisOffset: Math.floor(minW - 2),
       data: filtered.map((m) => ({
         value: m.weight,
-        label: new Date(`${m.date}T12:00:00`).toLocaleDateString([], { month: "numeric", day: "numeric" }),
+        label: dayMonth(new Date(`${m.date}T12:00:00`)),
         dataPointText: m.weight.toFixed(1),
         dataPointColor: colors.primary,
         dataPointRadius: 5,
@@ -81,7 +87,7 @@ export function useProgressCharts(
       const date = toSafeDate(w.createdAt);
       if (date < cutoff) return;
       
-      const dateKey = date.toLocaleDateString([], { month: "numeric", day: "numeric" });
+      const dateKey = dayMonth(date);
       dailyVolume[dateKey] = (dailyVolume[dateKey] || 0) + (w.totalVolume || 0);
     });
 
@@ -110,7 +116,7 @@ export function useProgressCharts(
     return {
       data: sortedData.map((d) => ({
         value: d.value,
-        label: d.date.toLocaleDateString([], { month: "numeric", day: "numeric" }),
+        label: dayMonth(d.date),
         dataPointText: d.value > 1000 ? `${(d.value / 1000).toFixed(1)}k` : d.value.toString(),
         dataPointColor: "#f87171",
         dataPointRadius: 5,
@@ -146,7 +152,7 @@ export function useProgressCharts(
       .filter(([_, val]) => val > 0)
       .map(([name, value]) => ({
         value,
-        label: name.substring(0, 3).toUpperCase(),
+        label: libraryLabel(name),
         frontColor:
           name === "Chest" ? "#f87171"
           : name === "Back" ? "#60a5fa"
@@ -154,16 +160,16 @@ export function useProgressCharts(
           : name === "Shoulders" ? "#fbbf24"
           : name === "Arms" ? "#a855f7"
           : colors.primary,
-        labelTextStyle: { color: colors.textMuted, fontSize: 11, fontWeight: "800" } as const,
+        labelTextStyle: { color: colors.textMuted, fontSize: 12, fontWeight: "800" } as const,
       }));
 
     return data.length > 0 ? data : [
-      { value: 0.1, label: "CHE", frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 11 } },
-      { value: 0.1, label: "BAC", frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 11 } },
-      { value: 0.1, label: "LEG", frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 11 } },
-      { value: 0.1, label: "SHO", frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 11 } },
+      { value: 0.1, label: libraryLabel("Chest"), frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 12 } },
+      { value: 0.1, label: libraryLabel("Back"), frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 12 } },
+      { value: 0.1, label: libraryLabel("Legs"), frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 12 } },
+      { value: 0.1, label: libraryLabel("Shoulders"), frontColor: "#333", labelTextStyle: { color: colors.textDim, fontSize: 12 } },
     ];
-  }, [workouts]);
+  }, [workouts, i18n.language]);
 
   const prChartData = useMemo((): ChartDataSet => {
     const targetName = EXERCISE_LIBRARY.find((ex) => ex.id === selectedPrId)?.name.en.toLowerCase();
@@ -182,7 +188,7 @@ export function useProgressCharts(
             const d = toSafeDate(w.createdAt);
             prPoints.push({
               value: Math.round(max1RM),
-              label: d.toLocaleDateString([], { month: "numeric", day: "numeric" }),
+              label: dayMonth(d),
               date: d.getTime(),
             });
           }

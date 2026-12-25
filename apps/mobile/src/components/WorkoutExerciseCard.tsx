@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   coachNoteRest: { color: colors.textMuted, fontSize: 13, fontWeight: "600" },
   previousValuesCard: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceInset, borderRadius: 16, padding: 12, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: colors.surfaceInset, borderLeftWidth: 3, borderLeftColor: colors.primary },
   previousValuesIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + "20", alignItems: "center", justifyContent: "center" },
-  previousValuesLabel: { color: colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 0.5, marginBottom: 2 },
+  previousValuesLabel: { color: colors.primary, fontSize: 12, fontWeight: "900", marginBottom: 2 },
   previousValuesText: { color: "#aaa", fontSize: 13, fontWeight: "600" },
   previousValuesAction: { backgroundColor: colors.surfaceInset, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
   previousValuesActionText: { color: "#fff", fontSize: 12, fontWeight: "800" },

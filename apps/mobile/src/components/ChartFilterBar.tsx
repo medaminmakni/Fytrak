@@ -2,6 +2,7 @@
  * ChartFilterBar — Shared 1W/1M/3M/1Y/ALL filter row.
  * Extracted from ProgressScreen where it was duplicated 2x.
  */
+import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Typography } from "./Typography";
 import { colors } from "../theme/colors";
@@ -15,6 +16,7 @@ type ChartFilterBarProps = {
 };
 
 export function ChartFilterBar({ value, onChange }: ChartFilterBarProps) {
+  const { t } = useTranslation();
   return (
     <View style={styles.container}>
       {FILTERS.map((f) => (
@@ -24,7 +26,7 @@ export function ChartFilterBar({ value, onChange }: ChartFilterBarProps) {
           style={[styles.btn, value === f && styles.btnActive]}
         >
           <Typography style={[styles.text, value === f && styles.textActive]}>
-            {f.toUpperCase()}
+            {t(`insights.range.${f}`)}
           </Typography>
         </Pressable>
       ))}
@@ -56,7 +58,6 @@ const styles = StyleSheet.create({
     color: "#555",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 0.5,
   },
   textActive: {
     color: "#000",

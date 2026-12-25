@@ -145,7 +145,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1,
   },
   title: {
     color: "#ffffff",
@@ -216,7 +215,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontWeight: "800",
     fontSize: 14,
-    letterSpacing: 0.5,
   },
   cancelBtn: {
     height: 56,
@@ -233,7 +231,6 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontWeight: "800",
     fontSize: 14,
-    letterSpacing: 0.5,
   },
   infoBox: {
     flexDirection: "row",

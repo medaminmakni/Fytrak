@@ -524,8 +524,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
   },
   statDivider: {
     position: "absolute",
@@ -620,7 +618,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 12,
     fontWeight: "900",
-    textTransform: "uppercase",
   },
   momentumSurface: {
     flexDirection: "row",
@@ -655,7 +652,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 13,
     fontWeight: "900",
-    textTransform: "uppercase",
   },
   momentumCopy: {
     flex: 1,
@@ -696,7 +692,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "800",
-    textTransform: "uppercase",
   },
   socialBar: {
     flexDirection: "row",
@@ -757,8 +752,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "800",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
   },
   weeklyChartFrame: {
     width: "100%",
@@ -851,8 +844,6 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 14,
     fontWeight: "900",
-    letterSpacing: 2.5,
-    textTransform: "uppercase",
   },
   actionRow: {
     minHeight: 62,
