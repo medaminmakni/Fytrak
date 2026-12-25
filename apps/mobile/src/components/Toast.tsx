@@ -313,7 +313,7 @@ export function Toast() {
                 onPress={() => dismiss()}
               >
                 <Text style={styles.cancelButtonText}>
-                  {config.cancelLabel || 'Cancel'}
+                  {config.cancelLabel || i18n.t('forms.common.cancel')}
                 </Text>
               </Pressable>
             </View>
@@ -325,7 +325,7 @@ export function Toast() {
                 onPress={() => dismiss(callbackRef.current.onCancel)}
               >
                 <Text style={styles.cancelButtonText}>
-                  {config.cancelLabel || 'Cancel'}
+                  {config.cancelLabel || i18n.t('forms.common.cancel')}
                 </Text>
               </Pressable>
               <Pressable
@@ -340,7 +340,7 @@ export function Toast() {
                   styles.confirmButtonText,
                   config.confirmDestructive && styles.confirmDestructiveText,
                 ]}>
-                  {config.confirmLabel || 'Confirm'}
+                  {config.confirmLabel || i18n.t('forms.common.confirm')}
                 </Text>
               </Pressable>
             </View>

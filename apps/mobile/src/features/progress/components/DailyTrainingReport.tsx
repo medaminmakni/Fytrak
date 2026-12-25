@@ -6,6 +6,7 @@ import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/tokens";
 import { Typography } from "../../../components/Typography";
 import type { WorkoutLog } from "../../../types/domain";
+import { exerciseLabel } from "../../workouts/exerciseNames";
 
 type DailyTrainingReportProps = {
   workouts: WorkoutLog[];
@@ -35,7 +36,7 @@ export function DailyTrainingReport({ workouts }: DailyTrainingReportProps) {
           <View style={styles.exerciseList}>
             {workout.exercises.map((ex, idx) => (
               <View key={idx} style={styles.exItem}>
-                <Text style={styles.exName}>{ex.name}</Text>
+                <Text style={styles.exName}>{exerciseLabel(ex.name)}</Text>
                 <Text style={styles.exSets}>{tCount("dailyReport.exerciseSets", ex.sets.length)}</Text>
               </View>
             ))}
@@ -53,7 +54,7 @@ export function DailyTrainingReport({ workouts }: DailyTrainingReportProps) {
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 4 },
-  sectionTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '900' },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: "#222" },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: spacing.xl },
   checkBadge: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,6 @@
-import { WorkoutSetType } from "../services/workoutService";
-import i18n from "../i18n";
+import type { WorkoutSetType } from "../services/workoutService";
+// i18next itself, not ../i18n: this file is also read outside the app, by the checks.
+import i18n from "i18next";
 
 /**
  * Localized name map — supports en, fr, ar.
@@ -217,7 +218,7 @@ export const EXERCISE_LIBRARY: ExerciseLibraryItem[] = [
     // ─── FROM WORKOUT-COOL ───
     {
         id: "wc157",
-        name: { en: "Barbell Alternating Reverse Lunges", fr: "Fentes arrières à la barre", ar: "" },
+        name: { en: "Barbell Alternating Reverse Lunges", fr: "Fentes arrières à la barre", ar: "طعن خلفي متبادل بالبار" },
         muscleGroup: "Legs", equipment: "Barbell", defaultType: "WEIGHT_REPS", mechanicsType: "Compound",
         videoUrl: "https://www.youtube.com/embed/NmfQzqGktgs?autoplay=1",
         instructions: [
@@ -231,7 +232,7 @@ export const EXERCISE_LIBRARY: ExerciseLibraryItem[] = [
     },
     {
         id: "wc163",
-        name: { en: "Facepulls", fr: "Tirage horizontal (front) corde à la poulie haute", ar: "" },
+        name: { en: "Facepulls", fr: "Tirage horizontal (front) corde à la poulie haute", ar: "سحب الحبل نحو الوجه" },
         muscleGroup: "Shoulders", equipment: "Cable", defaultType: "WEIGHT_REPS", mechanicsType: "Isolation",
         videoUrl: "https://www.youtube.com/embed/3ZViIERC1QQ?autoplay=1",
         instructions: [
@@ -246,7 +247,7 @@ export const EXERCISE_LIBRARY: ExerciseLibraryItem[] = [
     },
     {
         id: "wc164",
-        name: { en: "Bench Hops", fr: "Sauts altérnés aux côtés du banc", ar: "" },
+        name: { en: "Bench Hops", fr: "Sauts alternés aux côtés du banc", ar: "قفز جانبي متبادل على المقعد" },
         muscleGroup: "Full Body", equipment: "None", defaultType: "TIME", mechanicsType: "Compound",
         videoUrl: "https://www.youtube.com/embed/R3TCOHRwCl8?autoplay=1",
         instructions: [

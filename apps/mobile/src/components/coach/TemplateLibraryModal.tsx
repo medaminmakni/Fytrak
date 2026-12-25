@@ -37,7 +37,7 @@ export function TemplateLibraryModal({
       <View style={styles.modalOverlay}>
                 <View style={styles.modalContent}>
                     <View style={styles.modalHeader}>
-                        <Text style={styles.modalTitle}>Select Template</Text>
+                        <Text style={styles.modalTitle}>{i18n.t("forms.template.pick")}</Text>
                         <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.close")} onPress={onClose} style={styles.closeBtn}>
                             <Ionicons name="close" size={24} color="#fff" />
                         </Pressable>
@@ -45,9 +45,9 @@ export function TemplateLibraryModal({
 
                     <View style={styles.modalSearch}>
                         <Ionicons name="search" size={18} color={colors.iconFaint} />
-                        <TextInput accessibilityLabel="Search templates..."
+                        <TextInput accessibilityLabel={i18n.t("forms.template.search")}
                             style={styles.modalSearchInput}
-                            placeholder="Search templates..."
+                            placeholder={i18n.t("forms.template.search")}
                             placeholderTextColor={colors.textMuted}
                             value={searchQuery}
                             onChangeText={onSearchChange}
@@ -56,7 +56,7 @@ export function TemplateLibraryModal({
 
                     <ScrollView style={styles.modalList} keyboardShouldPersistTaps="handled">
                         {filteredTemplates.length === 0 ? (
-                            <Text style={styles.emptyText}>No templates found.</Text>
+                            <Text style={styles.emptyText}>{i18n.t("forms.template.none")}</Text>
                         ) : (
                             filteredTemplates.map(t => (
                                 <Pressable accessibilityRole="button" key={t.id} style={styles.modalItem} onPress={() => onApplyTemplate(t)}>

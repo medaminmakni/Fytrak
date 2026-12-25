@@ -3,6 +3,9 @@
 const en = {
   a11y: {
     back: "Go back",
+    menu: "Open the menu",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     close: "Close",
     save: "Save",
     create: "Create new",
@@ -27,6 +30,9 @@ type Strings = typeof en;
 const fr: Strings = {
   a11y: {
     back: "Retour",
+    menu: "Ouvrir le menu",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     close: "Fermer",
     save: "Enregistrer",
     create: "Créer",
@@ -49,6 +55,9 @@ const fr: Strings = {
 const ar: Strings = {
   a11y: {
     back: "رجوع",
+    menu: "فتح القائمة",
+    showPassword: "إظهار كلمة المرور",
+    hidePassword: "إخفاء كلمة المرور",
     close: "إغلاق",
     save: "حفظ",
     create: "إنشاء جديد",

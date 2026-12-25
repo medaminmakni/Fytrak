@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   },
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 4 },
-  sectionTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '900' },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: "#222" },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginBottom: spacing.xl },
   mainStats: { flex: 1, gap: 4 },

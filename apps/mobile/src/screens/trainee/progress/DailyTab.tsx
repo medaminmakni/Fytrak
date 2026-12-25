@@ -157,11 +157,11 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontWeight: "900",
-    letterSpacing: 2,
     fontSize: 12,
   },
   mainTitle: {
     fontSize: 24,
+    lineHeight: 32,
     fontWeight: "900",
   },
   section: {

@@ -2,6 +2,7 @@
  * Badge Service — Gamification and Achievement logic.
  */
 import { WorkoutLog } from "./workoutService";
+import { exerciseKey } from "../features/workouts/exerciseNames";
 
 export type Badge = {
   id: string;
@@ -64,7 +65,7 @@ export function calculateEarnedBadges(workouts: WorkoutLog[]): Badge[] {
 
   // 3. Explorer (Unique Exercises)
   const uniqueExercises = new Set();
-  workouts.forEach(w => w.exercises.forEach(ex => uniqueExercises.add(ex.name.toLowerCase())));
+  workouts.forEach(w => w.exercises.forEach(ex => uniqueExercises.add(exerciseKey(ex.name))));
   if (uniqueExercises.size >= 10) earned.push(ALL_BADGES.find(b => b.id === "diversity_1")!);
 
   // 4. Consistency (Streak - simplified)

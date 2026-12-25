@@ -103,7 +103,7 @@ export function InsightsTab() {
               onPress={() => setSelectedPrId(ex.id)}
             >
               <Text style={[styles.prFilterText, selectedPrId === ex.id && styles.prFilterTextActive]}>
-                {tEx(ex.name).toUpperCase()}
+                {tEx(ex.name)}
               </Text>
             </Pressable>
           ))}
@@ -125,8 +125,10 @@ export function InsightsTab() {
           <BarChart
             data={muscleDistributionData}
             barWidth={32}
-            spacing={20}
+            spacing={32}
+            // A scale that fits the data. No opening animation: it left every bar at one height.
             noOfSections={3}
+            maxValue={Math.max(3, Math.ceil(Math.max(...muscleDistributionData.map((bar) => bar.value)) / 3) * 3)}
             barBorderRadius={8}
             frontColor={colors.primary}
             yAxisThickness={0}
@@ -135,8 +137,6 @@ export function InsightsTab() {
             width={Dimensions.get("window").width - 100}
             yAxisTextStyle={{ color: "rgba(255,255,255,0.25)", fontSize: 12, fontWeight: "700" }}
             xAxisLabelTextStyle={{ color: "rgba(255,255,255,0.3)", fontSize: 12, fontWeight: "800" }}
-            isAnimated
-            animationDuration={800}
           />
         </View>
       </View>
@@ -185,15 +185,12 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
     marginTop: 2,
   },
   metricUnit: {
     color: colors.primary,
     fontSize: 12,
     fontWeight: "900",
-    textTransform: "uppercase",
   },
   calendarSection: {
     paddingHorizontal: spacing.lg,
@@ -209,7 +206,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 0.5,
   },
   valueRow: {
     flexDirection: "row",
@@ -226,8 +222,6 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: 14,
     fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
   },
   chartFrame: {
     width: "100%",

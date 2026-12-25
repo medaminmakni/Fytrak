@@ -30,6 +30,7 @@ import {
   type PrescribedSession,
   type ProgramSourceMetadata,
 } from "../features/programs/programWorkout";
+import { exerciseLabel } from "../features/workouts/exerciseNames";
 
 type ExerciseLog = ActiveWorkoutExerciseDraft;
 
@@ -367,7 +368,7 @@ export function useActiveWorkout(workouts: WorkoutLog[]) {
       if (previousBest > 0 && estimatedMax > previousBest + 0.5) {
         ToastService.success(
           i18n.t("workout.toast.potentialPr"),
-          i18n.t("workout.toast.potentialPrMessage", { exercise: exercise.name, kg: Math.round(estimatedMax) })
+          i18n.t("workout.toast.potentialPrMessage", { exercise: exerciseLabel(exercise.name), kg: Math.round(estimatedMax) })
         );
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }

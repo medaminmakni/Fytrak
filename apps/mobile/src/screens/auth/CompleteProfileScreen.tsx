@@ -143,7 +143,7 @@ export function CompleteProfileScreen({ onComplete }: CompleteProfileScreenProps
               <ActivityIndicator color={colors.primaryText} />
             ) : (
               <>
-                <Text style={styles.finishBtnText}>START YOUR JOURNEY</Text>
+                <Text style={styles.finishBtnText}>Start your journey</Text>
                 <Ionicons name="arrow-forward" size={20} color={colors.primaryText} />
               </>
             )}
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   shellContent: { paddingBottom: 0 },
   scroll: { paddingBottom: 60, marginTop: 10, gap: 16 },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginStart: 8, marginTop: 8 },
-  sectionTitleText: { color: colors.primary, fontSize: 13, fontWeight: "900", letterSpacing: 1 },
+  sectionTitleText: { color: colors.primary, fontSize: 13, fontWeight: "900" },
   card: { backgroundColor: colors.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: colors.surfaceInset, gap: 16 },
   inputGroup: { gap: 8 },
   row: { flexDirection: "row", gap: 12 },
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   levelPillText: { color: colors.textDim, fontWeight: "900", fontSize: 12, textAlign: "center" },
   levelPillTextActive: { color: colors.primary },
   finishBtn: { backgroundColor: colors.primary, borderRadius: 18, height: 62, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 12, shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
-  finishBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 16, letterSpacing: 1 },
+  finishBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 16 },
   disabledButton: { opacity: 0.5 },
   errorText: { color: colors.danger, textAlign: "center", fontSize: 14, fontWeight: "600", marginTop: 10 },
   infoBox: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.surfaceInset, marginTop: 10 },

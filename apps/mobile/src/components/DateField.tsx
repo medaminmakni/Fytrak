@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
-import { useTranslation } from "react-i18next";
+import { useLocaleFormat } from "../i18n/useLocaleFormat";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
@@ -67,11 +67,11 @@ export function DateField({
   disabledReason,
   containerStyle,
 }: DateFieldProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useLocaleFormat();
   const [open, setOpen] = useState(false);
   const [boundsError, setBoundsError] = useState<string | null>(null);
 
-  const chosen = formatClientProgramDate(value);
+  const chosen = formatClientProgramDate(value, locale);
   const shownError = errorText ?? boundsError;
 
   const handleChange = (_event: unknown, picked?: Date) => {

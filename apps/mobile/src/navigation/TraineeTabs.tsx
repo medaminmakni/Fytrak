@@ -128,10 +128,10 @@ function ChatLockedScreen({
 const lockedStyles = StyleSheet.create({
   container: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 30, paddingBottom: 120, gap: 16 },
   iconCircle: { width: 90, height: 90, borderRadius: 45, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.surfaceInset, marginBottom: 8 },
-  title: { color: "#fff", fontSize: 24, fontWeight: "900", letterSpacing: 0.5 },
+  title: { color: "#fff", fontSize: 24, fontWeight: "900" },
   desc: { color: colors.textMuted, fontSize: 14, fontWeight: "500", textAlign: "center", lineHeight: 20 },
   ctaBtn: { backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 18, paddingHorizontal: 36, borderRadius: 20, marginTop: 8, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 16, elevation: 10 },
-  ctaText: { color: "#000", fontWeight: "900", fontSize: 16, letterSpacing: 1 },
+  ctaText: { color: "#000", fontWeight: "900", fontSize: 16 },
   features: { marginTop: 20, gap: 12, alignSelf: "stretch" },
   featureRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   checkCircle: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },

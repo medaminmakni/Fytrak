@@ -1,4 +1,6 @@
-import { useTranslation } from "react-i18next";
+import { saveErrorText } from "../../i18n/say";
+import { templateSummary } from "../../features/plans/templateSummary";
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import { nutritionPlanKind } from "../../features/nutrition/dailyTargets";
 import { ToastService } from "../../components/Toast";
 import { useEffect, useState } from "react";
@@ -29,6 +31,7 @@ import { useFoodSearch } from "../../hooks/useFoodSearch";
 import type { FoodItem } from "../../services/nutritionSearchService";
 
 export function PrescribeMealScreen() {
+    const { t, formatDate } = useLocaleFormat();
   /* Android resizes for the keyboard but does not scroll the focused
      field into view; this does. See the hook for why. */
   const { scrollRef, onScroll } = useScrollToFocusedInput();
@@ -103,28 +106,28 @@ export function PrescribeMealScreen() {
 
     const handleSave = async () => {
         if (!title.trim() || (!description.trim() && macros.calories === 0)) {
-            ToastService.error("Missing Info", "Please provide a title and either a description or macros.");
+            ToastService.error(t("forms.prescribe.missingMeal"), t("forms.prescribe.missingMealHelp"));
             return;
         }
 
         // Validated before any write so a malformed date never reaches Firestore.
         const schedule = parseScheduleDateInput(scheduledDate);
         if (!schedule.ok) {
-            ToastService.error("Check the date", schedule.message);
+            ToastService.error(t("forms.common.checkDate"), schedule.message);
             return;
         }
 
         // An adjustment must carry everything its revision record needs, or it
         // would be written pointing at nothing.
         if (revision && (!revision.effectiveFromDateKey || !revision.reason?.trim())) {
-            ToastService.error("Missing adjustment details", "Start again from Adjust plan.");
+            ToastService.error(t("forms.prescribe.brokenAdjust"), t("forms.prescribe.brokenAdjustHelp"));
             return;
         }
 
         try {
             setIsSubmitting(true);
             const user = auth.currentUser;
-            if (!user) throw new Error("No coach session");
+            if (!user) throw new Error(t("forms.common.signedOut"));
 
             const mealDoc = {
                 coachId: user.uid,
@@ -163,28 +166,27 @@ export function PrescribeMealScreen() {
 
             if (revision) {
                 ToastService.success(
-                    "Adjustment saved",
-                    `Scheduled for ${revision.effectiveFromDateKey}. That day only — every other day is unchanged.`,
+                    t("forms.prescribe.changeSaved"),
+                    t("forms.prescribe.oneDay", { date: formatDate(revision.effectiveFromDateKey) }),
                 );
             } else {
-                ToastService.success("Nutrition assigned", schedule.scheduledDateKey
-                    ? `Scheduled for ${schedule.scheduledDateKey}. Your client will see it as that day's nutrition plan.`
-                    : "Unscheduled — your client will see this plan in Nutrition.");
+                ToastService.success(t("forms.prescribe.mealSent"), schedule.scheduledDateKey
+                    ? t("forms.prescribe.sentDated", { date: formatDate(schedule.scheduledDateKey) })
+                    : t("forms.prescribe.sentMealUndated"));
             }
             if (revision) navigation.pop(2);
             else navigation.goBack();
         } catch (error) {
             console.error(error);
             ToastService.error(
-                "Error",
-                error instanceof Error ? error.message : "Failed to assign plan.",
+                t("forms.common.notSaved"),
+                saveErrorText(error),
             );
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const { t } = useTranslation();
     const planKind = nutritionPlanKind(macros);
     const [libSearchQuery, setLibSearchQuery] = useState("");
     const filteredTemplates = templates.filter(t => t.title.toLowerCase().includes(libSearchQuery.toLowerCase()));
@@ -192,8 +194,8 @@ export function PrescribeMealScreen() {
     return (
         <ScreenShell
             keyboardAvoiding={false}
-            title="Prescribe nutrition"
-            subtitle={`NUTRITION PLAN FOR ${traineeName?.toUpperCase()}`}
+            title={t("forms.prescribe.mealTitle")}
+            subtitle={t("forms.prescribe.for", { name: traineeName || t("forms.common.thisClient") })}
             contentStyle={styles.shellContent}
         >
             <KeyboardAvoidingView 
@@ -211,10 +213,10 @@ export function PrescribeMealScreen() {
                     <View style={styles.topActionRow}>
                         <Pressable accessibilityRole="button"
                             style={styles.actionCard}
-                            onPress={() => templates.length > 0 ? setLibModalVisible(true) : ToastService.error("Library Empty", "Save a meal plan first.")}
+                            onPress={() => templates.length > 0 ? setLibModalVisible(true) : ToastService.error(t("forms.prescribe.libraryEmpty"), t("forms.prescribe.libraryEmptyMeal"))}
                         >
                             <Ionicons name="library" size={20} color={colors.textSecondary} />
-                            <Typography variant="label" color={colors.primary}>Library</Typography>
+                            <Typography variant="label" color={colors.primary}>{t("forms.prescribe.library")}</Typography>
                         </Pressable>
                     </View>
 
@@ -222,13 +224,13 @@ export function PrescribeMealScreen() {
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
                             <Ionicons name="search" size={18} color={colors.primary} />
-                            <Typography variant="h2">Food Database</Typography>
+                            <Typography variant="h2">{t("forms.prescribe.food")}</Typography>
                         </View>
                         <View style={styles.searchBarWrapper}>
                             <Ionicons name="search" size={18} color={colors.iconFaint} style={styles.searchIcon} />
-                            <TextInput accessibilityLabel="Search nutrition data..."
+                            <TextInput accessibilityLabel={t("forms.prescribe.foodSearch")}
                                 style={styles.searchInput}
-                                placeholder="Search nutrition data..."
+                                placeholder={t("forms.prescribe.foodSearch")}
                                 placeholderTextColor={colors.textDim}
                                 value={query}
                                 onChangeText={setQuery}
@@ -244,7 +246,11 @@ export function PrescribeMealScreen() {
                                         </View>
                                         <View style={{ flex: 1 }}>
                                             <Typography variant="h2" style={{ fontSize: 13 }} numberOfLines={1}>{food.name}</Typography>
-                                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>{food.calories} kcal • {food.protein}g P • {food.per === "100g" ? "100 g" : food.servingSize ?? "1 serving"}</Typography>
+                                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>{t("forms.prescribe.foodLine", {
+                                                kcal: food.calories,
+                                                protein: food.protein,
+                                                portion: food.per === "100g" ? t("forms.prescribe.grams100") : food.servingSize ?? t("forms.prescribe.serving"),
+                                            })}</Typography>
                                         </View>
                                         <Ionicons name="add-circle" size={18} color={colors.primary} />
                                     </Pressable>
@@ -257,12 +263,12 @@ export function PrescribeMealScreen() {
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
                             <Ionicons name="leaf" size={18} color={colors.textSecondary} />
-                            <Typography variant="h2">Plan Core</Typography>
+                            <Typography variant="h2">{t("forms.prescribe.details")}</Typography>
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>PLAN TITLE</Typography>
-                            <TextInput accessibilityLabel="Plan title"
-                                placeholder="e.g. Aggressive Lean Bulk"
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>{t("forms.prescribe.name")}</Typography>
+                            <TextInput accessibilityLabel={t("forms.prescribe.name")}
+                                placeholder={t("forms.prescribe.mealExample")}
                                 placeholderTextColor={colors.textDim}
                                 style={styles.textInput}
                                 value={title}
@@ -271,28 +277,28 @@ export function PrescribeMealScreen() {
                         </View>
                         <View style={styles.inputGroup}>
                             <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>
-                                {isAdjustment ? "REPLACING THE PLAN FOR" : "SCHEDULE FOR (OPTIONAL)"}
+                                {isAdjustment ? t("forms.prescribe.replacing") : t("forms.prescribe.date")}
                             </Typography>
                             <DateField
                                 value={scheduledDate}
                                 onChange={setScheduledDate}
                                 disabled={isAdjustment}
                                 clearable={!isAdjustment}
-                                placeholder="No date · standing plan"
+                                placeholder={t("forms.prescribe.noDate")}
                             />
                             <Typography variant="label" color={colors.textDim} style={{ fontSize: 12 }}>
                                 {isAdjustment
-                                    ? `Scheduled for ${scheduledDate} — this one day only. Later days are unchanged.`
+                                    ? t("forms.prescribe.oneDay", { date: formatDate(scheduledDate) })
                                     : scheduledDate.trim()
-                                    ? `Scheduled for ${scheduledDate.trim()} — nutrition only; the workout plan is unaffected.`
-                                    : "Unscheduled — shown in your client's nutrition list, not tied to a day."}
+                                    ? t("forms.prescribe.mealDated", { date: formatDate(scheduledDate.trim()) })
+                                    : t("forms.prescribe.mealUndated")}
                             </Typography>
                         </View>
                         <View style={styles.inputGroup}>
-                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>GUIDELINES & PROTOCOL</Typography>
-                            <TextInput accessibilityLabel="Guidelines and protocol"
+                            <Typography variant="label" color={colors.textMuted} style={{ fontSize: 12 }}>{t("forms.prescribe.guidelines")}</Typography>
+                            <TextInput accessibilityLabel={t("forms.prescribe.guidelines")}
                                 style={[styles.textInput, { height: 100, textAlignVertical: 'top' }]}
-                                placeholder="Specify meal timing, portions, and supplementation..."
+                                placeholder={t("forms.prescribe.guidelinesExample")}
                                 placeholderTextColor={colors.textDim}
                                 multiline
                                 value={description}
@@ -305,15 +311,15 @@ export function PrescribeMealScreen() {
                     <View style={styles.card}>
                         <View style={styles.cardHeader}>
                             <Ionicons name="analytics" size={18} color={colors.textSecondary} />
-                            <Typography variant="h2">Macro Architecture</Typography>
+                            <Typography variant="h2">{t("forms.prescribe.targets")}</Typography>
                         </View>
                         <View style={styles.macroGrid}>
-                            <MacroField label="CALORIES" value={macros.calories.toString()} onChange={(v: string) => updateMacro("calories", v)} color="#fbbf24" />
-                            <MacroField label="PROTEIN" value={macros.protein.toString()} onChange={(v: string) => updateMacro("protein", v)} color={colors.textSecondary} />
+                            <MacroField label={t("mealForm.calories")} value={macros.calories.toString()} onChange={(v: string) => updateMacro("calories", v)} color="#fbbf24" />
+                            <MacroField label={t("mealForm.protein")} value={macros.protein.toString()} onChange={(v: string) => updateMacro("protein", v)} color={colors.textSecondary} />
                         </View>
                         <View style={styles.macroGrid}>
-                            <MacroField label="CARBS" value={macros.carbs.toString()} onChange={(v: string) => updateMacro("carbs", v)} color={colors.primary} />
-                            <MacroField label="FATS" value={macros.fats.toString()} onChange={(v: string) => updateMacro("fats", v)} color={colors.textSecondary} />
+                            <MacroField label={t("mealForm.carbs")} value={macros.carbs.toString()} onChange={(v: string) => updateMacro("carbs", v)} color={colors.primary} />
+                            <MacroField label={t("mealForm.fats")} value={macros.fats.toString()} onChange={(v: string) => updateMacro("fats", v)} color={colors.textSecondary} />
                         </View>
                         {/* What these numbers will DO, updated as they are typed. */}
                         <Typography variant="label" color={planKind === "single_meal" ? colors.warning : colors.textSecondary}>
@@ -332,8 +338,8 @@ export function PrescribeMealScreen() {
                             <View style={styles.templateRow}>
                                 <Ionicons name={saveAsTemplate ? "cloud-done" : "cloud-upload-outline"} size={22} color={saveAsTemplate ? colors.primary : colors.textTertiary} />
                                 <View style={{ flex: 1 }}>
-                                    <Typography variant="h2" style={{ fontSize: 15 }}>Sync to Library</Typography>
-                                    <Typography variant="label" color={colors.textMuted}>Make this plan available for other trainees.</Typography>
+                                    <Typography variant="h2" style={{ fontSize: 15 }}>{t("forms.prescribe.saveCopy")}</Typography>
+                                    <Typography variant="label" color={colors.textMuted}>{t("forms.prescribe.saveCopyHelp")}</Typography>
                                 </View>
                             </View>
                         </Pressable>
@@ -348,7 +354,7 @@ export function PrescribeMealScreen() {
                             {isSubmitting ? <ActivityIndicator color="#000" /> : (
                                 <>
                                     <Typography style={{ color: "#000", fontWeight: '900', fontSize: 14 }}>
-                                        {isAdjustment ? "SAVE ADJUSTMENT" : "ASSIGN NUTRITION"}
+                                        {isAdjustment ? t("forms.prescribe.saveChange") : t("forms.prescribe.sendMeal")}
                                     </Typography>
                                     <Ionicons name="send" size={16} color="#000" />
                                 </>
@@ -364,21 +370,21 @@ export function PrescribeMealScreen() {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
-                            <Typography variant="h2">Meal Library</Typography>
+                            <Typography variant="h2">{t("forms.prescribe.mealLibrary")}</Typography>
                             <Pressable accessibilityRole="button" accessibilityLabel={t("a11y.close")} onPress={() => setLibModalVisible(false)} hitSlop={8} style={styles.closeBtn}>
                                 <Ionicons name="close" size={24} color="#fff" />
                             </Pressable>
                         </View>
                         <View style={styles.modalSearch}>
                             <Ionicons name="search" size={18} color={colors.iconFaint} />
-                            <TextInput accessibilityLabel="Search plans..." style={styles.modalSearchInput} placeholder="Search plans..." placeholderTextColor={colors.textMuted} value={libSearchQuery} onChangeText={setLibSearchQuery} />
+                            <TextInput accessibilityLabel={t("forms.prescribe.mealSearch")} style={styles.modalSearchInput} placeholder={t("forms.prescribe.mealSearch")} placeholderTextColor={colors.textMuted} value={libSearchQuery} onChangeText={setLibSearchQuery} />
                         </View>
                         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                            {filteredTemplates.map(t => (
-                                <Pressable accessibilityRole="button" key={t.id} style={styles.modalItem} onPress={() => applyTemplate(t)}>
+                            {filteredTemplates.map(item => (
+                                <Pressable accessibilityRole="button" key={item.id} style={styles.modalItem} onPress={() => applyTemplate(item)}>
                                     <View style={{ flex: 1 }}>
-                                        <Typography variant="h2">{t.title}</Typography>
-                                        <Typography variant="label" color={colors.textMuted}>{t.data.macros?.calories || 0} kcal | {t.data.macros?.protein || 0}g P</Typography>
+                                        <Typography variant="h2">{item.title}</Typography>
+                                        <Typography variant="label" color={colors.textMuted}>{templateSummary(item)}</Typography>
                                     </View>
                                     <Ionicons name="add-circle" size={24} color={colors.textSecondary} />
                                 </Pressable>

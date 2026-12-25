@@ -1,3 +1,4 @@
+import { libraryLabel } from "../../../i18n/say";
 import i18n from "../../../i18n";
 import {
   ActivityIndicator,
@@ -168,7 +169,7 @@ export function ExerciseSearchModal({
                   <Ionicons name="add" size={18} color={colors.primary} />
                   <Text style={styles.loadBtnText}>
                     {createCustomLabel(trimmedQuery)
-                      ? t("exerciseSearch.createNamed", { query: trimmedQuery.toUpperCase() })
+                      ? t("exerciseSearch.createNamed", { query: trimmedQuery })
                       : t("exerciseSearch.createCustom")}
                   </Text>
                 </Pressable>
@@ -177,7 +178,7 @@ export function ExerciseSearchModal({
               groups.flatMap((group) => [
                 <View key={`group-${group.title}`} style={styles.groupHeading}>
                   <Typography variant="label" color={colors.textDim}>
-                    {group.title.toUpperCase()}
+                    {libraryLabel(group.title)}
                   </Typography>
                 </View>,
                 ...group.exercises.map((exercise) => (
@@ -187,12 +188,12 @@ export function ExerciseSearchModal({
                     <View style={styles.tagRow}>
                       <View style={styles.tag}>
                         <Text style={styles.tagText}>
-                          {exercise.muscleGroup ? exercise.muscleGroup.toUpperCase() : t("exerciseSearch.unknown")}
+                          {exercise.muscleGroup ? libraryLabel(exercise.muscleGroup) : t("exerciseSearch.unknown")}
                         </Text>
                       </View>
                       <View style={styles.tag}>
                         <Text style={styles.tagText}>
-                          {exercise.equipment ? exercise.equipment.toUpperCase() : t("exerciseSearch.unknown")}
+                          {exercise.equipment ? libraryLabel(exercise.equipment) : t("exerciseSearch.unknown")}
                         </Text>
                       </View>
                     </View>
@@ -301,7 +302,7 @@ const styles = StyleSheet.create({
   infoIconBtn: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.surfaceInset, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.surfaceInset },
   addIconCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   loadBtn: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.surfaceInset, gap: 12 },
-  loadBtnText: { color: colors.primary, fontSize: 13, fontWeight: "900", letterSpacing: 0.5 },
+  loadBtnText: { color: colors.primary, fontSize: 13, fontWeight: "900" },
   /* `addExBtn` / `addExText` were dropped with the permanent custom-exercise
      button. WorkoutLogScreen has its own same-named styles; these were local
      to this file and are now unreferenced. */

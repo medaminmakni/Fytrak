@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
@@ -31,7 +32,7 @@ export function ErrorState({
   title,
   message,
   onRetry,
-  retryLabel = "Try again",
+  retryLabel,
   retrying = false,
 }: ErrorStateProps) {
   return (
@@ -49,7 +50,7 @@ export function ErrorState({
       ) : null}
       {onRetry ? (
         <PrimaryButton
-          title={retryLabel}
+          title={retryLabel ?? i18n.t("common.retry")}
           onPress={onRetry}
           variant="secondary"
           icon="refresh"

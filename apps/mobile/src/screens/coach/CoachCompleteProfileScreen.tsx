@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { saveErrorText } from "../../i18n/say";
+import { specialtyKey } from "../../features/coaching/specialties";
 import i18n from "../../i18n";
 import { useMemo, useState } from "react";
 import {
@@ -26,6 +29,7 @@ type CoachCompleteProfileScreenProps = {
 const SPECIALTIES = COACH_SPECIALTIES;
 
 export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileScreenProps) {
+    const { t } = useTranslation();
   /* Android resizes for the keyboard but does not scroll the focused
      field into view; this does. See the hook for why. */
   const { scrollRef, onScroll } = useScrollToFocusedInput();
@@ -56,7 +60,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
             setErrorText(null);
             await onComplete({ bio, specialties: selectedSpecialties, experience: parseInt(experience) || 0 });
         } catch (error) {
-            setErrorText(error instanceof Error ? error.message : "Failed to save profile.");
+            setErrorText(saveErrorText(error));
         } finally {
             setIsSubmitting(false);
         }
@@ -65,8 +69,8 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
     return (
         <ScreenShell
             keyboardAvoiding={false}
-            title="Professional setup"
-            subtitle="Define your coaching profile to attract trainees"
+            title={t("forms.profile.setupTitle")}
+            subtitle={t("forms.profile.setupHelp")}
             contentStyle={styles.shellContent}
         >
             <KeyboardAvoidingView
@@ -81,11 +85,11 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                     showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     <View style={styles.card}>
                         <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Professional Bio</Text>
-                            <TextInput accessibilityLabel="Professional Bio"
+                            <Text style={styles.label}>{t("forms.profile.bio")}</Text>
+                            <TextInput accessibilityLabel={t("forms.profile.bio")}
                                 multiline
                                 numberOfLines={4}
-                                placeholder="Tell potential trainees about your philosophy, background and how you can help them..."
+                                placeholder={t("forms.profile.bioExample")}
                                 placeholderTextColor={colors.textMuted}
                                 style={[styles.input, styles.textArea]}
                                 value={bio}
@@ -94,9 +98,9 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                         </View>
 
                         <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Years of Experience</Text>
+                            <Text style={styles.label}>{t("forms.profile.years")}</Text>
                             <View style={styles.experienceStepper}>
-                                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label: "Years of Experience" })}
+                                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label: t("forms.profile.years") })}
                                     onPress={() => {
                                         const val = parseInt(experience) || 0;
                                         if (val > 0) setExperience((val - 1).toString());
@@ -107,9 +111,9 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                                 </Pressable>
                                 <View style={styles.experienceDisplay}>
                                     <Text style={styles.experienceValue}>{experience || "0"}</Text>
-                                    <Text style={styles.experienceUnit}>YEARS</Text>
+                                    <Text style={styles.experienceUnit}>{t("forms.profile.yearsUnit")}</Text>
                                 </View>
-                                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label: "Years of Experience" })}
+                                <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label: t("forms.profile.years") })}
                                     onPress={() => {
                                         const val = parseInt(experience) || 0;
                                         setExperience((val + 1).toString());
@@ -122,7 +126,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                         </View>
 
                         <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Your Specialties (Select all that apply)</Text>
+                            <Text style={styles.label}>{t("forms.profile.specialtiesPick")}</Text>
                             <View style={styles.specialtyGrid}>
                                 {SPECIALTIES.map((s) => (
                                     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selectedSpecialties.includes(s) }}
@@ -136,7 +140,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                                         <Text style={[
                                             styles.specialtyText,
                                             selectedSpecialties.includes(s) && styles.specialtyTextActive
-                                        ]}>{s}</Text>
+                                        ]}>{specialtyKey(s) ? t(specialtyKey(s) as string) : s}</Text>
                                     </Pressable>
                                 ))}
                             </View>
@@ -151,7 +155,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
                                 <ActivityIndicator color={colors.primaryText} />
                             ) : (
                                 <>
-                                    <Text style={styles.finishBtnText}>COMPLETE SETUP</Text>
+                                    <Text style={styles.finishBtnText}>{t("forms.profile.finish")}</Text>
                                     <Ionicons name="checkmark-circle" size={20} color={colors.primaryText} />
                                 </>
                             )}
@@ -162,7 +166,7 @@ export function CoachCompleteProfileScreen({ onComplete }: CoachCompleteProfileS
 
                     <View style={styles.infoBox}>
                         <Ionicons name="shield-checkmark" size={18} color={colors.success} />
-                        <Text style={styles.infoText}>Your profile will be public in the 'Find a Coach' section for trainees.</Text>
+                        <Text style={styles.infoText}>{t("forms.profile.public")}</Text>
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
@@ -287,7 +291,6 @@ const styles = StyleSheet.create({
         color: colors.primaryText,
         fontWeight: "900",
         fontSize: 14,
-        letterSpacing: 1,
     },
     disabledButton: {
         opacity: 0.5,

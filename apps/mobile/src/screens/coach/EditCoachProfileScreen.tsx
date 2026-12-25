@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { specialtyKey } from "../../features/coaching/specialties";
 import i18n from "../../i18n";
 import { ToastService } from "../../components/Toast";
 import { useState } from "react";
@@ -21,6 +23,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useEffect } from "react";
 
 export function EditCoachProfileScreen() {
+    const { t } = useTranslation();
   /* Android resizes for the keyboard but does not scroll the focused
      field into view; this does. See the hook for why. */
   const { scrollRef, onScroll } = useScrollToFocusedInput();
@@ -77,7 +80,7 @@ export function EditCoachProfileScreen() {
 
     const handleSave = async () => {
         if (!name.trim() || !bio.trim() || specialties.length === 0) {
-            ToastService.error("Missing Info", "Please fill in your name, bio, and at least one specialty.");
+            ToastService.error(t("forms.profile.missing"), t("forms.profile.missingHelp"));
             return;
         }
 
@@ -97,26 +100,26 @@ export function EditCoachProfileScreen() {
                 updatedAt: serverTimestamp()
             }, { merge: true });
 
-            ToastService.success("Success", "Profile updated successfully!");
+            ToastService.success(t("forms.profile.saved"), t("forms.profile.savedHelp"));
             navigation.goBack();
         } catch (error) {
             console.error(error);
-            ToastService.error("Error", "Failed to save profile.");
+            ToastService.error(t("forms.common.notSaved"), t("forms.common.tryAgain"));
         } finally {
             setIsSaving(false);
         }
     };
 
     if (isLoading) return (
-        <ScreenShell title="Edit profile" centered>
+        <ScreenShell title={t("forms.profile.editTitle")} centered>
             <ActivityIndicator color={colors.primary} />
         </ScreenShell>
     );
 
     return (
         <ScreenShell
-            title="Edit coach profile"
-            subtitle="Update your professional brand"
+            title={t("forms.profile.editTitle")}
+            subtitle={t("forms.profile.setupHelp")}
             contentStyle={styles.shellContent}
         >
             <ScrollView
@@ -125,10 +128,10 @@ export function EditCoachProfileScreen() {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.section}>
-                    <Text style={styles.label}>Display Name</Text>
-                    <TextInput accessibilityLabel="Display Name"
+                    <Text style={styles.label}>{t("forms.profile.name")}</Text>
+                    <TextInput accessibilityLabel={t("forms.profile.name")}
                         style={styles.input}
-                        placeholder="Your full name"
+                        placeholder={t("forms.profile.nameExample")}
                         placeholderTextColor={colors.textDim}
                         value={name}
                         onChangeText={setName}
@@ -136,10 +139,10 @@ export function EditCoachProfileScreen() {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.label}>Professional Bio</Text>
-                    <TextInput accessibilityLabel="Professional Bio"
+                    <Text style={styles.label}>{t("forms.profile.bio")}</Text>
+                    <TextInput accessibilityLabel={t("forms.profile.bio")}
                         style={[styles.input, styles.textArea]}
-                        placeholder="Tell trainees about your philosophy and results..."
+                        placeholder={t("forms.profile.bioExample")}
                         placeholderTextColor={colors.textDim}
                         multiline
                         numberOfLines={4}
@@ -149,9 +152,9 @@ export function EditCoachProfileScreen() {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.label}>Years of Experience</Text>
+                    <Text style={styles.label}>{t("forms.profile.years")}</Text>
                     <View style={styles.stepperContainer}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label: "Years of Experience" })}
+                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.decrease", { label: t("forms.profile.years") })}
                             style={styles.stepperBtn}
                             onPress={() => setExperience(Math.max(0, experience - 1))}
                         >
@@ -159,9 +162,9 @@ export function EditCoachProfileScreen() {
                         </Pressable>
                         <View style={styles.stepperValue}>
                             <Text style={styles.stepperText}>{experience}</Text>
-                            <Text style={styles.stepperSubtext}>YEARS</Text>
+                            <Text style={styles.stepperSubtext}>{t("forms.profile.yearsUnit")}</Text>
                         </View>
-                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label: "Years of Experience" })}
+                        <Pressable accessibilityRole="button" accessibilityLabel={i18n.t("a11y.increase", { label: t("forms.profile.years") })}
                             style={styles.stepperBtn}
                             onPress={() => setExperience(experience + 1)}
                         >
@@ -171,17 +174,17 @@ export function EditCoachProfileScreen() {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.label}>Areas of Expertise</Text>
+                    <Text style={styles.label}>{t("forms.profile.specialties")}</Text>
                     <View style={styles.specialtyInputRow}>
-                        <TextInput accessibilityLabel="Add a specialty"
+                        <TextInput accessibilityLabel={t("forms.profile.addSpecialty")}
                             style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                            placeholder="Add a specialty (e.g. Powerlifting)"
+                            placeholder={t("forms.profile.addSpecialty")}
                             placeholderTextColor={colors.textDim}
                             value={newSpecialty}
                             onChangeText={setNewSpecialty}
                             onSubmitEditing={handleAddSpecialty}
                         />
-                        <Pressable accessibilityRole="button" accessibilityLabel="Add this specialty" style={styles.addMiniBtn} onPress={handleAddSpecialty}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t("forms.profile.addSpecialty")} style={styles.addMiniBtn} onPress={handleAddSpecialty}>
                             <Ionicons name="add" size={24} color={colors.primaryText} />
                         </Pressable>
                     </View>
@@ -193,7 +196,7 @@ export function EditCoachProfileScreen() {
                                 style={styles.tag}
                                 onPress={() => removeSpecialty(s)}
                             >
-                                <Text style={styles.tagText}>{s}</Text>
+                                <Text style={styles.tagText}>{specialtyKey(s) ? t(specialtyKey(s) as string) : s}</Text>
                                 <Ionicons name="close-circle" size={14} color={colors.primary} style={{ marginStart: 4 }} />
                             </Pressable>
                         ))}
@@ -208,7 +211,7 @@ export function EditCoachProfileScreen() {
                     >
                         {isSaving ? <ActivityIndicator color={colors.primaryText} /> : (
                             <>
-                                <Text style={styles.saveBtnText}>SAVE CHANGES</Text>
+                                <Text style={styles.saveBtnText}>{t("forms.profile.save")}</Text>
                                 <Ionicons name="checkmark-done" size={20} color={colors.primaryText} />
                             </>
                         )}
@@ -227,8 +230,6 @@ const styles = StyleSheet.create({
         color: colors.primary,
         fontSize: 12,
         fontWeight: "900",
-        letterSpacing: 1,
-        textTransform: "uppercase",
         paddingStart: 4,
     },
     input: {
@@ -296,7 +297,6 @@ const styles = StyleSheet.create({
         color: colors.primaryText,
         fontWeight: "900",
         fontSize: 15,
-        letterSpacing: 1,
     },
     stepperContainer: {
         flexDirection: "row",
@@ -331,7 +331,6 @@ const styles = StyleSheet.create({
         color: colors.primary,
         fontSize: 12,
         fontWeight: "800",
-        letterSpacing: 1,
         marginTop: -2,
     },
 });

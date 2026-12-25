@@ -1,3 +1,4 @@
+import { keepOrder } from "../../utils/bidi";
 import { addDaysToDateKey, isValidDateKey } from "../../utils/dateKeys";
 
 /**
@@ -23,11 +24,10 @@ export type WeightTrend = {
 export const MIN_WEIGH_INS = 2;
 
 /**
- * "+0.5" or "-0.7", kept in one piece inside Arabic text. Without the isolate
- * marks the sign, the number and the unit change places.
+ * "+0.5" or "-0.7", kept in one piece inside Arabic text.
  */
 export const signedChange = (changeKg: number, text: string = String(changeKg)): string =>
-  `\u2066${changeKg > 0 ? "+" : ""}${text}\u2069`;
+  keepOrder(`${changeKg > 0 ? "+" : ""}${text}`);
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 

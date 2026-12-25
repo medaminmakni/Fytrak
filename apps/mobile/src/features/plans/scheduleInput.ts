@@ -7,6 +7,7 @@
  * every prescription written before Phase D is in that state. Only a non-blank
  * value that is not a real calendar date is an error.
  */
+import { figures, say } from "../../i18n/say";
 import { isValidDateKey } from "../../utils/dateKeys";
 
 export type ScheduleInputResult =
@@ -25,10 +26,10 @@ export const parseScheduleDateInput = (raw: string | null | undefined): Schedule
   if (value.length === 0) return { ok: true, scheduledDateKey: null };
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return { ok: false, message: "Use the format YYYY-MM-DD, or leave it blank for an unscheduled plan." };
+    return { ok: false, message: say("forms.date.format") };
   }
   if (!isValidDateKey(value)) {
-    return { ok: false, message: `${value} is not a real date.` };
+    return { ok: false, message: say("forms.date.notReal", { value: figures(value) }) };
   }
   return { ok: true, scheduledDateKey: value };
 };

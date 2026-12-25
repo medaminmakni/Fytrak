@@ -174,7 +174,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 15,
     fontWeight: "700",
-    letterSpacing: 0.2,
   },
   destructiveLabel: {
     color: colors.danger,

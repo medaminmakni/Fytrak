@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.surface,
   },
-  title: { color: colors.textSecondary, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
+  title: { color: colors.textSecondary, fontSize: 12, fontWeight: "800" },
   row: { flexDirection: "row", gap: spacing.sm },
   option: {
     flex: 1,

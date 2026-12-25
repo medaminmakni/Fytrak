@@ -1,5 +1,6 @@
 import type { PrescribedWorkout, WorkoutSet } from "../../types/domain";
 import { prescriptionSets } from "../workouts/prescriptionSets";
+import { exerciseKey } from "../workouts/exerciseNames";
 
 /**
  * One logged session, read against what was asked.
@@ -132,7 +133,9 @@ export type SourceLinkedWorkout = {
 };
 
 export type WorkoutReviewPlan = {
-  sourceLabel: string;
+  /** Where the session came from, for the screen to say in the reader's language. */
+  source: "prescribed" | "program" | "logged" | "unavailable";
+  sourceTitle: string | null;
   plannedExercises: PlannedExercise[];
   sourceStatus: "unlinked" | "exact" | "unavailable";
 };
@@ -202,10 +205,11 @@ export const resolveWorkoutReviewPlan = (
   if (workout?.sourceType !== "program" && workout?.sourcePrescriptionId) {
     const prescription = prescriptions.find((item) => item.id === workout.sourcePrescriptionId);
     if (!prescription) {
-      return { sourceLabel: "Prescribed session", plannedExercises: [], sourceStatus: "unavailable" };
+      return { source: "prescribed", sourceTitle: null, plannedExercises: [], sourceStatus: "unavailable" };
     }
     return {
-      sourceLabel: `${prescription.title} - Prescribed session`,
+      source: "prescribed",
+      sourceTitle: prescription.title,
       plannedExercises: toReviewExercises((prescription.exercises ?? []).map((exercise) => ({
         name: exercise.name,
         suggestedSets: prescriptionSets(exercise),
@@ -220,14 +224,14 @@ export const resolveWorkoutReviewPlan = (
   if (workout?.sourceType !== "program") {
     // Older daily-prescription logs did not persist their prescription id, so
     // calling every unlinked log "manual" would invent provenance.
-    return { sourceLabel: "Logged session", plannedExercises: [], sourceStatus: "unlinked" };
+    return { source: "logged", sourceTitle: null, plannedExercises: [], sourceStatus: "unlinked" };
   }
 
   const programId = workout.sourceProgramId;
   const sessionId = workout.sourceProgramSessionId;
   const sourceDateKey = workout.sourceScheduledDateKey;
   if (!programId || !sessionId || !sourceDateKey || sourceDateKey !== selectedDateKey) {
-    return { sourceLabel: "Program source unavailable", plannedExercises: [], sourceStatus: "unavailable" };
+    return { source: "unavailable", sourceTitle: null, plannedExercises: [], sourceStatus: "unavailable" };
   }
 
   const program = (programs ?? []).find((candidate) => candidate.id === programId);
@@ -235,22 +239,18 @@ export const resolveWorkoutReviewPlan = (
     ?.flatMap((week) => week.sessions ?? [])
     .find((candidate) => candidate.id === sessionId);
   if (!session) {
-    return { sourceLabel: "Program source unavailable", plannedExercises: [], sourceStatus: "unavailable" };
+    return { source: "unavailable", sourceTitle: null, plannedExercises: [], sourceStatus: "unavailable" };
   }
 
   const isCurrentPrescription = currentProgramSession?.programId === programId
     && currentProgramSession?.sessionId === sessionId;
   return {
-    sourceLabel: isCurrentPrescription
-      ? `${session.title} - Prescribed session`
-      : `${session.title} - Program session`,
+    source: isCurrentPrescription ? "prescribed" : "program",
+    sourceTitle: session.title,
     plannedExercises: toReviewExercises(session.exercises ?? []),
     sourceStatus: "exact",
   };
 };
-
-/** Case- and space-insensitive, so "Incline DB Press" matches "incline db press". */
-const normalise = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, " ");
 
 const meanRpe = (sets: WorkoutSet[]): { average: number | null; rated: number } => {
   const values = sets
@@ -275,7 +275,7 @@ export const buildSessionReview = (
 ): SessionReview => {
   const plannedByName = new Map<string, PlannedExercise>();
   planned.forEach((exercise) => {
-    if (exercise?.name) plannedByName.set(normalise(exercise.name), exercise);
+    if (exercise?.name) plannedByName.set(exerciseKey(exercise.name), exercise);
   });
 
   const seen = new Set<string>();
@@ -285,7 +285,7 @@ export const buildSessionReview = (
 
   (logged ?? []).forEach((exercise) => {
     if (!exercise?.name) return;
-    const key = normalise(exercise.name);
+    const key = exerciseKey(exercise.name);
     seen.add(key);
 
     /*
@@ -338,7 +338,7 @@ export const buildSessionReview = (
   });
 
   const notDone = planned
-    .filter((exercise) => exercise?.name && !seen.has(normalise(exercise.name)))
+    .filter((exercise) => exercise?.name && !seen.has(exerciseKey(exercise.name)))
     .map((exercise) => exercise.name);
 
   const plannedSetTotals = planned

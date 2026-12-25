@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../theme/colors";
 import { iconSize, radius, spacing, typography } from "../../../theme/tokens";
-import { readCheckIn, SORE_AREA_LABEL, type StoredCheckIn } from "../../workouts/checkIn";
+import { readCheckIn, type StoredCheckIn } from "../../workouts/checkIn";
 
 type SessionCheckInCardProps = {
   checkIn: StoredCheckIn | undefined;
@@ -22,19 +23,20 @@ type SessionCheckInCardProps = {
  * Nothing is scored. Facts and a flag; the coach decides.
  */
 export function SessionCheckInCard({ checkIn, sessionLabel }: SessionCheckInCardProps) {
+  const { t } = useTranslation();
   const model = readCheckIn(checkIn);
 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         {/* The day owns the "How it felt" heading; this names its session. */}
-        <Text style={styles.title}>{sessionLabel ?? "How it felt"}</Text>
+        <Text style={styles.title}>{sessionLabel ?? t("clientDay.howItFelt")}</Text>
       </View>
 
       {!model.answered ? (
         // A session saved without the check-in, or one logged before the
         // check-in existed. Neither means "they felt fine".
-        <Text style={styles.absent}>Not answered</Text>
+        <Text style={styles.absent}>{t("clientDay.notAnswered")}</Text>
       ) : (
         <>
           {/*
@@ -45,28 +47,28 @@ export function SessionCheckInCard({ checkIn, sessionLabel }: SessionCheckInCard
             <View style={styles.painBanner}>
               <Ionicons name="alert-circle" size={iconSize.md} color={colors.warning} />
               <View style={styles.painCopy}>
-                <Text style={styles.painTitle}>Pain reported</Text>
+                <Text style={styles.painTitle}>{t("clientDay.painReported")}</Text>
                 {model.painNote ? <Text style={styles.painNote}>“{model.painNote}”</Text> : null}
               </View>
             </View>
           ) : null}
 
           <View style={styles.grid}>
-            <Metric label="Energy" value={model.energy === null ? null : `${model.energy}/5`} />
-            <Metric label="Mood" value={model.mood === null ? null : `${model.mood}/5`} />
+            <Metric label={t("clientDay.energy")} value={model.energy === null ? null : `${model.energy}/5`} />
+            <Metric label={t("clientDay.mood")} value={model.mood === null ? null : `${model.mood}/5`} />
             <Metric
-              label="Sleep"
-              value={model.sleepHours === null ? null : `${model.sleepHours}h`}
+              label={t("clientDay.sleep")}
+              value={model.sleepHours === null ? null : t("clientDay.hours", { value: model.sleepHours })}
             />
           </View>
 
           {model.soreAreas.length > 0 ? (
             <View style={styles.soreBlock}>
-              <Text style={styles.soreLabel}>Sore</Text>
+              <Text style={styles.soreLabel}>{t("clientDay.sore")}</Text>
               <View style={styles.soreRow}>
                 {model.soreAreas.map((area) => (
                   <View key={area} style={styles.soreChip}>
-                    <Text style={styles.soreChipText}>{SORE_AREA_LABEL[area]}</Text>
+                    <Text style={styles.soreChipText}>{t(`checkIn.area.${area}`)}</Text>
                   </View>
                 ))}
               </View>
@@ -78,13 +80,13 @@ export function SessionCheckInCard({ checkIn, sessionLabel }: SessionCheckInCard
              * were the same question — it says how much, never where.
              */
             <View style={styles.soreBlock}>
-              <Text style={styles.soreLabel}>Soreness (older format)</Text>
-              <Text style={styles.legacyValue}>{model.legacySoreness}/5 — no area recorded</Text>
+              <Text style={styles.soreLabel}>{t("clientDay.soreOld")}</Text>
+              <Text style={styles.legacyValue}>{t("clientDay.soreOldValue", { value: model.legacySoreness })}</Text>
             </View>
           ) : null}
 
           {model.painFlagged === false ? (
-            <Text style={styles.noPain}>No pain reported</Text>
+            <Text style={styles.noPain}>{t("clientDay.noPain")}</Text>
           ) : null}
         </>
       )}
@@ -93,12 +95,13 @@ export function SessionCheckInCard({ checkIn, sessionLabel }: SessionCheckInCard
 }
 
 function Metric({ label, value }: { label: string; value: string | null }) {
+  const { t } = useTranslation();
   const unanswered = value === null;
   return (
     <View
       style={styles.metric}
       accessible
-      accessibilityLabel={`${label} ${unanswered ? "not answered" : value}`}
+      accessibilityLabel={`${label} ${unanswered ? t("clientDay.notAnswered") : value}`}
     >
       <Text style={[styles.metricValue, unanswered && styles.metricUnanswered]}>
         {unanswered ? "—" : value}

@@ -39,7 +39,7 @@ export function NutritionIntelligenceCard({ meals, targets, totals, hasTargets =
             <Typography variant="h2" style={styles.mealName} numberOfLines={2}>{meal.name}</Typography>
             {meal.time ? <Typography variant="label" color={colors.textFaint}>{meal.time}</Typography> : null}
           </View>
-          <Typography variant="label" color={colors.primary} style={styles.mealCals}>{meal.calories} kcal</Typography>
+          <Typography variant="label" color={colors.primary} style={styles.mealCals}>{t("weekly.kcal", { value: meal.calories })}</Typography>
         </View>
       ))}
     </View>
@@ -51,7 +51,7 @@ export function NutritionIntelligenceCard({ meals, targets, totals, hasTargets =
         <View style={[styles.iconBox, { backgroundColor: 'rgba(255, 204, 0, 0.1)' }]}>
           <Ionicons name="stats-chart" size={14} color={colors.primary} />
         </View>
-        <Typography variant="label" color={colors.primary} style={styles.title}>NUTRITION SUMMARY</Typography>
+        <Typography variant="label" color={colors.primary} style={styles.title}>{t("clientDay.nutrition")}</Typography>
       </View>
       {!hasTargets ? (
         <View style={styles.card}>
@@ -69,9 +69,9 @@ export function NutritionIntelligenceCard({ meals, targets, totals, hasTargets =
           <NutritionRing current={totals.calories} target={targets.calories} />
           <View style={styles.ringSideStats}>
             <View style={styles.macrosRow}>
-              <MacroItem label="P" current={totals.protein} target={targets.protein} color={colors.success} icon="flash" />
-              <MacroItem label="C" current={totals.carbs} target={targets.carbs} color={colors.primary} icon="restaurant" />
-              <MacroItem label="F" current={totals.fats} target={targets.fats} color={colors.danger} icon="water" />
+              <MacroItem label={t("nutrition.protein")} current={totals.protein} target={targets.protein} color={colors.success} icon="flash" />
+              <MacroItem label={t("nutrition.carbs")} current={totals.carbs} target={targets.carbs} color={colors.primary} icon="restaurant" />
+              <MacroItem label={t("nutrition.fats")} current={totals.fats} target={targets.fats} color={colors.danger} icon="water" />
             </View>
           </View>
         </View>
@@ -86,11 +86,11 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 4 },
   iconBox: { width: 26, height: 26, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
+  title: { fontSize: 12, fontWeight: '900' },
   card: { backgroundColor: colors.surfaceMuted, borderRadius: radius["2xl"], padding: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong },
-  ringContainer: { flexDirection: 'row', alignItems: 'center', gap: 20 },
-  ringSideStats: { flex: 1 },
-  macrosRow: { flexDirection: 'row', gap: 8 },
+  ringContainer: { alignItems: 'center', gap: spacing.lg },
+  ringSideStats: { alignSelf: 'stretch' },
+  macrosRow: { flexDirection: 'row', gap: spacing.md },
   mealList: { marginTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: spacing.lg, gap: spacing.md },
   mealItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   mealPhoto: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.bgDark },

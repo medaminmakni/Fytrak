@@ -36,7 +36,7 @@ export const MetricCard = memo(({ icon, label, value, unit, color }: MetricCardP
           {value} <Typography style={styles.unit}>{unit}</Typography>
         </Typography>
         <Typography variant="label" color={colors.textMuted} style={styles.label}>
-          {label.toUpperCase()}
+          {label}
         </Typography>
       </View>
     </Surface>

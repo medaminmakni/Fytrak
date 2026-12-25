@@ -1,5 +1,6 @@
 import type { WorkoutLog, WorkoutSet } from "../../services/userSession";
 import type { ActiveWorkoutExerciseDraft } from "./activeWorkoutDraft";
+import { exerciseKey } from "./exerciseNames";
 
 export type CompletedWorkoutExercise = {
   name: string;
@@ -80,12 +81,12 @@ export function getLatestExercisePerformance(
   exerciseName: string,
   workoutHistory: WorkoutLog[]
 ): ExercisePreviousPerformance | null {
-  const normalizedName = exerciseName.trim().toLowerCase();
-  if (!normalizedName) return null;
+  const wanted = exerciseKey(exerciseName);
+  if (!wanted) return null;
 
   for (const workout of workoutHistory) {
     const match = workout.exercises.find((exercise) => {
-      return exercise.name.trim().toLowerCase() === normalizedName;
+      return exerciseKey(exercise.name) === wanted;
     });
 
     if (match) {
@@ -116,11 +117,11 @@ export function getBestEstimatedOneRepMaxForExercise(
   exerciseName: string,
   workoutHistory: WorkoutLog[]
 ): number {
-  const normalizedName = exerciseName.trim().toLowerCase();
-  if (!normalizedName) return 0;
+  const wanted = exerciseKey(exerciseName);
+  if (!wanted) return 0;
 
   return workoutHistory.reduce((best, workout) => {
-    const exercise = workout.exercises.find((item) => item.name.trim().toLowerCase() === normalizedName);
+    const exercise = workout.exercises.find((item) => exerciseKey(item.name) === wanted);
     if (!exercise) return best;
 
     const bestInWorkout = exercise.sets.reduce((setBest, set) => {
@@ -139,14 +140,14 @@ export function detectWorkoutPersonalRecords(
 
   workoutHistory.forEach((workout) => {
     workout.exercises.forEach((exercise) => {
-      const key = exercise.name.trim().toLowerCase();
+      const key = exerciseKey(exercise.name);
       const bestInWorkout = exercise.sets.reduce((best, set) => Math.max(best, estimateOneRepMax(set)), 0);
       previousBestByExercise.set(key, Math.max(previousBestByExercise.get(key) || 0, bestInWorkout));
     });
   });
 
   return completedExercises.flatMap((exercise) => {
-    const key = exercise.name.trim().toLowerCase();
+    const key = exerciseKey(exercise.name);
     const currentBest = exercise.sets.reduce((best, set) => Math.max(best, estimateOneRepMax(set)), 0);
     const previousBest = previousBestByExercise.get(key) || 0;
 

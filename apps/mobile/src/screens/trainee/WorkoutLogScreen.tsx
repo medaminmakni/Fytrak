@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
   addSetBtn: { minHeight: touchTarget.min, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: spacing.sm, gap: spacing.xs },
   addSetText: { color: colors.primary, ...typography.label },
   addExBtn: { minHeight: 56, backgroundColor: colors.surface, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", borderStyle: "dashed", borderWidth: 1, borderColor: "#333", gap: 10, marginBottom: spacing.xl },
-  addExText: { color: colors.primary, fontWeight: "900", fontSize: 13, letterSpacing: 0.5 },
+  addExText: { color: colors.primary, fontWeight: "900", fontSize: 13 },
   finishBtnText: { color: colors.primaryText, ...typography.button, fontSize: 16 },
   /* `workoutActionDock` removed with the absolute FINISH dock. */
   dockFinishBtn: { minHeight: 56, borderRadius: radius.lg, backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },

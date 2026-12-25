@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { ActivityIndicator, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { colors } from "../theme/colors";
 import { spacing, typography } from "../theme/tokens";
@@ -24,10 +25,11 @@ type LoaderProps = {
  */
 export function Loader({
   variant = "screen",
-  label = "Loading",
+  label: givenLabel,
   showLabel = false,
   style,
 }: LoaderProps) {
+  const label = givenLabel ?? i18n.t("coachDash.dimension.loading");
   return (
     <View
       style={[variant === "screen" ? styles.screen : styles.inline, style]}

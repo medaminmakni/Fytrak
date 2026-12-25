@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { backChevron } from "../../../utils/rtl";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -32,11 +34,7 @@ type Props = {
   onClose: () => void;
 };
 
-const SET_TYPES: { value: WorkoutSetType; label: string }[] = [
-  { value: "WEIGHT_REPS", label: "Weight × reps" },
-  { value: "BODYWEIGHT", label: "Bodyweight" },
-  { value: "TIME", label: "Time" },
-];
+const SET_TYPES: WorkoutSetType[] = ["WEIGHT_REPS", "BODYWEIGHT", "TIME"];
 
 const newSet = (type: WorkoutSetType): ProgramSuggestedSet => ({ type });
 
@@ -69,6 +67,7 @@ const newSet = (type: WorkoutSetType): ProgramSuggestedSet => ({ type });
 export function SessionExerciseEditor({
   visible, sessionTitle, dateLabel, exercises, onChange, onClose,
 }: Props) {
+  const { t } = useTranslation();
   const [searchFor, setSearchFor] = useState<number | null>(null);
   const { query, setQuery, filteredExercises, isSearching, searchFailure, retry, loadMore, hasMore, isLoadingMore } =
     useExerciseSearch();
@@ -118,8 +117,8 @@ export function SessionExerciseEditor({
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={styles.header}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Done" style={styles.headerBtn}>
-            <Ionicons name="chevron-back" size={iconSize.lg} color={colors.text} />
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("forms.editor.done")} style={styles.headerBtn}>
+            <Ionicons name={backChevron} size={iconSize.lg} color={colors.text} />
           </Pressable>
           <View style={styles.grow}>
             <Typography variant="h2" numberOfLines={1}>{sessionTitle}</Typography>
@@ -128,7 +127,7 @@ export function SessionExerciseEditor({
               "day 2" means; the integer stays the persisted truth underneath.
             */}
             <Typography variant="label" color={colors.textSecondary}>
-              {dateLabel ?? "No date — set the program start date"}
+              {dateLabel ?? t("forms.editor.noDate")}
             </Typography>
           </View>
         </View>
@@ -136,7 +135,7 @@ export function SessionExerciseEditor({
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {exercises.length === 0 ? (
             <Typography variant="label" color={colors.textTertiary}>
-              No exercises yet. A session must have at least one before the program can be assigned.
+              {t("forms.editor.empty")}
             </Typography>
           ) : null}
 
@@ -147,7 +146,7 @@ export function SessionExerciseEditor({
                 key={exercise.id ?? `${exercise.name}-${exIdx}`}
                 mode="prescribe"
                 /* Programs support all four; logging's segment offers three. */
-                setTypes={SET_TYPES.map((entry) => entry.value)}
+                setTypes={SET_TYPES}
                 ex={{
                   name: exercise.name,
                   type,
@@ -183,10 +182,10 @@ export function SessionExerciseEditor({
                       style={styles.input}
                       value={exercise.instructions ?? ""}
                       onChangeText={(v) => patch(exIdx, { instructions: v })}
-                      placeholder="Instructions for this exercise (optional)"
+                      placeholder={t("forms.editor.instructions")}
                       placeholderTextColor={colors.textTertiary}
                       multiline
-                      accessibilityLabel="Exercise instructions"
+                      accessibilityLabel={t("forms.editor.instructions")}
                     />
                     <RestField
                       value={exercise.restTimeSec}
@@ -215,10 +214,10 @@ export function SessionExerciseEditor({
             }}
             style={styles.addExercise}
             accessibilityRole="button"
-            accessibilityLabel="Add an exercise"
+            accessibilityLabel={t("forms.common.addExercise")}
           >
             <Ionicons name="add" size={iconSize.md} color={colors.primary} />
-            <Typography variant="button" color={colors.primary}>Add exercise</Typography>
+            <Typography variant="button" color={colors.primary}>{t("forms.common.addExercise")}</Typography>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>

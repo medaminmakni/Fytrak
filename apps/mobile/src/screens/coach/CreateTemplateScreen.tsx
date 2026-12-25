@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ToastService } from "../../components/Toast";
 import { useEffect, useState } from "react";
 import {
@@ -29,6 +30,7 @@ import { MealDetailsForm } from "../../features/nutrition/components/MealDetails
 import { parseDecimal } from "../../utils/decimal";
 
 export function CreateTemplateScreen() {
+    const { t } = useTranslation();
     const route = useRoute<any>();
     const navigation = useNavigation();
     const { type = "workout", template } = route.params ?? {}; // template is present if editing
@@ -127,14 +129,14 @@ export function CreateTemplateScreen() {
 
     const handleSave = async () => {
         if (!title.trim()) {
-            ToastService.error("Missing Title", "Please give this template a name.");
+            ToastService.error(t("forms.common.missingTitle"), t("forms.template.nameMissing"));
             return;
         }
 
         try {
             setIsSubmitting(true);
             const user = auth.currentUser;
-            if (!user) throw new Error("No coach session");
+            if (!user) throw new Error(t("forms.common.signedOut"));
 
             /*
              * Written in the shape every existing reader already expects —
@@ -162,7 +164,7 @@ export function CreateTemplateScreen() {
                     title: title.trim(),
                     data: templateData
                 });
-                ToastService.success("Template updated", "Your library is up to date.");
+                ToastService.success(t("forms.template.updated"), t("forms.template.updatedHelp"));
                     navigation.goBack();
             } else {
                 await saveCoachTemplate(user.uid, {
@@ -170,12 +172,12 @@ export function CreateTemplateScreen() {
                     type,
                     data: templateData
                 });
-                ToastService.success("Template saved", "You can reuse it from your library.");
+                ToastService.success(t("forms.template.saved"), t("forms.template.savedHelp"));
                     navigation.goBack();
             }
         } catch (error) {
             console.error(error);
-            ToastService.error("Error", "Failed to save template.");
+            ToastService.error(t("forms.common.notSaved"), t("forms.common.tryAgain"));
         } finally {
             setIsSubmitting(false);
         }
@@ -183,16 +185,18 @@ export function CreateTemplateScreen() {
 
     return (
         <ScreenShell
-            title={template ? `Edit Template` : `New ${type === "workout" ? "Workout" : "Meal"} Template`}
-            subtitle={template ? "Modify your existing program" : "Create a reusable program for your roster"}
+            title={template
+                ? t("forms.template.edit")
+                : type === "workout" ? t("forms.template.newWorkout") : t("forms.template.newMeal")}
+            subtitle={t("forms.template.help")}
             contentStyle={styles.shellContent}
         >
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.card}>
-                    <Text style={styles.label}>Template Title</Text>
-                    <TextInput accessibilityLabel="Template Title"
+                    <Text style={styles.label}>{t("forms.template.name")}</Text>
+                    <TextInput accessibilityLabel={t("forms.template.name")}
                         style={styles.titleInput}
-                        placeholder={`e.g. ${type === "workout" ? "Leg Day Power" : "Post-Workout Fuel"}`}
+                        placeholder={type === "workout" ? t("forms.template.workoutExample") : t("forms.template.mealExample")}
                         placeholderTextColor={colors.textDim}
                         value={title}
                         onChangeText={setTitle}
@@ -203,7 +207,7 @@ export function CreateTemplateScreen() {
                     <>
                         <View style={styles.cardHeader}>
                             <Ionicons name="list" size={18} color={colors.primary} />
-                            <Typography variant="h2">Exercises</Typography>
+                            <Typography variant="h2">{t("forms.common.exercises")}</Typography>
                         </View>
 
                         {/*
@@ -271,7 +275,7 @@ export function CreateTemplateScreen() {
 
                         <Pressable accessibilityRole="button" style={styles.addBtn} onPress={addExercise}>
                             <Ionicons name="add-circle" size={24} color={colors.primary} />
-                            <Text style={styles.addBtnText}>ADD EXERCISE</Text>
+                            <Text style={styles.addBtnText}>{t("forms.common.addExercise")}</Text>
                         </Pressable>
                     </>
                 ) : (
@@ -292,7 +296,7 @@ export function CreateTemplateScreen() {
                         <MealDetailsForm
                             name={mealData.description}
                             onNameChange={(v) => setMealData({ ...mealData, description: v })}
-                            namePlaceholder="Meal Name..."
+                            namePlaceholder={t("forms.template.mealName")}
                             calories={macroText.calories}
                             protein={macroText.protein}
                             carbs={macroText.carbs}
@@ -313,7 +317,7 @@ export function CreateTemplateScreen() {
                     >
                         {isSubmitting ? <ActivityIndicator color={colors.primaryText} /> : (
                             <>
-                                <Text style={styles.saveBtnText}>{template ? "UPDATE TEMPLATE" : "SAVE TO LIBRARY"}</Text>
+                                <Text style={styles.saveBtnText}>{template ? t("forms.template.update") : t("forms.template.save")}</Text>
                                 <Ionicons name="bookmark" size={20} color={colors.primaryText} />
                             </>
                         )}
@@ -366,7 +370,7 @@ const styles = StyleSheet.create({
         borderColor: colors.surfaceInset,
         gap: 8,
     },
-    label: { color: colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 1, textTransform: "uppercase" },
+    label: { color: colors.primary, fontSize: 12, fontWeight: "900" },
     titleInput: { color: "#ffffff", fontSize: 20, fontWeight: "800", paddingVertical: 8 },
     exerciseCard: { backgroundColor: colors.surfaceInset, borderRadius: 20, padding: 20, gap: 16, borderWidth: 1, borderColor: colors.surfaceInset },
     exNameInput: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: "#ffffff", fontSize: 16, fontWeight: "700", borderWidth: 1, borderColor: colors.surfaceInset },
@@ -378,5 +382,5 @@ const styles = StyleSheet.create({
     addBtnText: { color: colors.primary, fontWeight: "900", fontSize: 13 },
     footer: { marginTop: 10 },
     saveBtn: { backgroundColor: colors.primary, borderRadius: 20, height: 64, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 },
-    saveBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 16, letterSpacing: 1 },
+    saveBtnText: { color: colors.primaryText, fontWeight: "900", fontSize: 16 },
 });

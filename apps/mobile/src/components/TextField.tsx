@@ -10,6 +10,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "../theme/colors";
 import { iconSize, radius, spacing, touchTarget, typography } from "../theme/tokens";
 
@@ -50,6 +51,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   },
   ref,
 ) {
+  const { t } = useTranslation();
   const [isObscured, setIsObscured] = useState(password);
   const hasError = Boolean(errorText);
 
@@ -89,7 +91,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           <Pressable
             onPress={() => setIsObscured((previous) => !previous)}
             accessibilityRole="button"
-            accessibilityLabel={isObscured ? "Show password" : "Hide password"}
+            accessibilityLabel={t(isObscured ? "a11y.showPassword" : "a11y.hidePassword")}
             hitSlop={12}
           >
             <Ionicons

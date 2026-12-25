@@ -1,3 +1,4 @@
+import { useLocaleFormat } from "../../i18n/useLocaleFormat";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -24,21 +25,18 @@ type EffectiveOption = {
 };
 
 type KindOption = {
+  /** Also the label: `forms.adjust.<key>`. */
   key: AdjustablePlanKind | "program";
-  label: string;
   icon: keyof typeof Ionicons.glyphMap;
   /** Programs cannot be adjusted in V0. Selectable, but not submittable. */
   disabled?: boolean;
 };
 
 const KINDS: KindOption[] = [
-  { key: "workout", label: "Training", icon: "barbell-outline" },
-  { key: "nutrition", label: "Nutrition", icon: "restaurant-outline" },
-  { key: "program", label: "Program", icon: "calendar-outline", disabled: true },
+  { key: "workout", icon: "barbell-outline" },
+  { key: "nutrition", icon: "restaurant-outline" },
+  { key: "program", icon: "calendar-outline", disabled: true },
 ];
-
-const PROGRAM_NOTICE =
-  "Program changes require assigning a new program. Existing program days are not rewritten.";
 
 /**
  * The last step of the coaching loop — now one that actually changes something.
@@ -69,10 +67,11 @@ const PROGRAM_NOTICE =
  * they may already have opened it or started training it.
  */
 export function AdjustPlanScreen() {
+  const { t, formatDate } = useLocaleFormat();
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const traineeId: string = route.params?.traineeId || "";
-  const traineeName: string = route.params?.traineeName || "This client";
+  const traineeName: string = route.params?.traineeName || t("forms.common.thisClient");
   const traineeTimezone: string | null = route.params?.traineeTimezone ?? null;
 
   const [kind, setKind] = useState<AdjustablePlanKind | "program">("workout");
@@ -100,21 +99,21 @@ export function AdjustPlanScreen() {
      */
     const nextMonday = nextMondayDateKey(clientToday);
     return [
-      { key: "tomorrow", label: "Tomorrow", dateKey: tomorrow },
+      { key: "tomorrow", label: t("forms.adjust.tomorrow"), dateKey: tomorrow },
       ...(nextMonday === tomorrow
         // Asked on a Sunday, "next Monday" IS tomorrow. Two rows for one day
         // would let the coach pick the same date twice under two names.
         ? []
-        : [{ key: "next-monday", label: "Next Monday", dateKey: nextMonday }]),
+        : [{ key: "next-monday", label: t("forms.adjust.monday"), dateKey: nextMonday }]),
     ];
-  }, [traineeTimezone]);
+  }, [traineeTimezone, t]);
 
   const [effectiveKey, setEffectiveKey] = useState("tomorrow");
   const effective = options.find((option) => option.key === effectiveKey) ?? options[0];
 
   const dateCheck = effective
     ? validateEffectiveDate(effective.dateKey, traineeTimezone)
-    : ({ ok: false, message: "This client's timezone is unknown." } as const);
+    : ({ ok: false, message: t("forms.rule.timezone") } as const);
 
   const isProgram = kind === "program";
 
@@ -155,7 +154,7 @@ export function AdjustPlanScreen() {
 
   return (
     <ScreenShell
-      title="Adjust the plan"
+      title={t("forms.adjust.title")}
       subtitle={traineeName}
       leftActionIcon="chevron-back"
       onLeftAction={() => navigation.goBack()}
@@ -167,7 +166,7 @@ export function AdjustPlanScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>What changes</Text>
+          <Text style={styles.sectionTitle}>{t("forms.adjust.what")}</Text>
           {/*
             Icons and titles carry the category. Nutrition is not green and
             programs are not red — colour here would mean "this is the food one"
@@ -181,7 +180,7 @@ export function AdjustPlanScreen() {
                   key={option.key}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: isActive }}
-                  accessibilityLabel={option.label}
+                  accessibilityLabel={t(`forms.adjust.${option.key}`)}
                   onPress={() => setKind(option.key)}
                   style={[
                     styles.kindChip,
@@ -195,7 +194,7 @@ export function AdjustPlanScreen() {
                     color={isActive ? colors.text : colors.textSecondary}
                   />
                   <Text style={[styles.kindLabel, isActive && styles.kindLabelActive]}>
-                    {option.label}
+                    {t(`forms.adjust.${option.key}`)}
                   </Text>
                 </Pressable>
               );
@@ -210,7 +209,7 @@ export function AdjustPlanScreen() {
           {isProgram ? (
             <View style={styles.warning}>
               <Ionicons name="information-circle-outline" size={iconSize.sm} color={colors.warning} />
-              <Text style={styles.warningText}>{PROGRAM_NOTICE}</Text>
+              <Text style={styles.warningText}>{t("forms.rule.program")}</Text>
             </View>
           ) : null}
         </View>
@@ -221,7 +220,7 @@ export function AdjustPlanScreen() {
             prescription is one day; the old wording promised an ongoing change
             the data model cannot express.
           */}
-          <Text style={styles.sectionTitle}>Schedule replacement for</Text>
+          <Text style={styles.sectionTitle}>{t("forms.adjust.day")}</Text>
           <View style={styles.dateColumn}>
             {options.map((option) => {
               const isActive = effective?.key === option.key;
@@ -231,7 +230,7 @@ export function AdjustPlanScreen() {
                   style={[styles.dateRow, isActive && styles.dateRowActive]}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: isActive }}
-                  accessibilityLabel={`${option.label}, ${option.dateKey}`}
+                  accessibilityLabel={`${option.label}, ${formatDate(option.dateKey) ?? option.dateKey}`}
                   onPress={() => setEffectiveKey(option.key)}
                 >
                   <Ionicons
@@ -244,7 +243,7 @@ export function AdjustPlanScreen() {
                   </Text>
                   {/* Both the human label and the stored key: the coach and the
                       client have to agree on which day this is. */}
-                  <Text style={styles.dateKey}>{option.dateKey}</Text>
+                  <Text style={styles.dateKey}>{formatDate(option.dateKey) ?? option.dateKey}</Text>
                 </Pressable>
               );
             })}
@@ -259,11 +258,11 @@ export function AdjustPlanScreen() {
         </View>
 
         <TextField
-          label="What you're changing"
+          label={t("forms.adjust.summary")}
           value={summary}
           onChangeText={setSummary}
-          placeholder="Four sessions a week down to three"
-          helperText="A short line the client will see with the change."
+          placeholder={t("forms.adjust.summaryExample")}
+          helperText={t("forms.adjust.summaryHelp")}
         />
 
         {/*
@@ -271,12 +270,12 @@ export function AdjustPlanScreen() {
           the thing that makes a decision readable six weeks later.
         */}
         <TextField
-          label="Why"
+          label={t("forms.adjust.why")}
           required
           value={reason}
           onChangeText={setReason}
-          placeholder="He's missed the Saturday session four weeks running."
-          helperText="Saved with the change, so the history explains itself."
+          placeholder={t("forms.adjust.whyExample")}
+          helperText={t("forms.adjust.whyHelp")}
           multiline
           numberOfLines={3}
         />
@@ -284,8 +283,7 @@ export function AdjustPlanScreen() {
         <View style={styles.lockNote}>
           <Ionicons name="lock-closed-outline" size={iconSize.sm} color={colors.textTertiary} />
           <Text style={styles.lockNoteText}>
-            This replaces the plan for that one day only. Every other day stays exactly as it is,
-            and the old plan remains on the record.
+            {t("forms.adjust.oneDay")}
           </Text>
         </View>
 
@@ -295,7 +293,7 @@ export function AdjustPlanScreen() {
           there — atomically, with this revision attached.
         */}
         <PrimaryButton
-          title={kind === "nutrition" ? "Create a revised nutrition plan" : "Create a revised workout"}
+          title={kind === "nutrition" ? t("forms.adjust.nextMeal") : t("forms.adjust.nextWorkout")}
           onPress={handleContinue}
           disabled={!canContinue}
         />

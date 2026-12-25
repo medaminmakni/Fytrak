@@ -84,7 +84,7 @@ const ar: Strings = {
     confirm: "تأكيد",
     cancel: "إلغاء",
     dismiss: "إغلاق",
-    tapToDismiss: "{{title}}. اضغط للإغلاق.",
+    tapToDismiss: "\u200f{{title}}. اضغط للإغلاق.",
     exercise: {
       videoError: "تعذّر فتح الفيديو. حاول مجددًا.",
       video: "فيديو توضيحي",
@@ -99,7 +99,7 @@ const ar: Strings = {
     date: {
       placeholder: "اختر تاريخًا",
       date: "التاريخ",
-      chosenA11y: "{{label}}: {{date}}. تغييره.",
+      chosenA11y: "\u200f{{label}}: {{date}}. تغييره.",
       chooseA11y: "اختر {{label}}",
       aDate: "تاريخًا",
       clearA11y: "مسح التاريخ",

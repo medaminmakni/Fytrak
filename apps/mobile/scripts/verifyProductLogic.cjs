@@ -20,6 +20,26 @@ require.extensions[".ts"] = function compileTypeScript(module, filename) {
 
 const src = path.join(__dirname, "..", "src");
 
+// Plain functions look their sentences up in i18next. English is loaded here so
+// the wording below stays checked; the app itself starts it in src/i18n/index.ts.
+const i18n = require("i18next").default ?? require("i18next");
+const { resources } = require(path.join(src, "i18n", "resources.ts"));
+i18n.init({ resources, lng: "en", fallbackLng: "en", initImmediate: false, interpolation: { escapeValue: false } });
+
+// Every language must keep the same placeholders, or a name or date vanishes.
+const placeholdersOf = (text) => [...new Set(text.match(/{{\w+}}/g) ?? [])].sort().join();
+const comparePlaceholders = (english, other, at) => {
+  for (const key of Object.keys(english)) {
+    const where = `${at}.${key}`;
+    if (typeof english[key] === "object") comparePlaceholders(english[key], other[key], where);
+    // Arabic writes "one" out as a word, so `.one` may drop the number.
+    else if (key !== "one") assert.equal(placeholdersOf(other[key]), placeholdersOf(english[key]), where);
+  }
+};
+for (const language of ["fr", "ar"]) {
+  comparePlaceholders(resources.en.translation, resources[language].translation, language);
+}
+
 const { buildTodayMission } = require(path.join(src, "features", "retention", "todayMission.ts"));
 const {
   describeClientActivity,
@@ -1965,7 +1985,7 @@ assert.equal(buildSessionReview([{ name: "X", sets: [] }], []).rows[0].completed
 
 // ---- Level is a label, never a generator ---------------------------------
 assert.deepEqual(PROGRAM_LEVELS.map((l) => l.value), ["BEGINNER", "INTERMEDIATE", "ADVANCED"]);
-assert.deepEqual(PROGRAM_LEVELS.map((l) => l.label), ["Beginner", "Intermediate", "Advanced"]);
+assert.deepEqual(PROGRAM_LEVELS.map((l) => programLevelLabel(l.value)), ["Beginner", "Intermediate", "Advanced"]);
 // `EXPERT` sat in the type while the picker offered three options — a value no
 // coach could choose and no screen could render. It is gone, not exposed.
 assert.equal(PROGRAM_LEVELS.some((l) => l.value === "EXPERT"), false);
@@ -2409,7 +2429,7 @@ const exactReviewPlan = resolveWorkoutReviewPlan(
   { programId: "prog-1", sessionId: "sess-1" },
 );
 assert.equal(exactReviewPlan.sourceStatus, "exact");
-assert.equal(exactReviewPlan.sourceLabel, "Upper Push A - Prescribed session");
+assert.deepEqual([exactReviewPlan.source, exactReviewPlan.sourceTitle], ["prescribed", "Upper Push A"]);
 assert.equal(exactReviewPlan.plannedExercises[0].targetSets, 3,
   "program suggested sets become the review's planned set count");
 // The ask now carries its unit, so "8 / 8 / 6" cannot be misread as kilos.
@@ -2427,7 +2447,7 @@ const otherProgramReview = resolveWorkoutReviewPlan(
   { programId: "prog-1", sessionId: "sess-1" },
 );
 assert.equal(otherProgramReview.sourceStatus, "exact");
-assert.equal(otherProgramReview.sourceLabel, "Conditioning - Program session");
+assert.deepEqual([otherProgramReview.source, otherProgramReview.sourceTitle], ["program", "Conditioning"]);
 assert.equal(otherProgramReview.plannedExercises[0].name, "Bike",
   "another program is compared to its own session, not today's selected plan");
 
@@ -2438,7 +2458,7 @@ const manualReview = resolveWorkoutReviewPlan(
   { programId: "prog-1", sessionId: "sess-1" },
 );
 assert.equal(manualReview.sourceStatus, "unlinked");
-assert.equal(manualReview.sourceLabel, "Logged session");
+assert.deepEqual([manualReview.source, manualReview.sourceTitle], ["logged", null]);
 assert.deepEqual(manualReview.plannedExercises, [],
   "manual work is actual-only and cannot inherit a program's missed exercises");
 
@@ -2451,7 +2471,7 @@ const dailyPrescriptions = [{
 }];
 const dailyReview = resolveWorkoutReviewPlan({ sourcePrescriptionId: "rx-1" }, [], "2026-08-18", null, dailyPrescriptions);
 assert.equal(dailyReview.sourceStatus, "exact");
-assert.equal(dailyReview.sourceLabel, "Leg day A - Prescribed session");
+assert.deepEqual([dailyReview.source, dailyReview.sourceTitle], ["prescribed", "Leg day A"]);
 assert.equal(dailyReview.plannedExercises[0].targetSets, 2);
 assert.equal(dailyReview.plannedExercises[0].restTime, "90s");
 assert.equal(
@@ -2471,7 +2491,7 @@ for (const unavailableSource of [
     { programId: "prog-1", sessionId: "sess-1" },
   );
   assert.equal(unavailableReview.sourceStatus, "unavailable");
-  assert.equal(unavailableReview.sourceLabel, "Program source unavailable");
+  assert.deepEqual([unavailableReview.source, unavailableReview.sourceTitle], ["unavailable", null]);
   assert.deepEqual(unavailableReview.plannedExercises, [],
     "an unresolved source must never borrow another session's plan");
 }
@@ -3053,7 +3073,7 @@ const driftIssues = validateProgram({
   startDateKey: "2026-08-17",
   weeks: [bWeek(1, [bSession("a", 0)])],
 });
-assert.equal(driftIssues.some((issue) => /scaffold has 1 week/.test(issue.message)), true);
+assert.equal(driftIssues.some((issue) => /schedule has 1 week/.test(issue.message)), true);
 assert.equal(driftIssues.some((issue) => /duration is 2/.test(issue.message)), true);
 
 // ---------------------------------------------------------------------------
@@ -3203,12 +3223,12 @@ assert.deepEqual(validateProgram(tgtProgram({
   ],
 })), tgtMany, "validation must be deterministic across runs");
 assert.equal(tgtMany[0].target.field, "title", "program title first");
-const tgtDriftIndex = tgtMany.findIndex((i) => /Regenerate the scaffold/.test(i.message));
+const tgtDriftIndex = tgtMany.findIndex((i) => /Create the schedule again/.test(i.message));
 const tgtLastSessionIssue = tgtMany.map((i) => i.target.kind).lastIndexOf("session");
 assert.equal(tgtDriftIndex > tgtLastSessionIssue, true, "scaffold drift must sort after session issues");
 assert.deepEqual(tgtMany[tgtDriftIndex].target, { kind: "program", field: "scaffold" });
 // The duration/week-count mismatch is still detected.
-assert.equal(/The scaffold has 2 weeks, but the duration is 3/.test(tgtMany[tgtDriftIndex].message), true);
+assert.equal(/The schedule has 2 weeks, but the duration is 3/.test(tgtMany[tgtDriftIndex].message), true);
 
 // --- Metadata is purely additive: the prose is byte-identical ---
 const tgtWithTargets = validateProgram(tgtProgram({ title: "" }));
@@ -4075,8 +4095,8 @@ assert.equal(dateToKey(initialPickerDate("", null, new Date(2026, 4, 9))), "2026
 // puts a session on a day the coach never chose.
 assert.deepEqual(checkDateBounds("2026-08-18", "2026-08-17", "2026-08-23"), { ok: true });
 assert.equal(checkDateBounds("2026-08-16", "2026-08-17", "2026-08-23").ok, false);
-assert.match(checkDateBounds("2026-08-16", "2026-08-17", null).message, /from 2026-08-17 onwards/);
-assert.match(checkDateBounds("2026-08-24", null, "2026-08-23").message, /up to 2026-08-23/);
+assert.match(checkDateBounds("2026-08-16", "2026-08-17", null).message, /from Mon, 17 Aug onwards/);
+assert.match(checkDateBounds("2026-08-24", null, "2026-08-23").message, /up to Sun, 23 Aug/);
 // Boundaries are inside the window.
 assert.deepEqual(checkDateBounds("2026-08-17", "2026-08-17", "2026-08-23"), { ok: true });
 assert.deepEqual(checkDateBounds("2026-08-23", "2026-08-17", "2026-08-23"), { ok: true });
@@ -4463,6 +4483,39 @@ const { templateSummary: tsSummary } = require(path.join(src, "features", "plans
   assert.equal(perf.detectWorkoutPersonalRecords(log(5, 110), [{ exercises: log(5, 100) }]).length, 1);
   assert.equal(perf.estimateOneRepMax({ reps: 37, weight: 50 }), 0);
   assert.equal(Math.round(perf.estimateOneRepMax({ reps: 1, weight: 100 })), 100);
+}
+
+// An exercise is the same exercise in every language it can be saved in.
+{
+  const names = require(path.join(src, "features", "workouts", "exerciseNames.ts"));
+  const perf = require(path.join(src, "features", "workouts", "workoutPerformance.ts"));
+  const { buildSessionReview: review } = require(path.join(src, "features", "coaching", "sessionReview.ts"));
+  const { EXERCISE_LIBRARY: library } = require(path.join(src, "constants", "exercises.ts"));
+  const owner = new Map();
+  for (const exercise of library) {
+    for (const lang of ["en", "fr", "ar"]) {
+      const name = exercise.name[lang];
+      assert.ok(name, `${exercise.id} has no ${lang} name`);
+      assert.equal(names.exerciseKey(name), `library:${exercise.id}`, `${name} must belong to one exercise`);
+      assert.ok(!owner.has(name) || owner.get(name) === exercise.id);
+      owner.set(name, exercise.id);
+    }
+  }
+  const bench = library.find((exercise) => exercise.id === "e1").name;
+  const done = (name, weight) => [{ name, sets: [{ type: "WEIGHT_REPS", reps: 5, weight, isCompleted: true }] }];
+  for (const saved of [bench.fr, bench.ar, `  ${bench.en.toUpperCase()} `]) {
+    const history = [{ name: "Push", exercises: done(saved, 90) }];
+    assert.equal(perf.getLatestExercisePerformance(bench.en, history)?.sets[0].weight, 90);
+    assert.ok(perf.getBestEstimatedOneRepMaxForExercise(bench.en, history) > 90);
+    assert.equal(perf.detectWorkoutPersonalRecords(done(bench.en, 100), history).length, 1);
+    const compared = review(done(saved, 90), [{ name: bench.en, targetSets: 1, targetReps: "5" }]);
+    assert.deepEqual([compared.notDone.length, compared.rows[0].plannedSets], [0, 1]);
+    assert.equal(names.exerciseLabel(saved), bench.en);
+  }
+  // Typed names stay as written, and are not mistaken for a library exercise.
+  assert.equal(names.exerciseLabel("My bench press"), "My bench press");
+  assert.notEqual(names.exerciseKey("My bench press"), names.exerciseKey(bench.en));
+  assert.equal(names.exerciseLabel(undefined), "");
 }
 
 // One meal must never become a whole day's target.

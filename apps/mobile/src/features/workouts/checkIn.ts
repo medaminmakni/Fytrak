@@ -28,20 +28,6 @@ export const SORE_AREAS = [
 
 export type SoreArea = (typeof SORE_AREAS)[number];
 
-export const SORE_AREA_LABEL: Record<SoreArea, string> = {
-  neck: "Neck",
-  shoulders: "Shoulders",
-  chest: "Chest",
-  upper_back: "Upper back",
-  lower_back: "Lower back",
-  arms: "Arms",
-  core: "Core",
-  glutes: "Glutes",
-  quads: "Quads",
-  hamstrings: "Hamstrings",
-  calves: "Calves",
-};
-
 /** Bounds. Sleep is hours; the ratings are the 1-5 the UI has always used. */
 export const SLEEP_MIN_HOURS = 3;
 export const SLEEP_MAX_HOURS = 12;

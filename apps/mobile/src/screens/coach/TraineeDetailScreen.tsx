@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View, ActivityIndicator, Pressable, TextInput } from "react-native";
+import { I18nManager, ScrollView, StyleSheet, View, ActivityIndicator, Pressable, TextInput } from "react-native";
 import { ScreenShell } from "../../components/ScreenShell";
 import { DimensionValue } from "../../features/coach/dashboard/components/DimensionValue";
 import { colors } from "../../theme/colors";
@@ -35,7 +35,6 @@ import { BioMarkersCard } from "../../features/coaching/components/BioMarkersCar
 import { Typography } from "../../components/Typography";
 import { DateField } from "../../components/DateField";
 import { parseScheduleDateInput } from "../../features/plans/scheduleInput";
-import { formatClientProgramDate } from "../../features/programs/programDateInput";
 import { Surface } from "../../components/Surface";
 import { resolvePlanDimension } from "../../features/plans/planResolution";
 import {
@@ -71,9 +70,9 @@ import {
 export function TraineeDetailScreen() {
     const route = useRoute<any>();
     const navigation = useNavigation<any>();
+    const { t, locale, formatDate } = useLocaleFormat();
     const traineeId = route.params?.traineeId || "";
-    const traineeName = route.params?.traineeName || "Trainee";
-    const { t, formatDate } = useLocaleFormat();
+    const traineeName = route.params?.traineeName || t("clientDay.clientFallback");
     const routeTimezone = route.params?.traineeTimezone ?? null;
     const [traineeTimezone, setTraineeTimezone] = useState<string | null>(routeTimezone);
 
@@ -136,10 +135,10 @@ export function TraineeDetailScreen() {
     const [isSavingTask, setIsSavingTask] = useState(false);
 
     // Review state for the selected day. `null` means no report exists, which
-    // is a real answer ("nothing was logged"), distinct from `reportError`
+    // is a real answer ("nothing was logged"), distinct from `reportFailed`
     // ("we could not find out").
     const [report, setReport] = useState<DailyReport | null>(null);
-    const [reportError, setReportError] = useState<string | null>(null);
+    const [reportFailed, setReportFailed] = useState(false);
     const [isReviewing, setIsReviewing] = useState(false);
     /*
      * The report is the SEVENTH dimension, and it was the only one without a
@@ -163,7 +162,7 @@ export function TraineeDetailScreen() {
     useEffect(() => {
         if (!traineeId || !selectedDate) return;
         setReportStatus("loading");
-        setReportError(null);
+        setReportFailed(false);
 
         /*
          * The same timeout the hook applies to its six listeners. Without it a
@@ -179,7 +178,7 @@ export function TraineeDetailScreen() {
         const timeout = setTimeout(() => {
             if (settled) return;
             settled = true;
-            setReportError("Could not load the review status for this day.");
+            setReportFailed(true);
             setReportStatus("error");
         }, LOAD_TIMEOUT_MS);
 
@@ -195,7 +194,7 @@ export function TraineeDetailScreen() {
             () => {
                 settled = true;
                 clearTimeout(timeout);
-                setReportError("Could not load the review status for this day.");
+                setReportFailed(true);
                 setReportStatus("error");
             }
         );
@@ -299,7 +298,7 @@ export function TraineeDetailScreen() {
             // render already sees it loading and the button is never briefly
             // re-enabled between the tap and the effect.
             setReportStatus("loading");
-            setReportError(null);
+            setReportFailed(false);
             setReportRetryToken((token) => token + 1);
         }
     }, [combinedStatuses, retry]);
@@ -330,7 +329,6 @@ export function TraineeDetailScreen() {
         if (!report || isReviewing || !canMarkReviewed) return;
         try {
             setIsReviewing(true);
-            setReportError(null);
             const { alreadyReviewed, acknowledgedPain } = await markDailyReportReviewed(
                 traineeId,
                 selectedDate
@@ -341,17 +339,16 @@ export function TraineeDetailScreen() {
              * should never happen silently.
              */
             ToastService.success(
-                acknowledgedPain ? "Reviewed · pain acknowledged" : "Marked reviewed",
+                acknowledgedPain ? t("clientDay.review.donePainTitle") : t("clientDay.review.doneTitle"),
                 acknowledgedPain
-                    ? "The pain report for this day is off your queue."
+                    ? t("clientDay.review.donePain")
                     : alreadyReviewed
-                        ? "This day was already reviewed."
-                        : "This day is off your queue."
+                        ? t("clientDay.review.already")
+                        : t("clientDay.review.done")
             );
         } catch (error) {
             console.error("Failed to mark report reviewed:", error);
-            setReportError("Could not mark this day reviewed.");
-            ToastService.error("Review failed", "Could not mark this day reviewed. Tap to retry.");
+            ToastService.error(t("clientDay.review.failedTitle"), t("clientDay.review.failedMessage"));
         } finally {
             setIsReviewing(false);
         }
@@ -379,24 +376,21 @@ export function TraineeDetailScreen() {
     const isToday = selectedDate === todayKey;
 
     const dayLabel = useMemo(() => {
-        if (isToday) return "today";
-        // Parse as local noon so the label cannot slip a day via UTC parsing.
-        const parsed = new Date(`${selectedDate}T12:00:00`);
-        if (Number.isNaN(parsed.getTime())) return selectedDate;
-        return parsed.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-    }, [selectedDate, isToday]);
+        if (isToday) return t("clientDay.today");
+        return formatDate(selectedDate) ?? selectedDate;
+    }, [selectedDate, isToday, formatDate, t]);
 
     const failedSections = useMemo(
         () => {
             const failed = (Object.keys(errors) as (keyof typeof errors)[])
                 .filter((key) => !!errors[key])
-                .map((key) => String(key));
+                .map((key) => t(`clientDay.section.${key}`));
             // The report listener is not in the hook's error map, so a failed
             // review read produced no banner and no Retry at all.
-            if (reportError) failed.push("review status");
+            if (reportFailed) failed.push(t("clientDay.section.report"));
             return failed;
         },
-        [errors, reportError]
+        [errors, reportFailed, t]
     );
 
     /*
@@ -475,14 +469,14 @@ export function TraineeDetailScreen() {
         if (!value) return "";
         const date = toSafeDate(value);
         if (Number.isNaN(date.getTime())) return "";
-        return date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        return date.toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     };
 
     const formatDueDate = (value?: string | null) => {
         if (!value) return "";
         const date = toSafeDate(value);
         if (Number.isNaN(date.getTime())) return "";
-        return date.toLocaleDateString([], { month: "short", day: "numeric" });
+        return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
     };
 
     const timelineItems = useMemo(() => {
@@ -491,14 +485,14 @@ export function TraineeDetailScreen() {
                 id: `note-${note.id}`,
                 type: "note" as const,
                 title: note.text,
-                subtitle: "Coach note",
+                subtitle: t("clientDay.history.note"),
                 createdAt: note.createdAt ?? note.updatedAt,
             })),
             ...checkInTasks.map((task) => ({
                 id: `task-${task.id}`,
                 type: "task" as const,
                 title: task.title,
-                subtitle: task.dueDate ? `Due ${formatDueDate(task.dueDate)}` : "Check-in task",
+                subtitle: task.dueDate ? t("clientDay.tasks.due", { date: formatDueDate(task.dueDate) }) : t("clientDay.history.task"),
                 createdAt: task.createdAt ?? task.updatedAt,
             })),
             /*
@@ -510,8 +504,11 @@ export function TraineeDetailScreen() {
             ...planRevisions.map((revision) => ({
                 id: `revision-${revision.id}`,
                 type: "revision" as const,
-                title: revision.summary || `${revision.kind} plan changed`,
-                subtitle: `From ${revision.effectiveFromDateKey} — ${revision.reason}`,
+                title: revision.summary
+                    || t(revision.kind === "nutrition" ? "clientDay.history.nutritionChanged" : "clientDay.history.workoutChanged"),
+                subtitle: t("clientDay.history.revision", {
+                    date: formatDate(revision.effectiveFromDateKey) ?? revision.effectiveFromDateKey, reason: revision.reason,
+                }),
                 createdAt: revision.createdAt,
             })),
         ];
@@ -520,21 +517,21 @@ export function TraineeDetailScreen() {
             .filter((item) => !!item.createdAt)
             .sort((a, b) => toSafeDate(b.createdAt).getTime() - toSafeDate(a.createdAt).getTime())
             .slice(0, 8);
-    }, [coachNotes, checkInTasks, planRevisions]);
+    }, [coachNotes, checkInTasks, planRevisions, t, locale]);
 
     const handleSaveNote = async () => {
         if (!noteDraft.trim()) {
-            ToastService.info("Missing note", "Add a quick update before saving.");
+            ToastService.info(t("clientDay.notes.missingTitle"), t("clientDay.notes.missingMessage"));
             return;
         }
         try {
             setIsSavingNote(true);
             await saveCoachNote({ traineeId, text: noteDraft.trim() });
             setNoteDraft("");
-            ToastService.success("Note saved", "Coach note added.");
+            ToastService.success(t("clientDay.notes.savedTitle"), t("clientDay.notes.savedMessage"));
         } catch (error) {
             console.error("Failed to save note:", error);
-            ToastService.error("Save failed", "Could not save the coach note.");
+            ToastService.error(t("clientDay.notes.failedTitle"), t("clientDay.tasks.createFailedMessage"));
         } finally {
             setIsSavingNote(false);
         }
@@ -542,7 +539,7 @@ export function TraineeDetailScreen() {
 
     const handleCreateTask = async () => {
         if (!taskTitle.trim()) {
-            ToastService.info("Missing title", "Name the task before creating it.");
+            ToastService.info(t("clientDay.tasks.missingTitle"), t("clientDay.tasks.missingMessage"));
             return;
         }
         /*
@@ -553,7 +550,7 @@ export function TraineeDetailScreen() {
          */
         const dueDate = parseScheduleDateInput(taskDueDate);
         if (!dueDate.ok) {
-            ToastService.error("Check the due date", dueDate.message);
+            ToastService.error(t("clientDay.tasks.badDateTitle"), t("clientDay.tasks.badDate"));
             return;
         }
         try {
@@ -570,10 +567,10 @@ export function TraineeDetailScreen() {
             setTaskTitle("");
             setTaskDescription("");
             setTaskDueDate("");
-            ToastService.success("Task created", "Check-in task assigned.");
+            ToastService.success(t("clientDay.tasks.createdTitle"), t("clientDay.tasks.createdMessage"));
         } catch (error) {
             console.error("Failed to create task:", error);
-            ToastService.error("Create failed", "Could not create the check-in task.");
+            ToastService.error(t("clientDay.tasks.createFailedTitle"), t("clientDay.tasks.createFailedMessage"));
         } finally {
             setIsSavingTask(false);
         }
@@ -583,22 +580,22 @@ export function TraineeDetailScreen() {
         try {
             await updateCheckInTaskStatus(traineeId, taskId, status);
             ToastService.success(
-                status === "completed" ? "Task completed" : "Task dismissed",
-                status === "completed" ? "Marked as done." : "Task removed from open list."
+                status === "completed" ? t("clientDay.tasks.completedTitle") : t("clientDay.tasks.dismissedTitle"),
+                status === "completed" ? t("clientDay.tasks.completedMessage") : t("clientDay.tasks.dismissedMessage")
             );
         } catch (error) {
             console.error("Failed to update task:", error);
-            ToastService.error("Update failed", "Could not update the task status.");
+            ToastService.error(t("clientDay.tasks.updateFailedTitle"), t("clientDay.tasks.createFailedMessage"));
         }
     };
 
     if (!selectedDate) {
         return (
-            <ScreenShell title={traineeName} subtitle="Daily coaching report">
+            <ScreenShell title={traineeName}>
                 <View style={{ padding: spacing.lg }}>
-                    <Typography variant="h2">Client date unavailable</Typography>
+                    <Typography variant="h2">{t("clientDay.noDateTitle")}</Typography>
                     <Typography variant="body" color={colors.textSecondary}>
-                        This client has not captured a timezone yet. Their activity remains unchanged; ask them to open Fytrak once, then retry.
+                        {t("clientDay.noDateMessage")}
                     </Typography>
                 </View>
             </ScreenShell>
@@ -607,15 +604,16 @@ export function TraineeDetailScreen() {
 
     return (
         <ScreenShell
-            title={traineeName?.toUpperCase() || "TRAINEE"}
-            subtitle={`DAILY REPORT • ${isToday ? "TODAY" : dayLabel.toUpperCase()}`}
+            title={traineeName}
+            subtitle={t("clientDay.subtitle", { day: dayLabel })}
             contentStyle={styles.shellContent}
             rightActionIcon="chatbubbles-outline"
+            rightActionLabel={t("clientDay.openChat")}
             onRightAction={() => {
                 const coachId = auth.currentUser?.uid;
                 const assignmentId = traineeProfile?.activeAssignmentId;
                 if (!coachId || !assignmentId) {
-                    ToastService.error("Conversation unavailable", "This client has no active conversation.");
+                    ToastService.error(t("clientDay.noChatTitle"), t("clientDay.noChatMessage"));
                     return;
                 }
                 navigation.navigate("CoachTabs", {
@@ -655,16 +653,16 @@ export function TraineeDetailScreen() {
                         <Pressable
                             style={[styles.dayNavBtn, !canGoBack && styles.dayNavBtnDisabled]}
                             accessibilityRole="button"
-                            accessibilityLabel="Previous day"
+                            accessibilityLabel={t("clientDay.previousDay")}
                             accessibilityState={{ disabled: !canGoBack }}
                             disabled={!canGoBack}
                             onPress={() => stepDay(-1)}
                         >
-                            <Ionicons name="chevron-back" size={18} color={canGoBack ? colors.textSecondary : colors.textDim} />
+                            <Ionicons name={I18nManager.isRTL ? "chevron-forward" : "chevron-back"} size={18} color={canGoBack ? colors.textSecondary : colors.textDim} />
                         </Pressable>
                         <View style={styles.dayLabelBox}>
                             <Typography variant="h2" style={styles.dayLabelText}>
-                                {isToday ? "Today" : dayLabel}
+                                {dayLabel}
                             </Typography>
                             <Typography variant="label" color={colors.textFaint}>{selectedDate}</Typography>
                         </View>
@@ -679,12 +677,12 @@ export function TraineeDetailScreen() {
                         <Pressable
                             style={[styles.dayNavBtn, !canGoForward && styles.dayNavBtnDisabled]}
                             accessibilityRole="button"
-                            accessibilityLabel="Next day"
+                            accessibilityLabel={t("clientDay.nextDay")}
                             accessibilityState={{ disabled: !canGoForward }}
                             disabled={!canGoForward}
                             onPress={() => stepDay(1)}
                         >
-                            <Ionicons name="chevron-forward" size={18} color={canGoForward ? colors.textSecondary : colors.textDim} />
+                            <Ionicons name={I18nManager.isRTL ? "chevron-back" : "chevron-forward"} size={18} color={canGoForward ? colors.textSecondary : colors.textDim} />
                         </Pressable>
                     </View>
 
@@ -697,7 +695,7 @@ export function TraineeDetailScreen() {
                     <ReviewStateBar
                         status={report?.reviewStatus ?? null}
                         isLoading={reportStatus === "loading"}
-                        hasError={Boolean(reportError)}
+                        hasError={reportFailed}
                         isBusy={isReviewing}
                         onMarkReviewed={handleMarkReviewed}
                     />
@@ -711,7 +709,7 @@ export function TraineeDetailScreen() {
                         <View style={styles.errorBanner}>
                             <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
                             <Typography variant="label" color={colors.warning} style={styles.errorBannerText}>
-                                Could not load: {failedSections.join(", ")}. These sections are unknown, not empty.
+                                {t("clientDay.failed", { sections: failedSections.join(", ") })}
                             </Typography>
                             {/*
                               The retry the timeout message has always promised.
@@ -728,7 +726,7 @@ export function TraineeDetailScreen() {
                             <Pressable
                                 style={[styles.retryBtn, isRetrying && styles.retryBtnBusy]}
                                 accessibilityRole="button"
-                                accessibilityLabel="Retry loading this day"
+                                accessibilityLabel={t("clientDay.retryA11y")}
                                 accessibilityState={{ disabled: isRetrying, busy: isRetrying }}
                                 disabled={isRetrying}
                                 onPress={handleRetry}
@@ -736,7 +734,7 @@ export function TraineeDetailScreen() {
                                 {isRetrying ? (
                                     <ActivityIndicator size="small" color={colors.warning} />
                                 ) : (
-                                    <Typography variant="label" color={colors.warning}>Retry</Typography>
+                                    <Typography variant="label" color={colors.warning}>{t("clientDay.retry")}</Typography>
                                 )}
                             </Pressable>
                         </View>
@@ -759,7 +757,7 @@ export function TraineeDetailScreen() {
                     <View style={styles.actionRow}>
                         <AuthoringAction
                             icon="barbell-outline"
-                            label="Workout"
+                            label={t("clientDay.prescribe.workout")}
                             onPress={() => navigation.navigate("PrescribeWorkout", {
                                 traineeId,
                                 traineeName,
@@ -768,7 +766,7 @@ export function TraineeDetailScreen() {
                         />
                         <AuthoringAction
                             icon="restaurant-outline"
-                            label="Nutrition"
+                            label={t("clientDay.prescribe.nutrition")}
                             onPress={() => navigation.navigate("PrescribeMeal", {
                                 traineeId,
                                 traineeName,
@@ -777,7 +775,7 @@ export function TraineeDetailScreen() {
                         />
                         <AuthoringAction
                             icon="calendar-outline"
-                            label="Program"
+                            label={t("clientDay.prescribe.program")}
                             /*
                              * Lands on read-only program management, not the
                              * builder. A coach returning to a client who
@@ -792,7 +790,7 @@ export function TraineeDetailScreen() {
                         />
                         <AuthoringAction
                             icon="git-compare-outline"
-                            label="Adjust"
+                            label={t("clientDay.prescribe.adjust")}
                             onPress={() => navigation.navigate("AdjustPlan" as any, {
                                 traineeId,
                                 traineeName,
@@ -847,7 +845,7 @@ export function TraineeDetailScreen() {
                     <DimensionValue
                         status={combineDimensionStatus([status.meals, status.profile])}
                         isEmpty={meals.length === 0}
-                        emptyLabel="No meals logged this day"
+                        emptyLabel={t("clientDay.noMeals")}
                     >
                         <NutritionIntelligenceCard
                             meals={meals}
@@ -864,7 +862,6 @@ export function TraineeDetailScreen() {
                     <TrainingIntelligenceCard
                         workouts={workouts}
                         status={status.workouts}
-                        dayLabel={dayLabel}
                     />
                     {/*
                       THE FORTNIGHT. Shape, not a score — three misses in a row
@@ -873,14 +870,14 @@ export function TraineeDetailScreen() {
                     */}
                     <Surface tone="muted" style={styles.card}>
                         <View style={styles.cardHeaderRow}>
-                            <Typography variant="h2">Last 14 days</Typography>
+                            <Typography variant="h2">{t("clientDay.last14")}</Typography>
                         </View>
                         <FortnightStrip
                             days={fortnight}
                             emptyReason={
                                 fortnightUnreadable
-                                    ? "Unavailable — could not load the last 14 days."
-                                    : "This client has no timezone yet, so their days cannot be placed."
+                                    ? t("clientDay.last14Failed")
+                                    : t("clientDay.last14NoDate")
                             }
                         />
                     </Surface>
@@ -896,11 +893,10 @@ export function TraineeDetailScreen() {
                         <Surface tone="muted" style={styles.card}>
                             <View style={styles.cardHeaderRow}>
                                 <Ionicons name="moon-outline" size={iconSize.md} color={colors.textSecondary} />
-                                <Typography variant="h2">Rest day</Typography>
+                                <Typography variant="h2">{t("clientDay.restTitle")}</Typography>
                             </View>
                             <Typography variant="label" color={colors.textSecondary}>
-                                No check-in on rest days. Sleep, energy, mood and soreness are only
-                                asked after a session — nothing is missing here.
+                                {t("clientDay.restMessage")}
                             </Typography>
                         </Surface>
                     ) : null}
@@ -912,7 +908,7 @@ export function TraineeDetailScreen() {
                     */}
                     {status.workouts === "loaded" && workouts.length > 0 ? (
                       <Typography variant="label" color={colors.textSecondary} style={{ marginStart: 4 }}>
-                        How it went
+                        {t("clientDay.howItWent")}
                       </Typography>
                     ) : null}
                     {status.workouts === "loaded"
@@ -932,10 +928,14 @@ export function TraineeDetailScreen() {
                             return (
                                 <SessionReviewCard
                                     key={`review-${workout.id}`}
-                                    sourceLabel={reviewPlan.sourceLabel}
+                                    sourceLabel={reviewPlan.sourceTitle
+                                        ? t("clientDay.source.named", {
+                                            title: reviewPlan.sourceTitle, source: t(`clientDay.source.${reviewPlan.source}`),
+                                        })
+                                        : t(`clientDay.source.${reviewPlan.source}`)}
                                     sessionLabel={
                                         workouts.length > 1
-                                            ? `Session ${index + 1} of ${workouts.length}`
+                                            ? t("clientDay.sessionOf", { number: index + 1, total: workouts.length })
                                             : undefined
                                     }
                                     review={buildSessionReview(
@@ -982,7 +982,7 @@ export function TraineeDetailScreen() {
                     */}
                     {status.workouts === "loaded" && workouts.some((workout) => workout.checkIn) ? (
                       <Typography variant="label" color={colors.textSecondary} style={{ marginStart: 4 }}>
-                        How it felt
+                        {t("clientDay.howItFelt")}
                       </Typography>
                     ) : null}
                     {status.workouts === "loaded"
@@ -992,7 +992,7 @@ export function TraineeDetailScreen() {
                                 checkIn={workout.checkIn}
                                 sessionLabel={
                                     workouts.length > 1
-                                        ? `Session ${index + 1} of ${workouts.length}`
+                                        ? t("clientDay.sessionOf", { number: index + 1, total: workouts.length })
                                         : undefined
                                 }
                             />
@@ -1015,14 +1015,18 @@ export function TraineeDetailScreen() {
                     <DimensionValue
                         status={status.metrics}
                         isEmpty={!metricForDate}
-                        emptyLabel="No measurement logged this day"
+                        emptyLabel={t("clientDay.noMeasure")}
                     >
                         <BioMarkersCard weight={metricForDate?.weight} bodyFat={metricForDate?.bodyFat} />
                     </DimensionValue>
                     {status.metrics === "loaded" && !metricForDate && trend.latestWeight !== undefined && (
                         <Typography variant="label" color={colors.textDim} style={styles.trendHint}>
-                            No measurement on {dayLabel}. Last recorded: {trend.latestWeight}kg
-                            {trend.latestWeightDate ? ` on ${trend.latestWeightDate}` : ""}.
+                            {trend.latestWeightDate
+                                ? t("clientDay.lastMeasureOn", {
+                                    value: trend.latestWeight,
+                                    date: formatDate(trend.latestWeightDate) ?? trend.latestWeightDate,
+                                })
+                                : t("clientDay.lastMeasure", { value: trend.latestWeight })}
                         </Typography>
                     )}
                     {status.metrics === "loaded" && weightTrend
@@ -1047,7 +1051,6 @@ export function TraineeDetailScreen() {
                                separately from `hasPhoto` so a logged-but-private
                                photo can never render as a shared one. */
                             sharedPhotoUrl={report?.sharedPhotoUrl ?? null}
-                            dayLabel={isToday ? "today" : dayLabel}
                         />
                     </DimensionValue>
 
@@ -1063,10 +1066,10 @@ export function TraineeDetailScreen() {
                         <DimensionValue
                             status={status.water}
                             isEmpty={!waterMl}
-                            emptyLabel="No water logged this day"
+                            emptyLabel={t("clientDay.noWater")}
                         >
                             <Typography variant="label" color={colors.textSecondary}>
-                                Water: {waterMl} ml
+                                {t("clientDay.water", { value: waterMl })}
                             </Typography>
                         </DimensionValue>
                     </View>
@@ -1074,18 +1077,18 @@ export function TraineeDetailScreen() {
                     <View style={styles.section}>
                         <View style={styles.sectionHeader}>
                             <Ionicons name="clipboard" size={16} color={colors.primary} />
-                            <Typography variant="label" color={colors.primary} style={styles.sectionTitle}>ACCOUNTABILITY</Typography>
+                            <Typography variant="label" color={colors.primary} style={styles.sectionTitle}>{t("clientDay.followUp")}</Typography>
                         </View>
 
                         <Surface tone="muted" style={styles.card}>
                             <View style={styles.cardHeaderRow}>
-                                <Typography variant="h2">Check-in tasks</Typography>
+                                <Typography variant="h2">{t("clientDay.tasks.title")}</Typography>
                                 <View style={styles.countPill}>
-                                    <Typography style={styles.countText}>{checkInTasks.length} OPEN</Typography>
+                                    <Typography style={styles.countText}>{t("clientDay.tasks.open", { count: checkInTasks.length })}</Typography>
                                 </View>
                             </View>
                             {checkInTasks.length === 0 ? (
-                                <Typography variant="label" color={colors.textDim}>No open tasks yet.</Typography>
+                                <Typography variant="label" color={colors.textDim}>{t("clientDay.tasks.none")}</Typography>
                             ) : (
                                 <View style={styles.taskList}>
                                     {checkInTasks.map((task) => {
@@ -1098,7 +1101,7 @@ export function TraineeDetailScreen() {
                                                         <Typography variant="label" color={colors.textFaint} style={styles.taskDesc}>{task.description}</Typography>
                                                     )}
                                                     {!!dueLabel && (
-                                                        <Typography variant="label" color={colors.warning} style={styles.taskDue}>Due {dueLabel}</Typography>
+                                                        <Typography variant="label" color={colors.warning} style={styles.taskDue}>{t("clientDay.tasks.due", { date: dueLabel })}</Typography>
                                                     )}
                                                 </View>
                                                 <View style={styles.taskActions}>
@@ -1123,16 +1126,16 @@ export function TraineeDetailScreen() {
 
                             <View style={styles.divider} />
 
-                            <Typography variant="label" color={colors.textFaint}>Create new task</Typography>
-                            <TextInput accessibilityLabel="Task title"
-                                placeholder="Task title"
+                            <Typography variant="label" color={colors.textFaint}>{t("clientDay.tasks.new")}</Typography>
+                            <TextInput accessibilityLabel={t("clientDay.tasks.name")}
+                                placeholder={t("clientDay.tasks.name")}
                                 placeholderTextColor={colors.textDim}
                                 style={styles.input}
                                 value={taskTitle}
                                 onChangeText={setTaskTitle}
                             />
-                            <TextInput accessibilityLabel="Description (optional)"
-                                placeholder="Description (optional)"
+                            <TextInput accessibilityLabel={t("clientDay.tasks.description")}
+                                placeholder={t("clientDay.tasks.description")}
                                 placeholderTextColor={colors.textDim}
                                 style={[styles.input, styles.inputMultiline]}
                                 value={taskDescription}
@@ -1140,40 +1143,29 @@ export function TraineeDetailScreen() {
                                 multiline
                             />
                             <DateField
-                                label="Due date · optional"
+                                label={t("clientDay.tasks.dueDate")}
                                 value={taskDueDate}
                                 onChange={setTaskDueDate}
                                 clearable
-                                placeholder="No deadline"
+                                placeholder={t("clientDay.tasks.noDue")}
                             />
-                            {/* Reads the date back, so a typo is caught before sending. */}
-                            {taskDueDate.trim() ? (
-                                <Typography
-                                    variant="label"
-                                    color={formatClientProgramDate(taskDueDate.trim()) ? colors.textDim : colors.danger}
-                                >
-                                    {formatClientProgramDate(taskDueDate.trim())
-                                        ? `Due ${formatClientProgramDate(taskDueDate.trim())}.`
-                                        : "Enter a real date in YYYY-MM-DD format, or leave it blank."}
-                                </Typography>
-                            ) : null}
                             <Pressable accessibilityRole="button"
                                 style={[styles.primaryButton, !taskTitle.trim() && styles.primaryButtonDisabled]}
                                 onPress={handleCreateTask}
                                 disabled={isSavingTask || !taskTitle.trim()}
                             >
-                                <Typography style={styles.primaryButtonText}>{isSavingTask ? "SAVING..." : "CREATE TASK"}</Typography>
+                                <Typography style={styles.primaryButtonText}>{isSavingTask ? t("clientDay.tasks.saving") : t("clientDay.tasks.create")}</Typography>
                                 <Ionicons name="add" size={16} color={colors.text} />
                             </Pressable>
                         </Surface>
 
                         <Surface tone="muted" style={styles.card}>
                             <View style={styles.cardHeaderRow}>
-                                <Typography variant="h2">Coach notes</Typography>
-                                <Typography variant="label" color={colors.textFaint}>PRIVATE</Typography>
+                                <Typography variant="h2">{t("clientDay.notes.title")}</Typography>
+                                <Typography variant="label" color={colors.textFaint}>{t("clientDay.notes.private")}</Typography>
                             </View>
-                            <TextInput accessibilityLabel="Private note"
-                                placeholder="Add a note about progress, obstacles, or wins"
+                            <TextInput accessibilityLabel={t("clientDay.notes.label")}
+                                placeholder={t("clientDay.notes.placeholder")}
                                 placeholderTextColor={colors.textDim}
                                 style={[styles.input, styles.inputMultiline]}
                                 value={noteDraft}
@@ -1185,12 +1177,12 @@ export function TraineeDetailScreen() {
                                 onPress={handleSaveNote}
                                 disabled={isSavingNote || !noteDraft.trim()}
                             >
-                                <Typography style={styles.primaryButtonText}>{isSavingNote ? "SAVING..." : "SAVE NOTE"}</Typography>
+                                <Typography style={styles.primaryButtonText}>{isSavingNote ? t("clientDay.tasks.saving") : t("clientDay.notes.save")}</Typography>
                                 <Ionicons name="document-text" size={16} color={colors.text} />
                             </Pressable>
 
                             {coachNotes.length === 0 ? (
-                                <Typography variant="label" color={colors.textDim}>No coach notes yet.</Typography>
+                                <Typography variant="label" color={colors.textDim}>{t("clientDay.notes.none")}</Typography>
                             ) : (
                                 <View style={styles.noteList}>
                                     {coachNotes.slice(0, 4).map((note) => (
@@ -1208,10 +1200,10 @@ export function TraineeDetailScreen() {
 
                         <Surface tone="muted" style={styles.card}>
                             <View style={styles.cardHeaderRow}>
-                                <Typography variant="h2">Accountability timeline</Typography>
+                                <Typography variant="h2">{t("clientDay.history.title")}</Typography>
                             </View>
                             {timelineItems.length === 0 ? (
-                                <Typography variant="label" color={colors.textDim}>No timeline items yet.</Typography>
+                                <Typography variant="label" color={colors.textDim}>{t("clientDay.history.none")}</Typography>
                             ) : (
                                 <View style={styles.timelineList}>
                                     {timelineItems.map((item) => (
@@ -1357,7 +1349,7 @@ const styles = StyleSheet.create({
 
     section: { gap: spacing.lg },
     sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginStart: 4 },
-    sectionTitle: { letterSpacing: 1.4 },
+    sectionTitle: { },
 
     // Geometry now comes from <Surface tone="muted">; internal layout only.
     card: { gap: spacing.md },
@@ -1375,14 +1367,14 @@ const styles = StyleSheet.create({
      */
     primaryButton: { backgroundColor: colors.surfaceInset, borderRadius: radius.nested, minHeight: touchTarget.large, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
     primaryButtonDisabled: { opacity: 0.6 },
-    primaryButtonText: { color: colors.text, fontWeight: "900", fontSize: 12, letterSpacing: 0.6 },
+    primaryButtonText: { color: colors.text, fontWeight: "900", fontSize: 12 },
 
     taskList: { gap: spacing.md },
     taskItem: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.bgDark, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle },
     taskInfo: { flex: 1, gap: 4 },
     taskTitle: { fontSize: 14 },
-    taskDesc: { fontSize: 12, letterSpacing: 0.6 },
-    taskDue: { fontSize: 12, letterSpacing: 0.6 },
+    taskDesc: { fontSize: 12 },
+    taskDue: { fontSize: 12 },
     taskActions: { flexDirection: "row", gap: 8 },
     taskActionBtn: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1 },
     taskActionComplete: { backgroundColor: colors.surfaceInset, borderColor: colors.surfaceInset },
@@ -1395,7 +1387,7 @@ const styles = StyleSheet.create({
     noteDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.textTertiary, marginTop: 6 },
     noteBody: { flex: 1, gap: 4 },
     noteText: { fontSize: 13 },
-    noteMeta: { fontSize: 12, letterSpacing: 0.6 },
+    noteMeta: { fontSize: 12 },
 
     timelineList: { gap: spacing.md },
     timelineItem: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
@@ -1407,7 +1399,7 @@ const styles = StyleSheet.create({
     timelineDotRevision: { backgroundColor: colors.textSecondary },
     timelineBody: { flex: 1, gap: 4 },
     timelineTitle: { fontSize: 13 },
-    timelineSubtitle: { fontSize: 12, letterSpacing: 0.6 },
-    timelineTime: { fontSize: 12, letterSpacing: 0.6 },
+    timelineSubtitle: { fontSize: 12 },
+    timelineTime: { fontSize: 12 },
 
 });

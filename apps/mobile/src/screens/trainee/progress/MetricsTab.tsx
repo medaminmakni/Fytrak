@@ -205,7 +205,6 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1,
     marginStart: 4,
   },
   stepper: {

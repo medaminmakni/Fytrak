@@ -1,3 +1,4 @@
+import { say } from "../../i18n/say";
 import { addDaysToDateKey, isValidDateKey } from "../../utils/dateKeys";
 import { programDayCount, selectActiveProgram, sessionDateKey } from "./programSchedule";
 import { formatClientProgramDate } from "./programDateInput";
@@ -128,7 +129,7 @@ export const traineeWeekRows = (
       dateKey,
       dateLabel: label,
       sessionId: session.id,
-      title: session.title?.trim() || "Untitled session",
+      title: session.title?.trim() || say("forms.program.untitledSession"),
       exerciseCount: Array.isArray(session.exercises) ? session.exercises.length : 0,
       estimatedMinutes:
         typeof session.estimatedMinutes === "number" && session.estimatedMinutes > 0
@@ -178,7 +179,7 @@ export const traineeProgramState = (
   if (failed) return { kind: "error" };
   if (!program || program.status === "draft") return { kind: "none" };
 
-  const title = program.title?.trim() || "Your program";
+  const title = program.title?.trim() || say("myProgram.title");
   if (!isValidDateKey(program.startDateKey) || !isValidDateKey(todayDateKey)) return { kind: "none" };
 
   const totalDays = programDayCount(program.durationWeeks);
@@ -277,7 +278,7 @@ export const nextTraineeSession = (
   return {
     dateKey: next.dateKey,
     dateLabel: formatClientProgramDate(next.dateKey) as string,
-    title: next.session.title?.trim() || "Untitled session",
+    title: next.session.title?.trim() || say("forms.program.untitledSession"),
     exerciseCount: Array.isArray(next.session.exercises) ? next.session.exercises.length : 0,
   };
 };

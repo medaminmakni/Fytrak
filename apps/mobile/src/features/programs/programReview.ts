@@ -1,6 +1,7 @@
+import { figures, say } from "../../i18n/say";
 import { addDaysToDateKey, isValidDateKey } from "../../utils/dateKeys";
 import { programDayCount, sessionDateKey } from "./programSchedule";
-import { formatClientProgramDate, programDateRangeLabel } from "./programDateInput";
+import { weekdayLabel, formatClientProgramDate, programDateRangeLabel } from "./programDateInput";
 import type { EditorExercise, EditorSet } from "./sessionEditor";
 
 /**
@@ -81,7 +82,7 @@ export const programReviewSummary = (
     firstSession: first
       ? {
           dateLabel: formatClientProgramDate(first.dateKey) as string,
-          title: first.session.title?.trim() || "Untitled session",
+          title: first.session.title?.trim() || say("forms.program.untitledSession"),
           exerciseCount: first.session.exercises?.length ?? 0,
           estimatedMinutes:
             typeof first.session.estimatedMinutes === "number" && first.session.estimatedMinutes > 0
@@ -91,8 +92,6 @@ export const programReviewSummary = (
       : null,
   };
 };
-
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export type WeeklyScheduleRow = {
   weekNumber: number;
@@ -114,8 +113,8 @@ export const weeklyScheduleRows = (
       .sort();
     return {
       weekNumber: week.weekNumber,
-      title: week.title?.trim() || `Week ${week.weekNumber}`,
-      dayLabels: dated.map((key) => WEEKDAY_SHORT[new Date(`${key}T00:00:00.000Z`).getUTCDay()]),
+      title: week.title?.trim() || say("forms.program.week", { number: week.weekNumber }),
+      dayLabels: dated.map(weekdayLabel),
       sessionCount: week?.sessions?.length ?? 0,
     };
   });
@@ -214,7 +213,7 @@ export const detectProgramOverlaps = (
 
       return {
         programId: program.id,
-        title: program.title?.trim() || "Untitled program",
+        title: program.title?.trim() || say("forms.program.untitled"),
         fromDateKey: from,
         toDateKey: to,
         fromLabel: formatClientProgramDate(from),
@@ -240,24 +239,28 @@ export const detectProgramOverlaps = (
  */
 export const prescriptionLine = (exercise: EditorExercise): string => {
   const sets: EditorSet[] = exercise?.suggestedSets ?? [];
-  if (sets.length === 0) return "No sets";
+  if (sets.length === 0) return say("forms.program.noSets");
 
   const type = sets[0]?.type ?? "WEIGHT_REPS";
   let body: string;
 
   if (type === "TIME") {
-    body = sets.map((set) => (set.targetDurationSec ? `${set.targetDurationSec}s` : "—")).join(" · ");
+    body = sets.map((set) => (set.targetDurationSec ? say("forms.unit.seconds", { value: set.targetDurationSec }) : "—")).join(" · ");
   } else if (type === "WEIGHT_REPS") {
-    body = `${sets
-      .map((set) => (set.targetReps && set.targetWeight ? `${set.targetReps}×${set.targetWeight}` : "—"))
-      .join(" · ")} kg`;
+    body = say("forms.unit.kg", {
+      value: figures(sets
+        .map((set) => (set.targetReps && set.targetWeight ? `${set.targetReps}×${set.targetWeight}` : "—"))
+        .join(" · ")),
+    });
   } else {
-    body = `${sets.map((set) => (set.targetReps ? String(set.targetReps) : "—")).join(" · ")} reps`;
+    body = say("forms.unit.reps", {
+      value: figures(sets.map((set) => (set.targetReps ? String(set.targetReps) : "—")).join(" · ")),
+    });
   }
 
   const rest =
     typeof exercise.restTimeSec === "number" && exercise.restTimeSec > 0
-      ? ` · rest ${exercise.restTimeSec}s`
+      ? ` · ${say("forms.unit.rest", { value: say("forms.unit.seconds", { value: exercise.restTimeSec }) })}`
       : "";
   return `${body}${rest}`;
 };
@@ -282,8 +285,11 @@ export const reviewSessionRows = (
       const label = formatClientProgramDate(sessionDateKey(startDateKey, session?.dayOffset));
       return {
         id: session.id,
-        title: session.title?.trim() || "Untitled session",
-        heading: label ? `Week ${week.weekNumber} · ${label}` : `Week ${week.weekNumber} · No date`,
+        title: session.title?.trim() || say("forms.program.untitledSession"),
+        heading: say("forms.program.weekSession", {
+          week: week.weekNumber,
+          session: label ?? say("forms.program.noDate"),
+        }),
         exerciseCount: session.exercises?.length ?? 0,
         estimatedMinutes:
           typeof session.estimatedMinutes === "number" && session.estimatedMinutes > 0
@@ -291,7 +297,7 @@ export const reviewSessionRows = (
             : null,
         exercises: (session.exercises ?? []).map((exercise, exerciseIndex) => ({
           id: exercise.id ?? `${session.id}-exercise-${exerciseIndex}`,
-          name: exercise.name?.trim() || "Unnamed exercise",
+          name: exercise.name?.trim() || say("forms.program.unnamedExercise"),
           prescription: prescriptionLine(exercise),
         })),
       };

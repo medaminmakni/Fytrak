@@ -10,6 +10,7 @@ import type { ActiveWorkoutExerciseDraft } from "../features/workouts/activeWork
 import type { WorkoutSetType, WorkoutSet } from "../types/domain";
 import { WorkoutSetRow } from "./WorkoutSetRow";
 import { formatRest } from "../features/shared/restValue";
+import { exerciseLabel } from "../features/workouts/exerciseNames";
 
 type ExerciseLog = ActiveWorkoutExerciseDraft;
 
@@ -62,6 +63,7 @@ export function WorkoutExerciseCard({
 }: WorkoutExerciseCardProps) {
   const { t } = useTranslation();
   const prescribing = mode === "prescribe";
+  const name = exerciseLabel(ex.name);
   const prescribedRest = prescribing ? null : formatRest(ex.restTimeSec);
   const types = setTypes ?? (["WEIGHT_REPS", "TIME", "BODYWEIGHT"] as WorkoutSetType[]);
   /*
@@ -85,11 +87,11 @@ export function WorkoutExerciseCard({
             style={[styles.exerciseNameInput, !ex.name && styles.exerciseNameEmpty]}
             onPress={onSearchExercise}
             accessibilityRole="button"
-            accessibilityLabel={ex.name ? t("exerciseCard.changeA11y", { name: ex.name }) : t("exerciseCard.choose")}
+            accessibilityLabel={ex.name ? t("exerciseCard.changeA11y", { name }) : t("exerciseCard.choose")}
           >
             {ex.name ? (
               <Text style={[styles.exerciseNameText, { color: colors.primary }]} numberOfLines={2}>
-                {ex.name}
+                {name}
               </Text>
             ) : (
               <>
@@ -107,7 +109,7 @@ export function WorkoutExerciseCard({
           <View style={styles.exerciseActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t("exerciseCard.detailsA11y", { name: ex.name || t("exerciseCard.exercise") })}
+              accessibilityLabel={t("exerciseCard.detailsA11y", { name: name || t("exerciseCard.exercise") })}
               hitSlop={8}
               style={styles.infoIconBtn}
               onPress={() => {
@@ -119,7 +121,7 @@ export function WorkoutExerciseCard({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t("exerciseCard.removeA11y", { name: ex.name || t("exerciseCard.exercise") })}
+              accessibilityLabel={t("exerciseCard.removeA11y", { name: name || t("exerciseCard.exercise") })}
               hitSlop={8}
               style={styles.removeExerciseBtn}
               onPress={onRemove}
@@ -176,7 +178,7 @@ export function WorkoutExerciseCard({
       ) : null}
 
       <View style={styles.tableHeader}>
-        <Text style={[styles.columnLabel, styles.columnLabelStart, { flex: 0.5 }]}>{t("exerciseCard.colSet")}</Text>
+        <Text style={[styles.columnLabel, styles.columnLabelStart, { flex: 0.65 }]}>{t("exerciseCard.colSet")}</Text>
         {ex.type === "TIME" ? (
           <Text style={styles.columnLabel}>{t("exerciseCard.colSeconds")}</Text>
         ) : ex.type === "BODYWEIGHT" || ex.type === "REPS_ONLY" ? (
@@ -256,7 +258,7 @@ const styles = StyleSheet.create({
   typePillText: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
   typePillTextActive: { color: "#000" },
   tableHeader: { flexDirection: "row", marginBottom: 12, paddingHorizontal: 12, alignItems: "center" },
-  columnLabel: { flex: 1, color: colors.textMuted, fontSize: 12, fontWeight: "900", textAlign: "center", letterSpacing: 0.5 },
+  columnLabel: { flex: 1, color: colors.textMuted, fontSize: 12, fontWeight: "900", textAlign: "center" },
   columnLabelStart: { textAlign: I18nManager.isRTL ? "right" : "left" },
   addSetBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 8, paddingVertical: 12, backgroundColor: colors.surfaceInset, borderRadius: 16, borderStyle: "dashed", borderWidth: 1, borderColor: "#333" },
   addSetText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
@@ -266,7 +268,7 @@ const styles = StyleSheet.create({
   coachNoteRest: { color: colors.textMuted, fontSize: 13, fontWeight: "600" },
   previousValuesCard: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surfaceInset, borderRadius: 16, padding: 12, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: colors.surfaceInset, borderLeftWidth: 3, borderLeftColor: colors.primary },
   previousValuesIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + "20", alignItems: "center", justifyContent: "center" },
-  previousValuesLabel: { color: colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 0.5, marginBottom: 2 },
+  previousValuesLabel: { color: colors.primary, fontSize: 12, fontWeight: "900", marginBottom: 2 },
   previousValuesText: { color: "#aaa", fontSize: 13, fontWeight: "600" },
   previousValuesAction: { backgroundColor: colors.surfaceInset, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
   previousValuesActionText: { color: "#fff", fontSize: 12, fontWeight: "800" },

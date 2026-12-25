@@ -151,6 +151,6 @@ const styles = StyleSheet.create({
   closeBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#222" },
   saveBtn: { backgroundColor: colors.primary, height: 60, borderRadius: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 },
   saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  saveBtnText: { color: "#000", fontWeight: "900", fontSize: 14 },
   btnIconCircle: { width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.1)", alignItems: "center", justifyContent: "center" },
 });

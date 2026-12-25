@@ -1,3 +1,5 @@
+import { say, sayCount } from "../../i18n/say";
+
 /**
  * One line describing a saved template, whatever kind it is.
  *
@@ -18,9 +20,6 @@ type TemplateLike = {
   type?: string | null;
   data?: any;
 };
-
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** Exercises anywhere inside a program's week/session tree. */
 export const programExerciseCount = (data: any): number => {
@@ -51,11 +50,11 @@ export const templateSummary = (template: TemplateLike): string => {
 
   if (template?.type === "program") {
     const weeks = Array.isArray(data?.weeks) ? data.weeks : [];
-    if (weeks.length === 0) return "Empty program";
+    if (weeks.length === 0) return say("forms.summary.emptyProgram");
     return [
-      plural(weeks.length, "week"),
-      plural(programSessionCount(data), "session"),
-      plural(programExerciseCount(data), "exercise"),
+      sayCount("forms.unit.weeks", weeks.length),
+      sayCount("forms.unit.sessions", programSessionCount(data)),
+      sayCount("forms.unit.exercises", programExerciseCount(data)),
     ].join(" · ");
   }
 
@@ -64,10 +63,10 @@ export const templateSummary = (template: TemplateLike): string => {
     const calories = Math.round(Number(macros.calories) || 0);
     const protein = Math.round(Number(macros.protein) || 0);
     // A meal with no macros says so, rather than claiming "0 kcal" as a fact.
-    if (!calories && !protein) return "No macros set";
-    return `${calories} kcal · ${protein}g protein`;
+    if (!calories && !protein) return say("forms.summary.noMacros");
+    return say("forms.summary.meal", { calories, protein });
   }
 
   const exercises = Array.isArray(data?.exercises) ? data.exercises.length : 0;
-  return exercises === 0 ? "No exercises yet" : plural(exercises, "exercise");
+  return exercises === 0 ? say("forms.program.noExercises") : sayCount("forms.unit.exercises", exercises);
 };
